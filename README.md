@@ -41,7 +41,7 @@ If you do not want your workflow tied to a single platform, Astro Studio is buil
 
 ## Create a poster from the canvas
 
-Open **Canvas → Poster studio**. Describe the poster, choose a photo or build a subject from reference views, then edit the headline, date and logo directly on the H5 preview. Save camera views of a confirmed model or an imported GLB and export each version as a PNG. The offline layout and model tools work without API keys. Connecting a provider adds AI layout proposals and image editing for the selected visual.
+Open **Canvas → Design mode**. Describe the poster, choose a photo or build a subject from reference views, then edit the headline, date and logo directly on the H5 preview. Save camera views of a confirmed model or an imported GLB and export each version as a PNG. The offline layout and model tools work without API keys. Connecting a provider adds AI layout proposals and image editing for the selected visual.
 
 ## Compatibility Progress
 
