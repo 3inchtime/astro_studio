@@ -91,6 +91,10 @@ const MIGRATIONS: &[Migration] = &[
         version: 21,
         sql: include_str!("migrations/21-library-assets.sql"),
     },
+    Migration {
+        version: 22,
+        sql: include_str!("migrations/22-promo-assets.sql"),
+    },
 ];
 
 pub(crate) const LATEST_SCHEMA_VERSION: i64 = MIGRATIONS[MIGRATIONS.len() - 1].version as i64;

@@ -37,6 +37,7 @@
     "react-router-dom": "^7.14.2",
     "tailwind-merge": "^3.5.0",
     "tailwindcss": "^4.2.4",
+    "three": "^0.187.0",
     "zustand": "^5.0.13"
   },
   "devDependencies": {
@@ -45,6 +46,7 @@
     "@testing-library/react": "^16.3.0",
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",
+    "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^4.6.0",
     "jsdom": "^27.0.1",
     "typescript": "~5.8.3",

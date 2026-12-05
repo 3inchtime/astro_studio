@@ -35,3 +35,9 @@ jobs:
       - run: cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
       - run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --all-features -- -D warnings
       - run: cargo test --manifest-path src-tauri/Cargo.toml --all-targets
+      - name: Exercise poster capture, PNG export and restart in WebView2
+        if: runner.os == 'Windows'
+        timeout-minutes: 15
+        env:
+          WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: --use-angle=swiftshader --enable-unsafe-swiftshader
+        run: python scripts/promo-smoke/run.py

@@ -139,3 +139,87 @@ pub(crate) fn get_canvas_generation_status(
     let _library_operation = crate::storage::write_operation::<AppError>()?;
     generation::read_canvas_generation_status(&*db.connection()?, &document_id, &request_id)
 }
+
+#[tauri::command]
+pub(crate) async fn pick_promo_model(
+    app: tauri::AppHandle,
+) -> Result<Option<crate::storage::assets::ImageAsset>, AppError> {
+    let Some(picked) = rfd::AsyncFileDialog::new()
+        .add_filter("glTF Binary", &["glb"])
+        .pick_file()
+        .await
+    else {
+        return Ok(None);
+    };
+    let source = picked.path().to_path_buf();
+    tokio::task::spawn_blocking(move || {
+        let _operation = crate::storage::write_operation::<AppError>()?;
+        crate::canvas::model_assets::import(
+            app.state::<Database>().inner(),
+            &asset_root(&app)?,
+            &source,
+        )
+        .map(Some)
+    })
+    .await
+    .map_err(|_| AppError::FileSystem {
+        message: "The model import worker stopped".into(),
+    })?
+}
+
+#[tauri::command]
+pub(crate) fn resolve_promo_model(
+    app: tauri::AppHandle,
+    db: State<'_, Database>,
+    id: String,
+) -> Result<crate::storage::assets::ImageAsset, AppError> {
+    let _operation = crate::storage::write_operation::<AppError>()?;
+    crate::canvas::model_assets::resolve(&db, &asset_root(&app)?, id)
+}
+
+#[tauri::command]
+pub(crate) async fn export_promo_png(
+    png_base64: String,
+    suggested_name: String,
+) -> Result<bool, AppError> {
+    // The frontend supplies the suggestion. Only the native picker supplies a destination.
+    let stem: String = suggested_name
+        .trim_end_matches(".png")
+        .chars()
+        .take(140)
+        .map(|c| {
+            if c.is_control() || "/\\:*?\"<>|".contains(c) {
+                '_'
+            } else {
+                c
+            }
+        })
+        .collect();
+    let stem = stem.trim_matches(&['.', ' '][..]);
+    let name = format!("{}.png", if stem.is_empty() { "poster" } else { stem });
+    let destination = rfd::AsyncFileDialog::new()
+        .add_filter("PNG", &["png"])
+        .set_file_name(name)
+        .save_file()
+        .await
+        .map(|f| f.path().to_owned());
+    tokio::task::spawn_blocking(move || {
+        exports::write_poster_export(destination.as_deref(), &png_base64)
+    })
+    .await
+    .map_err(|e| AppError::FileSystem {
+        message: e.to_string(),
+    })?
+}
+
+#[tauri::command]
+pub(crate) fn save_promo_image(
+    app: tauri::AppHandle,
+    db: State<'_, Database>,
+    document_id: String,
+    png_base64: String,
+) -> Result<crate::canvas_assets::CanvasAsset, AppError> {
+    let _operation = crate::storage::write_operation::<AppError>()?;
+    documents::read_canvas_document(&*db.connection()?, &document_id)?;
+    crate::canvas_assets::save_poster_png(&db, &asset_root(&app)?, &png_base64)
+}

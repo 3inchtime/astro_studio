@@ -91,12 +91,14 @@ fn canvas_generation_status_respects_the_source_of_new_jobs() {
                 params![kind, source],
             )
             .unwrap();
-            assert_eq!(
-                read_canvas_generation_status(&conn, "status-canvas", "canvas-request")
-                    .unwrap()
-                    .is_some(),
-                expected
-            );
+            let saved =
+                read_canvas_generation_status(&conn, "status-canvas", "canvas-request").unwrap();
+            assert_eq!(saved.is_some(), expected);
+            if let Some(saved) = saved {
+                let cancellable = kind == "canvas" && source.contains("status-canvas");
+                assert_eq!(saved.job_id.as_deref(), cancellable.then_some("status-job"));
+                assert!(!saved.cancel_requested);
+            }
         }
     }
     drop(db);

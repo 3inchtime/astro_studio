@@ -5,6 +5,8 @@ use std::fs;
 
 #[derive(serde::Serialize)]
 pub(crate) struct CanvasGenerationStatus {
+    job_id: Option<String>,
+    cancel_requested: bool,
     generation_id: Option<String>,
     status: String,
     error: Option<String>,
@@ -39,7 +41,9 @@ pub(crate) fn read_canvas_generation_status(
     let job = conn
         .query_row(
             "SELECT j.generation_id, j.status, COALESCE(j.error_message, g.error_message),
-                c.project_id, g.deleted_at, c.deleted_at, j.error_code
+                c.project_id, g.deleted_at, c.deleted_at, j.error_code,
+                CASE WHEN j.source_kind='canvas' AND json_extract(j.source_ref_json,'$.document_id')=?2 THEN j.id END,
+                j.cancel_requested_at IS NOT NULL
          FROM generation_jobs j
          JOIN generations g ON g.id = j.generation_id
          LEFT JOIN conversations c ON c.id = g.conversation_id
@@ -59,6 +63,8 @@ pub(crate) fn read_canvas_generation_status(
                     row.get::<_, Option<String>>(4)?,
                     row.get::<_, Option<String>>(5)?,
                     row.get::<_, Option<String>>(6)?,
+                    row.get::<_, Option<String>>(7)?,
+                    row.get::<_, bool>(8)?,
                 ))
             },
         )
@@ -71,6 +77,8 @@ pub(crate) fn read_canvas_generation_status(
         deleted_at,
         conversation_deleted_at,
         error_code,
+        job_id,
+        cancel_requested,
     )) = job
     else {
         return Ok(None);
@@ -82,6 +90,8 @@ pub(crate) fn read_canvas_generation_status(
     }
     if deleted_at.is_some() || conversation_deleted_at.is_some() {
         return Ok(Some(CanvasGenerationStatus {
+            job_id: None,
+            cancel_requested,
             generation_id: Some(generation_id),
             status: "failed".to_string(),
             error: Some("The generation result has been deleted.".to_string()),
@@ -101,6 +111,8 @@ pub(crate) fn read_canvas_generation_status(
         .map(|result| result.images)
         .unwrap_or_default();
     Ok(Some(CanvasGenerationStatus {
+        job_id,
+        cancel_requested,
         generation_id: Some(generation_id),
         status,
         error,

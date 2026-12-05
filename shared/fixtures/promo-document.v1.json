@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "viewport": {"x":0,"y":0,"scale":1},
+  "frame": {"x":0,"y":0,"width":1080,"height":1440,"aspect":"3:4"},
+  "layers": [{
+    "id":"poster","name":"Opening day","visible":true,"locked":false,
+    "objects":[
+      {"type":"rectangle","id":"hero","x":0,"y":0,"width":1080,"height":960,"rotation":0,"opacity":1,"color":"#dedad0","size":0,"fill":"#dedad0"},
+      {"type":"text","id":"title","text":"Opening day","fontSize":60,"color":"#161616","x":72,"y":1000,"width":900,"height":90,"rotation":0,"opacity":1},
+      {"type":"text","id":"date","text":"10.18","fontSize":28,"color":"#161616","x":72,"y":1150,"width":300,"height":40,"rotation":0,"opacity":1}
+    ]
+  }],
+  "promo":{
+    "schemaVersion":1,
+    "layout":{"roles":{"hero":"hero","title":"title","date":"detail"},"lockedIds":["title"],"groups":[{"id":"info","name":"Event details","objectIds":["title","date"]}]},
+    "variants":[{"id":"street","label":"Street","slotId":"hero"},{"id":"entry","label":"Entrance","slotId":"hero"}],
+    "activeVariantId":"street"
+  }
+}

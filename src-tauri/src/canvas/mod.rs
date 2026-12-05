@@ -1,6 +1,8 @@
 pub(crate) mod documents;
 pub(crate) mod exports;
 pub(crate) mod generation;
+pub(crate) mod model_assets;
+pub(crate) mod promo;
 #[cfg(test)]
 mod test_support;
 
@@ -38,7 +40,7 @@ fn ensure_canvas_dirs(asset_root: &Path) -> Result<CanvasDirectories, AppError> 
     })
 }
 
-fn decode_base64_bytes(value: &str) -> Result<Vec<u8>, AppError> {
+pub(crate) fn decode_base64_bytes(value: &str) -> Result<Vec<u8>, AppError> {
     let payload = value
         .split_once(',')
         .map(|(_, encoded)| encoded)

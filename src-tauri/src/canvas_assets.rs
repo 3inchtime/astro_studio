@@ -74,6 +74,52 @@ pub(crate) fn import_asset(
     })
 }
 
+pub(crate) fn decode_poster_png(base64: &str) -> Result<Vec<u8>, AppError> {
+    let limit = crate::source_images::MAX_SOURCE_IMAGE_BYTES as usize;
+    if base64.len() > 4 * limit.div_ceil(3) + 32 {
+        return Err(AppError::Validation {
+            message: "Poster exceeds image size limit".into(),
+        });
+    }
+    let bytes = crate::canvas::decode_base64_bytes(base64)?;
+    if !bytes.starts_with(b"\x89PNG\r\n\x1a\n") || bytes.len() > limit {
+        return Err(AppError::Validation {
+            message: "Expected a PNG image".into(),
+        });
+    }
+    crate::image_assets::decode_image_for_preview(&bytes)?;
+    Ok(bytes)
+}
+
+pub(crate) fn save_poster_png(
+    db: &crate::db::Database,
+    root: &Path,
+    base64: &str,
+) -> Result<CanvasAsset, AppError> {
+    let bytes = decode_poster_png(base64)?;
+    let id = uuid::Uuid::new_v4().to_string();
+    let dir = root.join("canvas/assets");
+    fs::create_dir_all(&dir)?;
+    let dir = dir.canonicalize()?;
+    if !dir.starts_with(root.canonicalize()?) {
+        return Err(AppError::Validation {
+            message: "Image storage escapes library".into(),
+        });
+    }
+    let path = dir.join(format!("{id}.png"));
+    let file_path = path.to_string_lossy().into_owned();
+    let conn = db.connection()?;
+    write_new_file(&path, &bytes)?;
+    if let Err(error) = conn.execute(
+        "INSERT INTO canvas_assets(id,file_path) VALUES(?1,?2)",
+        params![id, file_path],
+    ) {
+        let _ = fs::remove_file(path);
+        return Err(error.into());
+    }
+    Ok(CanvasAsset { id, file_path })
+}
+
 pub(crate) fn normalize_content_assets(
     db: &crate::db::Database,
     root: &Path,
@@ -215,7 +261,9 @@ pub(crate) fn generation_usages(
         .prepare(
             "SELECT d.name,d.id,r.object_id FROM canvas_asset_refs r
          JOIN images i ON i.id=r.asset_id JOIN canvas_documents d ON d.id=r.document_id
-         WHERE i.generation_id=?1",
+         WHERE i.generation_id=?1
+         UNION SELECT d.name,d.id,r.role FROM promo_asset_refs r JOIN images i ON i.id=r.asset_id
+         JOIN canvas_documents d ON d.id=r.document_id WHERE r.kind='image' AND i.generation_id=?1",
         )
         .map_err(|e| e.to_string())?;
     for row in indexed
@@ -314,6 +362,7 @@ pub(crate) fn ensure_generation_unreferenced(conn: &Connection, id: &str) -> Res
 }
 
 pub(crate) const CANVAS_ARTIFACTS: &[ArtifactColumn] = &[
+    ArtifactColumn::new("promo_model_assets", "id", "file_path", ArtifactKind::File),
     ArtifactColumn::new("canvas_assets", "id", "file_path", ArtifactKind::File),
     ArtifactColumn::new(
         "canvas_documents",

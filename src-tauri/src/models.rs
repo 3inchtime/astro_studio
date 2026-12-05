@@ -533,6 +533,8 @@ pub struct CanvasLayer {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CanvasDocumentContent {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub promo: Option<serde_json::Value>,
     pub version: i32,
     pub viewport: CanvasViewport,
     pub frame: CanvasFrame,

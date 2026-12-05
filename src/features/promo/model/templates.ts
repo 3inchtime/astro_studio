@@ -1,0 +1,85 @@
+import {
+  createPart,
+  type ModelPart,
+  type Primitive,
+  type Shape,
+  type Vec3,
+} from "./types";
+import type { ModelStrings } from "./strings";
+export function templateParts(type: Primitive, t?: ModelStrings): ModelPart[] {
+  function make(
+    key: keyof ModelStrings,
+    dimensions: Vec3,
+    position: Vec3,
+    color: string,
+    kind: Shape = "box",
+  ) {
+    return {
+      ...createPart(kind, t?.[key] ?? key),
+      dimensions,
+      position,
+      color,
+    };
+  }
+  if (type === "chair") {
+    const wood = "#af8763";
+    const seat = make("seat", [0.59, 0.07, 0.52], [0, 0.46, 0], "#d9bf98");
+    const back = make(
+      "backrest",
+      [0.54, 0.32, 0.045],
+      [0, 0.72, -0.215],
+      "#c4a07c",
+    );
+    back.rotation[0] = -9;
+    const left = make(
+      "frontLegs",
+      [0.045, 0.435, 0.045],
+      [-0.235, 0.2175, 0.2],
+      wood,
+    );
+    left.repeat = 2;
+    left.step = [0.47, 0, 0];
+    const rear = make(
+      "rearLegs",
+      [0.045, 0.755, 0.045],
+      [-0.235, 0.3775, -0.195],
+      wood,
+    );
+    rear.repeat = 2;
+    rear.step = [0.47, 0, 0];
+    rear.rotation[0] = -4;
+    return [seat, back, left, rear];
+  }
+  if (type === "building") {
+    const main = make("volume", [8, 4.2, 4.8], [0, 2.1, 0], "#d9cdbb");
+    const wing = make("wing", [3.4, 2.8, 3.5], [3.5, 1.4, 2.45], "#c6baaa");
+    const canopy = make("canopy", [3.9, 0.16, 1.2], [3.5, 2, 4.55], "#aa9a87");
+    const windows = make(
+      "bays",
+      [0.54, 2.8, 0.06],
+      [-3.5, 2.2, 2.42],
+      "#69777b",
+    );
+    windows.repeat = 6;
+    windows.step = [0.92, 0, 0];
+    return [main, wing, canopy, windows];
+  }
+  if (type === "bottle") {
+    const bottle = make(
+      "body",
+      [0.62, 1, 0.62],
+      [0, 0.5, 0],
+      "#88a09a",
+      "lathe",
+    );
+    const cap = make(
+      "cap",
+      [0.27, 0.18, 0.27],
+      [0, 1.09, 0],
+      "#aa9270",
+      "cylinder",
+    );
+    return [bottle, cap];
+  }
+  return [createPart("box", t?.box ?? "01")];
+}

@@ -9,6 +9,8 @@ import credentials from "./locales/credentials.en.json";
 import diagnostics from "./locales/diagnostics.en.json";
 import recovery from "./locales/recovery.en.json";
 import exportStrings from "./locales/export.en.json";
+import promoProduction from "./locales/promoProduction.en.json";
+import promoLayout from "./locales/promoLayout.en.json";
 import nodes from "./locales/nodes.en.json";
 import type { BackendModule } from "i18next";
 
@@ -21,10 +23,10 @@ async function loadTranslations(language: string) {
     if (!file) throw new Error(`Missing translations for ${name}`);
     return (await file()).default;
   };
-  const [base, backup, credentials, diagnostics, exportStrings, recovery, nodes] = await Promise.all([
-    load(), load("backup"), load("credentials"), load("diagnostics"), load("export"), load("recovery"), load("nodes"),
+  const [base, backup, credentials, diagnostics, exportStrings, recovery, nodes, promoLayout, promoProduction] = await Promise.all([
+    load(), load("backup"), load("credentials"), load("diagnostics"), load("export"), load("recovery"), load("nodes"), load("promoLayout"), load("promoProduction"),
   ]);
-  return { ...base, backup, credentials, diagnostics, recovery, export: exportStrings, nodes };
+  return { ...base, backup, credentials, diagnostics, recovery, export: exportStrings, nodes, promoLayout, promoProduction };
 }
 
 const bundledLocales: BackendModule = {
@@ -40,7 +42,7 @@ i18n
   .use(LanguageDetector)
   .use(initReactI18next)
   .init({
-    resources: { en: { translation: { ...en, backup, credentials, diagnostics, recovery, export: exportStrings, nodes } } },
+    resources: { en: { translation: { ...en, backup, credentials, diagnostics, recovery, export: exportStrings, nodes, promoLayout, promoProduction } } },
     partialBundledLanguages: true,
     load: "currentOnly",
     fallbackLng: "en",

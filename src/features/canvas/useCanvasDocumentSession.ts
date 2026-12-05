@@ -1,3 +1,4 @@
+import { readablePromo } from "../promo/validate";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { createCanvasDocument, getCanvasDocument, saveCanvasDocument } from "../../lib/api";
@@ -33,6 +34,7 @@ export function useCanvasDocumentSession(activeProjectId: string | null) {
   const [history, setHistory] = useState(() =>
     createHistory<CanvasDocumentContent>(createCanvasDocumentContent()),
   );
+  const readOnlyDocumentRef = useRef<string | null>(null);
   const revisionsRef = useRef(new Map<string, number>());
   const missingAssetsRef = useRef<CanvasMissingAsset[]>([]);
 
@@ -142,6 +144,9 @@ export function useCanvasDocumentSession(activeProjectId: string | null) {
       missingAssetsRef.current = document.missing_assets ?? [];
       setMissingAssets(document.missing_assets ?? []);
       const nextContent = sanitizeCanvasDocumentContent(document.content);
+      readOnlyDocumentRef.current = readablePromo(nextContent)
+        ? null
+        : requestedDocumentId;
       historyPresentRef.current = nextContent;
       loadedDocumentIdRef.current = requestedDocumentId;
       isDirtyRef.current = false;
@@ -156,9 +161,15 @@ export function useCanvasDocumentSession(activeProjectId: string | null) {
     })().catch(() => {
       if (!isCurrentLoad()) return;
       const recovered = getConflictedCanvasDraft(requestedDocumentId);
-      if (!recovered) { setHasLoadError(true); return; }
+      if (!recovered) {
+        setHasLoadError(true);
+        return;
+      }
       // A late conflict must remain editable after navigating away and back.
       const nextContent = sanitizeCanvasDocumentContent(recovered.content);
+      readOnlyDocumentRef.current = readablePromo(nextContent)
+        ? null
+        : requestedDocumentId;
       revisionsRef.current.set(requestedDocumentId, recovered.revision);
       historyPresentRef.current = nextContent;
       loadedDocumentIdRef.current = requestedDocumentId;
@@ -205,10 +216,13 @@ export function useCanvasDocumentSession(activeProjectId: string | null) {
 
   const content = history.present;
 
+  const isReadOnlyPromo =
+    !!loadedDocumentId && readOnlyDocumentRef.current === loadedDocumentId;
   const isEditorReady = Boolean(
+    !isReadOnlyPromo &&
     selectedDocumentId &&
-      loadedDocumentId === selectedDocumentId &&
-      !isTransitioning,
+    loadedDocumentId === selectedDocumentId &&
+    !isTransitioning,
   );
 
   useEffect(() => {
@@ -254,9 +268,10 @@ export function useCanvasDocumentSession(activeProjectId: string | null) {
   function isDocumentReady(documentId: string | null): documentId is string {
     return Boolean(
       documentId &&
-        selectedDocumentIdRef.current === documentId &&
-        loadedDocumentIdRef.current === documentId &&
-        !isTransitioningRef.current,
+      readOnlyDocumentRef.current !== documentId &&
+      selectedDocumentIdRef.current === documentId &&
+      loadedDocumentIdRef.current === documentId &&
+      !isTransitioningRef.current,
     );
   }
 
@@ -357,7 +372,6 @@ export function useCanvasDocumentSession(activeProjectId: string | null) {
     return true;
   }
 
-
   function persistDocument(
     documentId: string,
     snapshot: CanvasDocumentContent,
@@ -438,6 +452,61 @@ export function useCanvasDocumentSession(activeProjectId: string | null) {
       promise,
     };
     return promise;
+  }
+
+  // Reapply a narrow edit to the latest revision only when the rejected
+  // snapshot contains that edit alone. Preserve any intervening local work.
+  async function commitReviewedEdit(
+    documentId: string,
+    apply: (base: CanvasDocumentContent) => CanvasDocumentContent,
+  ) {
+    const base = historyPresentRef.current;
+    const sameSnapshot = (snapshot: CanvasDocumentContent) =>
+      isDocumentReady(documentId) && historyPresentRef.current === snapshot;
+    if (!sameSnapshot(base)) throw new Error(t("promoLayout.stale"));
+    if (isDirtyRef.current) {
+      clearSaveTimer();
+      await persistDocument(documentId, base);
+      if (!sameSnapshot(base)) throw new Error(t("promoLayout.stale"));
+    }
+    const next = apply(base);
+    if (next === base) return;
+    if (!updateContent(next, undefined, documentId))
+      throw new Error(t("promoLayout.stale"));
+    try {
+      await persistDocument(documentId, next);
+      return;
+    } catch (error) {
+      if (
+        !sameSnapshot(next) ||
+        !error ||
+        typeof error !== "object" ||
+        !("kind" in error) ||
+        error.kind !== "CanvasRevisionConflict"
+      )
+        throw error;
+    }
+    const remote = await getCanvasDocument(documentId);
+    if (!sameSnapshot(next)) throw new Error(t("promoLayout.stale"));
+    const latest = sanitizeCanvasDocumentContent(remote.content);
+    clearSaveTimer();
+    acknowledgeCanvasSaveRecovery(documentId);
+    revisionsRef.current.set(documentId, remote.revision);
+    missingAssetsRef.current = remote.missing_assets ?? [];
+    setMissingAssets(missingAssetsRef.current);
+    historyPresentRef.current = latest;
+    setHistory(createHistory(latest));
+    setHasSaveConflict(false);
+    setHasSaveError(false);
+    setDirtyState(false);
+    readOnlyDocumentRef.current = readablePromo(latest) ? null : documentId;
+    if (readOnlyDocumentRef.current) throw new Error(t("promoLayout.unsupported"));
+    // Undo must return to the other writer's saved state, including their edits.
+    const rebased = apply(latest);
+    if (rebased === latest) return;
+    if (!updateContent(rebased, undefined, documentId))
+      throw new Error(t("promoLayout.stale"));
+    await persistDocument(documentId, rebased);
   }
 
   async function handleSaveCopy() {
@@ -533,9 +602,11 @@ export function useCanvasDocumentSession(activeProjectId: string | null) {
     selectedObjectIds,
     setSelectedObjectIds,
     isEditorReady,
+    isReadOnlyPromo,
     isDocumentReady,
     updateContent,
     persistDocument,
+    commitReviewedEdit,
     mountedRef,
     loadedDocumentIdRef,
     historyPresentRef,

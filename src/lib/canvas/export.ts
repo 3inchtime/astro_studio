@@ -3,20 +3,27 @@ import { isCanvasPathObject } from "./document";
 import type { CanvasDocumentContent, CanvasObject } from "../../types";
 import { getCanvasLayersBackToFront } from "./document";
 import { toAssetUrl } from "../api";
+import { placeImage, projectPromoVariant, slotCrop } from "../../features/promo/layout/layout";
 import { drawCanvasText } from "./text";
 
 export async function exportCanvasFrame(
-  content: CanvasDocumentContent,
+  source: CanvasDocumentContent,
+  options: { transparent?: boolean; variantId?: string } = {},
 ): Promise<string> {
   if (typeof document === "undefined")
     throw new Error("Canvas rendering is unavailable");
+  const scoped = options.variantId && source.promo ? { ...source, promo:{...source.promo,activeVariantId:options.variantId} } : source;
+  const content = projectPromoVariant(scoped);
+  if (content.promo && document.fonts) await document.fonts.ready;
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(content.frame.width));
   canvas.height = Math.max(1, Math.round(content.frame.height));
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Canvas rendering context is unavailable");
-  context.fillStyle = "#f8f7f4";
-  context.fillRect(0, 0, canvas.width, canvas.height);
+  if (!options.transparent) {
+    context.fillStyle = "#f8f7f4";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+  }
   for (const layer of getCanvasLayersBackToFront(content.layers)) {
     if (!layer.visible) continue;
     const surface = document.createElement("canvas");
@@ -70,7 +77,14 @@ async function drawObject(
       ctx.translate(o.x - content.frame.x, o.y - content.frame.y);
       ctx.rotate((o.rotation * Math.PI) / 180);
       if (o.type === "image") {
-        ctx.drawImage(await loadImage(o.image_path), 0, 0, o.width, o.height);
+        const image = await loadImage(o.image_path);
+        const crop = slotCrop(content, o.id);
+        if (crop) {
+          const {src, dst} = placeImage(image.naturalWidth || o.original_width, image.naturalHeight || o.original_height, o.width, o.height, crop);
+          ctx.drawImage(image, src.x, src.y, src.width, src.height, dst.x, dst.y, dst.width, dst.height);
+        } else {
+          ctx.drawImage(image, 0, 0, o.width, o.height);
+        }
         return;
       }
       if (o.type === "text") {
@@ -99,7 +113,7 @@ async function drawObject(
         );
       else ctx.rect(0, 0, o.width, o.height);
       if (o.fill && o.fill !== "transparent") ctx.fill();
-      ctx.stroke();
+      if (o.size > 0) ctx.stroke();
     }
   } finally {
     ctx.restore();

@@ -13,6 +13,7 @@ export function useCanvasGenerationRecovery(options: {
   isCurrent: (id: string) => boolean;
   apply: (id: string, content: CanvasDocumentContent) => void;
   liveRequests: Set<string>;
+  onActiveJob?: (requestId: string, status: "queued" | "running", cancelRequested: boolean) => void;
 }) {
   const latest = useRef(options);
   latest.current = options;
@@ -44,6 +45,9 @@ export function useCanvasGenerationRecovery(options: {
           if (disposed || !latest.current.isCurrent(documentId)) return;
           const current = latest.current.getContent();
           let next = current;
+          if (request.promoTarget && result?.job_id && (result.status === "queued" || result.status === "running")) {
+            latest.current.onActiveJob?.(request.request_id, result.status, !!result.cancel_requested);
+          }
           if (result?.status === "completed" || result?.status === "succeeded")
             next = completeCanvasGeneration(
               current,
@@ -83,6 +87,7 @@ export function useCanvasGenerationRecovery(options: {
     void reconcile();
     const timer = window.setInterval(() => void reconcile(), 2000);
     const subscription = onGenerationJob((event) => {
+      if (!latest.current.isCurrent(documentId)) return;
       const request = latest.current.getContent().generation_requests?.some((entry) => entry.request_id === event.client_request_id);
       if (event.source_ref.document_id === documentId || request) void reconcile();
     }).catch(() => () => {});

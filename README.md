@@ -39,6 +39,10 @@ It is closer to a creator-owned image generation workspace:
 
 If you do not want your workflow tied to a single platform, Astro Studio is built for exactly that way of working.
 
+## Create a poster from the canvas
+
+Open **Canvas → Poster studio**. Describe the poster, choose a photo or build a subject from reference views, then edit the headline, date and logo directly on the H5 preview. Save camera views of a confirmed model or an imported GLB and export each version as a PNG. The offline layout and model tools work without API keys. Connecting a provider adds AI layout proposals and image editing for the selected visual.
+
 ## Compatibility Progress
 
 - [x] `gpt-image-2.6-flare`, `gpt-image-2.6-sunburst`, plus GPT Image 2 / 2.5

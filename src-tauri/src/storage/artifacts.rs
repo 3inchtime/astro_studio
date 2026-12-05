@@ -54,10 +54,18 @@ pub(crate) fn map_json_paths(
     value: &mut Value,
     f: &mut impl FnMut(&str) -> Result<String>,
 ) -> Result<()> {
+    map_paths(value, false, f)
+}
+fn map_paths(
+    value: &mut Value,
+    poster: bool,
+    f: &mut impl FnMut(&str) -> Result<String>,
+) -> Result<()> {
     match value {
         Value::Object(map) => {
+            let asset_record = poster && crate::canvas::promo::asset_identity(map).is_some();
             for (key, child) in map.iter_mut() {
-                if path_key(key) {
+                if path_key(key) || (asset_record && key == "path") {
                     if let Some(path) = child.as_str() {
                         if !path.is_empty() {
                             *child = Value::String(f(path)?);
@@ -70,13 +78,18 @@ pub(crate) fn map_json_paths(
                         }
                     }
                 } else {
-                    map_json_paths(child, f)?;
+                    map_paths(
+                        child,
+                        poster
+                            || matches!(key.as_str(), "promo" | "promoTarget" | "promoCandidates"),
+                        f,
+                    )?;
                 }
             }
         }
         Value::Array(items) => {
             for item in items {
-                map_json_paths(item, f)?;
+                map_paths(item, poster, f)?;
             }
         }
         _ => {}

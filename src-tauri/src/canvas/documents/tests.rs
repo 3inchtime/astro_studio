@@ -246,6 +246,7 @@ fn save_canvas_document_updates_json_and_preview() {
     let content = CanvasDocumentContent {
         version: 2,
         generation_requests: vec![],
+        promo: None,
         viewport: CanvasViewport {
             x: 12.0,
             y: 24.0,
@@ -316,5 +317,76 @@ fn save_canvas_document_updates_json_and_preview() {
 
     drop(db);
     let _ = std::fs::remove_dir_all(parent_dir);
+    remove_temp_test_db(db_path);
+}
+
+#[test]
+fn promo_document_roundtrip_preserves_assets_and_rejects_a_lossy_downgrade() {
+    let (db, db_path) = temp_test_db("promo-document");
+    let root = db_path.with_extension("assets");
+    let document = super::create(&db, &root, None, Some("Promo")).unwrap();
+    let source = root.join("phone.png");
+    std::fs::write(&source, b"registered mock").unwrap();
+    db.connection()
+        .unwrap()
+        .execute(
+            "INSERT INTO canvas_assets (id,file_path) VALUES ('phone',?1)",
+            [source.to_string_lossy().as_ref()],
+        )
+        .unwrap();
+    let mut wire = serde_json::to_value(default_canvas_content()).unwrap();
+    wire["layers"][0]["objects"] = serde_json::json!([{"id":"hero","type":"rectangle"}]);
+    wire["promo"] = serde_json::json!({
+       "schemaVersion":1,"layout":{"roles":{"hero":"hero"},"groups":[],"lockedIds":[]}, "activeVariantId":"front",
+       "variants":[{"id":"front","slotId":"hero","label":"Front","source":{"id":"phone","path":"old-root/phone.png","width":10,"height":20}}]
+    });
+    let saved = super::save(
+        &db,
+        &root,
+        &document.id,
+        serde_json::from_value(wire).unwrap(),
+        None,
+        0,
+        &|_| Ok(false),
+    )
+    .unwrap();
+    let loaded = super::load(&db, &root, &document.id).unwrap();
+    let mut saved_wire = serde_json::to_value(loaded.content).unwrap();
+    assert_eq!(
+        saved_wire["promo"]["variants"][0]["source"]["path"],
+        source.to_str().unwrap()
+    );
+    let count: i64 = db
+        .connection()
+        .unwrap()
+        .query_row(
+            "SELECT COUNT(*) FROM promo_asset_refs WHERE document_id=?1 AND asset_id='phone'",
+            [&document.id],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(count, 1);
+    saved_wire["promo"]["schemaVersion"] = 2.into();
+    std::fs::write(
+        &saved.document_path,
+        serde_json::to_vec(&saved_wire).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(
+        serde_json::to_value(super::load(&db, &root, &document.id).unwrap().content).unwrap()
+            ["promo"]["schemaVersion"],
+        2
+    );
+    assert!(super::save(
+        &db,
+        &root,
+        &document.id,
+        default_canvas_content(),
+        None,
+        saved.revision,
+        &|_| Ok(false)
+    )
+    .is_err());
+    std::fs::remove_dir_all(root).unwrap();
     remove_temp_test_db(db_path);
 }

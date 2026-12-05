@@ -40,6 +40,16 @@ pub(crate) fn save(
     write_registered_canvas_export(&file_path, &bytes, registry)
 }
 
+pub(crate) fn write_poster_export(destination: Option<&Path>, png: &str) -> Result<bool, AppError> {
+    let Some(path) = destination else {
+        return Ok(false);
+    };
+    let bytes = crate::canvas_assets::decode_poster_png(png)?;
+    crate::storage::atomic_write(path, &bytes)
+        .map_err(|message| AppError::FileSystem { message })?;
+    Ok(true)
+}
+
 fn write_registered_canvas_export(
     file_path: &Path,
     bytes: &[u8],

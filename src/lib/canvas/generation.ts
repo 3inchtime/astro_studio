@@ -59,6 +59,23 @@ export function completeCanvasGeneration(
   ].filter((image) => image.width > 0 && image.height > 0);
   if (!unique.length)
     return failCanvasGeneration(content, requestId, "No images returned");
+  if (request.promoTarget) {
+    return {
+      ...content,
+      generation_requests: content.generation_requests?.map(r => r.request_id === requestId ? {
+        ...r,
+        generation_id: generationId,
+        status: "completed",
+        error: undefined,
+        error_code: undefined,
+        image_ids: unique.map(image => image.id),
+        promoCandidates: unique.map(image => ({
+          requestId, imageId: image.id,
+          image: { id: image.id, path: image.file_path, width: image.width, height: image.height },
+        })),
+      } : r),
+    };
+  }
   const occupied = content.layers
     .filter((l) => l.visible)
     .flatMap((l) => l.objects.map(getCanvasObjectBounds))

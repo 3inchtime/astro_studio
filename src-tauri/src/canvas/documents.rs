@@ -29,6 +29,7 @@ pub(super) fn default_canvas_content() -> CanvasDocumentContent {
     CanvasDocumentContent {
         version: 2,
         generation_requests: vec![],
+        promo: None,
         viewport: CanvasViewport {
             x: 0.0,
             y: 0.0,
@@ -64,7 +65,7 @@ pub(super) fn write_json_file(
     Ok(())
 }
 
-pub(super) fn read_canvas_document(
+pub(crate) fn read_canvas_document(
     conn: &rusqlite::Connection,
     id: &str,
 ) -> Result<CanvasDocument, AppError> {
@@ -165,10 +166,24 @@ pub(crate) fn load(
     };
     let mut content: CanvasDocumentContent =
         serde_json::from_reader(std::io::BufReader::new(file))?;
+    if super::promo::validate(&content).is_err() {
+        // Preserve future extensions byte-for-byte until the library is opened by a compatible app.
+        return Ok(CanvasDocumentWithContent {
+            document,
+            content,
+            missing_assets: vec![],
+        });
+    }
     let before = serde_json::to_vec(&content)?;
-    let missing_assets =
+    let mut missing_assets =
         crate::canvas_assets::normalize_content_assets(db, root, &mut content, &|_| Ok(true))?;
-    if serde_json::to_vec(&content)? != before {
+    missing_assets.extend(super::promo::normalize(
+        &*db.connection()?,
+        root,
+        &mut content,
+        true,
+    )?);
+    if missing_assets.is_empty() && serde_json::to_vec(&content)? != before {
         document = save_revision(db, id, &content, None, document.revision)?;
     }
     Ok(CanvasDocumentWithContent {
@@ -194,6 +209,17 @@ pub(crate) fn save(
             actual_revision: existing.revision,
         });
     }
+    let previous: CanvasDocumentContent = serde_json::from_reader(std::io::BufReader::new(
+        fs::File::open(&existing.document_path)?,
+    ))?;
+    if super::promo::validate(&previous).is_err() {
+        return Err(AppError::Validation {
+            message: "This poster was saved with a newer version and is read-only.".into(),
+        });
+    }
+    super::promo::validate(&content)?;
+    super::promo::check_revisions(previous.promo.as_ref(), content.promo.as_ref())?;
+    super::promo::normalize(&*db.connection()?, root, &mut content, false)?;
     crate::canvas_assets::normalize_content_assets(db, root, &mut content, authorized)?;
     save_revision(db, id, &content, preview, expected_revision)
 }
@@ -255,6 +281,7 @@ fn save_revision(
                 }
             }
         }
+        super::promo::index_references(&tx, id, content)?;
         let saved = read_canvas_document(&tx, id)?;
         tx.commit()?;
         Ok(saved)

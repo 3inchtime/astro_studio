@@ -3,6 +3,7 @@ import {
   cleanup,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
 } from "@testing-library/react";
@@ -10,6 +11,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { CanvasDocumentContent } from "../types";
 import CanvasPage from "./CanvasPage";
+import { useCanvasGeneration } from "../features/canvas/useCanvasGeneration";
+import { makeTarget } from "../features/promo/generation";
+import promoFixture from "../../shared/fixtures/promo-document.v1.json";
+import { useCanvasDocumentSession } from "../features/canvas/useCanvasDocumentSession";
 import {
   waitForCanvasSaves,
   flushCanvasSaves,
@@ -31,6 +36,7 @@ const getCanvasDocument = vi.fn();
 const saveCanvasDocument = vi.fn();
 const saveCanvasExport = vi.fn();
 const editImage = vi.fn();
+const cancelGenerationJob = vi.fn();
 const getCanvasGenerationStatus = vi.fn().mockResolvedValue(null);
 const generationCompleteListeners = new Set<() => void>();
 const getImageModel = vi.fn();
@@ -122,6 +128,7 @@ vi.mock("../lib/api", () => ({
   getCanvasDocument: (...args: unknown[]) => getCanvasDocument(...args),
   saveCanvasDocument: (...args: unknown[]) => saveCanvasDocument(...args),
   saveCanvasExport: (...args: unknown[]) => saveCanvasExport(...args),
+  cancelGenerationJob: (...args: unknown[]) => cancelGenerationJob(...args),
   editImage: (...args: unknown[]) => editImage(...args),
   getCanvasGenerationStatus: (...args: unknown[]) =>
     getCanvasGenerationStatus(...args),
@@ -356,6 +363,7 @@ describe("CanvasPage", () => {
     getCanvasDocument.mockReset();
     saveCanvasDocument.mockReset();
     saveCanvasExport.mockReset();
+    cancelGenerationJob.mockReset();
     editImage.mockReset();
     getCanvasGenerationStatus.mockReset().mockResolvedValue(null);
     generationCompleteListeners.clear();
@@ -453,6 +461,22 @@ describe("CanvasPage", () => {
     await waitForCanvasSaves("canvas-1", true, () => true);
     await waitForCanvasSaves("canvas-2", true, () => true);
     vi.restoreAllMocks();
+  });
+
+  it("shows a saved preview for a newer poster format and keeps it read-only", async () => {
+    const record = canvasDocumentWithImage();
+    const preview = "/tmp/future-preview.png";
+    listCanvasDocuments.mockResolvedValue([{ ...record, preview_path: preview }]);
+    getCanvasDocument.mockResolvedValue({ ...record, preview_path: preview, content: {
+      ...record.content, promo: { schemaVersion: 77, futureOnly: "keep this data" },
+    } });
+    render(<CanvasPage />, { wrapper: TestWrapper });
+    expect(await screen.findByText("promoLayout.unsupported")).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "promoLayout.workspace" })).toHaveAttribute("src", preview);
+    expect(screen.queryByText("Canvas stage")).not.toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Delete" });
+    fireEvent.keyDown(window, { key: "z", metaKey: true });
+    expect(saveCanvasDocument).not.toHaveBeenCalled();
   });
 
   it("loads canvas documents for the active project", async () => {
@@ -2003,6 +2027,295 @@ it("flushes a dirty mounted canvas while its autosave timer is pending", async (
       x: 100, y: 50, width: 100, height: 100, rotation: 0, opacity: 1,
     });
     await waitFor(() => expect(screen.queryByRole("button", { name: /canvas.relinkAsset/ })).not.toBeInTheDocument());
+  });
+
+  function stubTwoPromoRequests(status: "pending" | "failed") {
+    const content = structuredClone(promoFixture) as CanvasDocumentContent;
+    content.generation_requests = content.promo!.variants.map((v) => {
+      const source = {
+        id: v.id + "-source",
+        path: "/" + v.id + ".png",
+        width: 1080,
+        height: 960,
+      };
+      v.source = source;
+      return {
+        request_id: v.id + "-request",
+        frame: content.frame,
+        project_id: "project-1",
+        status,
+        prompt: v.label,
+        created_at: new Date().toISOString(),
+        image_ids: [],
+        source_image_path: source.path,
+        promoTarget: {
+          ...makeTarget(content, v, "concept"),
+          inputImage: source,
+        },
+      };
+    });
+    getCanvasDocument.mockResolvedValue({
+      ...canvasDocumentWithImage(),
+      content,
+    });
+  }
+
+  function twoPromoRequests(status: "pending" | "failed") {
+    stubTwoPromoRequests(status);
+    return renderHook(
+      () => {
+        const session = useCanvasDocumentSession(null);
+        return { session, generation: useCanvasGeneration(session, null) };
+      },
+      { wrapper: TestWrapper },
+    );
+  }
+
+  it("retries the selected promotion request with its own prompt, scoped input and fresh ID", async () => {
+    const { result } = twoPromoRequests("failed");
+    await waitFor(() =>
+      expect(result.current.session.isEditorReady).toBe(true),
+    );
+    await act(async () => {
+      await result.current.generation.retryGeneration("entry-request");
+    });
+    expect(editImage).not.toHaveBeenCalled();
+    await act(async () => {
+      await result.current.generation.retryGeneration("street-request");
+    });
+    expect(editImage).toHaveBeenCalledTimes(1);
+    expect(editImage.mock.calls[0][0]).toMatchObject({
+      prompt: "Street",
+      documentId: "canvas-1",
+      sourceImagePaths: ["/street.png"],
+    });
+    expect(editImage.mock.calls[0][0].clientRequestId).not.toBe(
+      "street-request",
+    );
+    expect(
+      result.current.session.content.generation_requests?.at(-1)?.promoTarget
+        ?.variantId,
+    ).toBe("street");
+  });
+
+  it("shows queued cancellation on the current variant and replaces it with a retry on acknowledgement", async () => {
+    stubTwoPromoRequests("pending");
+    let cancelled = false;
+    getCanvasGenerationStatus.mockImplementation(async (_doc, id) => ({
+      job_id: id + "-job",
+      generation_id: id + "-gen",
+      status: cancelled && id === "street-request" ? "cancelled" : "queued",
+      images: [],
+    }));
+    cancelGenerationJob.mockImplementation(async () => {
+      cancelled = true;
+      return {
+        id: "street-request-job",
+        client_request_id: "street-request",
+        source_ref: { document_id: "canvas-1" },
+        generation_id: "street-request-gen",
+        status: "cancelled",
+        cancel_requested_at: "now",
+      };
+    });
+    render(<CanvasPage />, { wrapper: TestWrapper });
+    fireEvent.click(
+      await screen.findByRole("button", { name: "promoLayout.generate" }),
+    );
+    expect(
+      await screen.findByText("promoProduction.queued"),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "promoProduction.cancelGeneration",
+      }),
+    );
+    await waitFor(() =>
+      expect(cancelGenerationJob).toHaveBeenCalledExactlyOnceWith(
+        "street-request-job",
+      ),
+    );
+    expect(
+      await screen.findByRole("button", { name: "promoProduction.retry" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", {
+        name: "promoProduction.cancelGeneration",
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it.each(["queued", "running"])(
+    "uses the scoped %s job identity to cancel one request",
+    async (state) => {
+      getCanvasGenerationStatus.mockImplementation(async (_doc, req) => ({
+        status: state,
+        job_id: req + "-job",
+        generation_id: req + "-gen",
+        images: [],
+        cancel_requested: false,
+      }));
+      cancelGenerationJob.mockResolvedValue({
+        id: "street-request-job",
+        client_request_id: "street-request",
+        source_ref: { document_id: "canvas-1" },
+        generation_id: "street-request-gen",
+        status: state === "queued" ? "cancelled" : "running",
+        cancel_requested_at: "now",
+      });
+      const { result } = twoPromoRequests("pending");
+      await waitFor(() =>
+        expect(
+          result.current.generation.activeJobs["street-request"]?.status,
+        ).toBe(state),
+      );
+      await act(async () => {
+        await result.current.generation.cancelPromoRequest("street-request");
+      });
+      expect(cancelGenerationJob).toHaveBeenCalledExactlyOnceWith(
+        "street-request-job",
+      );
+      expect(
+        result.current.session.content.generation_requests?.map(
+          (r) => r.status,
+        ),
+      ).toEqual([state === "queued" ? "cancelled" : "pending", "pending"]);
+      if (state === "running")
+        expect(
+          result.current.generation.activeJobs["street-request"]
+            .cancelRequested,
+        ).toBe(true);
+    },
+  );
+
+  it("cannot cancel an unscoped job or advance an uncertain retry after switching variants", async () => {
+    getCanvasGenerationStatus.mockResolvedValue({
+      status: "running",
+      generation_id: "unscoped",
+      images: [],
+    });
+    const { result } = twoPromoRequests("pending");
+    await waitFor(() =>
+      expect(result.current.session.isEditorReady).toBe(true),
+    );
+    await act(async () => {
+      await result.current.generation.cancelPromoRequest("street-request");
+    });
+    expect(cancelGenerationJob).not.toHaveBeenCalled();
+    act(() => {
+      const doc = result.current.session.content;
+      result.current.session.updateContent({
+        ...doc,
+        generation_requests: doc.generation_requests!.map((r) => ({
+          ...r,
+          status: "failed",
+          error_code: "provider_outcome_unknown",
+        })),
+      });
+    });
+    getCanvasGenerationStatus.mockResolvedValue(null);
+    await act(async () => {
+      await result.current.generation.retryGeneration("street-request");
+    });
+    expect(result.current.generation.retryReviewRequestId).toBe(
+      "street-request",
+    );
+    act(() => {
+      const doc = result.current.session.content;
+      result.current.session.updateContent({
+        ...doc,
+        promo: { ...doc.promo!, activeVariantId: "entry" },
+      });
+    });
+    await act(async () => {
+      result.current.generation.confirmRetry();
+    });
+    expect(editImage).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])(
+    "rechecks a reviewed edit on the latest revision (compatible: %s)",
+    async (compatible) => {
+      const local = canvasDocumentWithImage();
+      const remote = structuredClone(local);
+      remote.revision = 4;
+      remote.content.layers[0].name = "Other window's text";
+      remote.content.layers[0].locked = !compatible;
+      getCanvasDocument.mockResolvedValueOnce(local).mockResolvedValue(remote);
+      saveCanvasDocument.mockRejectedValueOnce({
+        kind: "CanvasRevisionConflict",
+      });
+      saveCanvasDocument.mockResolvedValue({ ...remote, revision: 5 });
+      const { result } = renderHook(() => useCanvasDocumentSession(null), {
+        wrapper: TestWrapper,
+      });
+      await waitFor(() => expect(result.current.isEditorReady).toBe(true));
+      const review = () =>
+        result.current.commitReviewedEdit(local.id, (doc) => {
+          if (doc.layers[0].locked) throw new Error("Target locked");
+          return { ...doc, frame: { ...doc.frame, x: 91 } };
+        });
+      await act(async () => {
+        if (compatible) await review();
+        else await expect(review()).rejects.toThrow("Target locked");
+      });
+      expect(result.current.content.layers[0].name).toBe("Other window's text");
+      expect(result.current.hasSaveConflict).toBe(false);
+      expect(saveCanvasDocument).toHaveBeenCalledTimes(compatible ? 2 : 1);
+      if (compatible) {
+        expect(saveCanvasDocument.mock.calls[1][3]).toBe(4);
+        expect(result.current.history.past.at(-1)?.layers[0].name).toBe(
+          "Other window's text",
+        );
+        expect(result.current.content.frame.x).toBe(91);
+      } else
+        expect(result.current.content.frame.x).toBe(remote.content.frame.x);
+    },
+  );
+
+  it("keeps local edits made while a reviewed edit is checking a conflict", async () => {
+    const local = canvasDocumentWithImage();
+    const remote = createDeferred<typeof local>();
+    getCanvasDocument
+      .mockResolvedValueOnce(local)
+      .mockReturnValueOnce(remote.promise);
+    saveCanvasDocument.mockRejectedValueOnce({
+      kind: "CanvasRevisionConflict",
+    });
+    const { result } = renderHook(() => useCanvasDocumentSession(null), {
+      wrapper: TestWrapper,
+    });
+    await waitFor(() => expect(result.current.isEditorReady).toBe(true));
+    let adoption: Promise<void>;
+    await act(async () => {
+      adoption = result.current.commitReviewedEdit(local.id, (doc) => ({
+        ...doc,
+        frame: { ...doc.frame, x: 24 },
+      }));
+    });
+    await waitFor(() => expect(getCanvasDocument).toHaveBeenCalledTimes(2));
+    act(() => {
+      const doc = result.current.content;
+      result.current.updateContent({
+        ...doc,
+        layers: doc.layers.map((l) => ({
+          ...l,
+          name: "Still editing locally",
+        })),
+      });
+    });
+    await act(async () => {
+      remote.resolve({ ...local, revision: 3 });
+      await expect(adoption).rejects.toThrow("promoLayout.stale");
+    });
+    expect(result.current.content.layers[0].name).toBe("Still editing locally");
+    expect(result.current.hasSaveConflict).toBe(true);
+    expect(saveCanvasDocument).toHaveBeenCalledTimes(1);
+    // Flush the simulated caller's retained draft before unmounting the harness.
+    saveCanvasDocument.mockResolvedValue({ ...local, revision: 4 });
+    await act(async () => {
+      await flushCanvasSaves();
+    });
   });
 
   it("preserves a conflicted draft as a new canvas without overwriting the remote revision", async () => {

@@ -1724,7 +1724,8 @@ fn v20_library(path: &Path) -> Database {
         DROP TABLE library_asset_roots; DROP TABLE former_asset_roots; ALTER TABLE images DROP COLUMN managed_path;
         ALTER TABLE canvas_assets DROP COLUMN managed_path; ALTER TABLE canvas_assets DROP COLUMN external_source;
         DROP INDEX idx_images_file_path; DROP INDEX idx_images_thumbnail_path;
-        DELETE FROM schema_migrations WHERE version=21;
+        DROP TABLE promo_asset_refs; DROP TABLE promo_model_assets;
+        DELETE FROM schema_migrations WHERE version>=21;
         PRAGMA wal_autocheckpoint=0; PRAGMA wal_checkpoint(TRUNCATE);
         INSERT INTO generations(id,prompt) VALUES('historic-generation','historic prompt');
         INSERT INTO images(id,generation_id,file_path) VALUES('historic-image','historic-generation','old-source');
@@ -1826,18 +1827,19 @@ fn upgrade_snapshots_wal_and_preserves_history_after_failure_and_retry() {
 
 #[test]
 fn future_schema_refuses_open_without_touching_database_or_journal() {
+    let future = schema::LATEST_SCHEMA_VERSION + 1;
     for sql in [
-        "CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY, applied_at TEXT); INSERT INTO schema_migrations VALUES(22,'future');",
-        "PRAGMA user_version=22;",
+        format!("CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY, applied_at TEXT); INSERT INTO schema_migrations VALUES({future},'future');"),
+        format!("PRAGMA user_version={future};"),
     ] {
         let path = test_db_path("astro-newer-library");
         let _cleanup = TestDatabaseDirectory(path.parent().unwrap().to_owned());
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         let conn = Connection::open(&path).unwrap();
-        conn.execute_batch(sql).unwrap();
+        conn.execute_batch(&sql).unwrap();
         drop(conn);
         let before = std::fs::read(&path).unwrap();
-        assert!(matches!(Database::open(&path), Err(AppError::UnsupportedSchema { found: 22, .. })));
+        assert!(matches!(Database::open(&path), Err(AppError::UnsupportedSchema { found, .. }) if found == future));
         assert_eq!(std::fs::read(&path).unwrap(),before);
         assert_eq!(std::fs::read_dir(path.parent().unwrap()).unwrap().count(),1);
     }

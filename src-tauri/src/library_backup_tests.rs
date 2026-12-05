@@ -599,7 +599,7 @@ fn restore_pre_revision_backup_migrates_canvas_metadata_without_losing_content()
             )
             .unwrap();
         }
-        conn.execute_batch("DROP TABLE canvas_asset_refs; DROP TABLE canvas_assets; ALTER TABLE canvas_documents DROP COLUMN revision; DELETE FROM schema_migrations WHERE version>=19; PRAGMA wal_checkpoint(TRUNCATE);").unwrap();
+        conn.execute_batch("DROP TABLE promo_asset_refs; DROP TABLE promo_model_assets; DROP TABLE canvas_asset_refs; DROP TABLE canvas_assets; ALTER TABLE canvas_documents DROP COLUMN revision; DELETE FROM schema_migrations WHERE version>=19; PRAGMA wal_checkpoint(TRUNCATE);").unwrap();
     }
     entries
         .iter_mut()
@@ -858,4 +858,76 @@ fn relocation_into_former_root_preserves_current_asset_paths_on_export() {
     f.paths.assets = nested;
     f.db.run_library_migrations(Some(&f.paths.assets)).unwrap();
     assert!(f.archive().is_file());
+}
+
+#[test]
+fn promo_archive_restores_model_camera_refs_and_inputs_under_new_root() {
+    use crate::canvas::{documents, model_assets};
+    let fixture = Fixture::new();
+    let json = br#"{"asset":{"version":"2.0"},"scenes":[{}]}   "#;
+    let mut scene = json.to_vec();
+    while !scene.len().is_multiple_of(4) {
+        scene.push(b' ');
+    }
+    let mut glb = b"glTF".to_vec();
+    for value in [2, (scene.len() + 20) as u32, scene.len() as u32, 0x4e4f534a] {
+        glb.extend(value.to_le_bytes());
+    }
+    glb.extend(scene);
+    let original = fixture._root.0.join("chair.glb");
+    fs::write(&original, &glb).unwrap();
+    let model = model_assets::import(&fixture.db, &fixture.paths.assets, &original).unwrap();
+    fs::remove_file(original).unwrap();
+    let image = fixture.image("assets/images/shot.png", [50, 80, 75, 255]);
+    fixture.add_generation("capture");
+    fixture.add_image("capture-img", "capture", &image, None);
+    let doc = documents::create(&fixture.db, &fixture.paths.assets, None, None).unwrap();
+    let mut content = serde_json::to_value(
+        documents::load(&fixture.db, &fixture.paths.assets, &doc.id)
+            .unwrap()
+            .content,
+    )
+    .unwrap();
+    let asset = json!({"id":"capture-img","path":image,"width":320,"height":160});
+    content["layers"][0]["objects"] = json!([{"type":"rectangle","id":"hero"}]);
+    content["promo"] = json!({"schemaVersion":1,"layout":{"roles":{"hero":"hero"},"groups":[],"lockedIds":[]},"activeVariantId":"front","variants":[{"id":"front","label":"Front","slotId":"hero","cameraRevision":"camera-1","source":asset}],"model":{"references":[],"revisions":[],"cameras":[],"features":[],"draft":{"parts":[],"upAxis":"Y","heading":0,"scale":1,"grounded":true,"unit":"relative","source":{"modelAssetId":model.id,"path":model.file_path}}}});
+    content["generation_requests"] = json!([{"request_id":"job","promoTarget":{"slotId":"hero","variantId":"front","mode":"concept","width":320,"height":160,"source":asset}}]);
+    documents::save(
+        &fixture.db,
+        &fixture.paths.assets,
+        &doc.id,
+        serde_json::from_value(content).unwrap(),
+        None,
+        0,
+        &|_| Ok(false),
+    )
+    .unwrap();
+    let usages =
+        crate::canvas_assets::generation_usages(&fixture.db.connection().unwrap(), "capture")
+            .unwrap();
+    assert!(usages.iter().any(|s| s.contains("promo/variants/0/source")));
+    let archive = fixture.archive();
+    let destination = restore_archive(
+        &fixture.paths,
+        &archive,
+        &fixture.operation(),
+        &|_, _, _| {},
+    )
+    .unwrap();
+    let restored = Database::open(&destination.join("library.db")).unwrap();
+    let root = destination.join("assets");
+    let copy = model_assets::resolve(&restored, &root, model.id).unwrap();
+    assert!(Path::new(&copy.file_path).starts_with(&root));
+    assert_eq!(fs::read(&copy.file_path).unwrap(), glb);
+    let reopened = documents::load(&restored, &root, &doc.id).unwrap();
+    assert!(reopened.missing_assets.is_empty());
+    let poster = reopened.content.promo.unwrap();
+    assert_eq!(poster["model"]["draft"]["source"]["path"], copy.file_path);
+    assert_eq!(poster["variants"][0]["cameraRevision"], "camera-1");
+    let asset_path = poster["variants"][0]["source"]["path"].as_str().unwrap();
+    assert!(Path::new(asset_path).starts_with(&root));
+    assert_eq!(
+        reopened.content.generation_requests[0]["promoTarget"]["source"]["path"],
+        asset_path
+    );
 }

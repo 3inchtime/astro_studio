@@ -72,3 +72,44 @@ pub(crate) async fn extract_prompt_from_image(
     )
     .await
 }
+
+#[tauri::command]
+pub(crate) async fn propose_promo(
+    app: tauri::AppHandle,
+    db: State<'_, Database>,
+    selected_images: State<'_, crate::source_images::SelectedImageRegistry>,
+    kind: crate::llm::promo::Kind,
+    instruction: String,
+    context: serde_json::Value,
+    image_paths: Option<Vec<String>>,
+) -> Result<serde_json::Value, AppError> {
+    let paths = image_paths.unwrap_or_default();
+    crate::llm::promo::validate_input(&instruction, &context, &paths)?;
+    let (config, images) = {
+        let _operation = crate::storage::write_operation::<AppError>()?;
+        let configs = config::read_llm_configs(&db)?;
+        let config = if paths.is_empty() {
+            configs
+                .iter()
+                .filter(|c| c.enabled)
+                .find(|c| c.capability == "text")
+                .or_else(|| {
+                    configs
+                        .iter()
+                        .find(|c| c.enabled && c.capability == "multimodal")
+                })
+                .ok_or_else(|| AppError::Validation {
+                    message:
+                        "Enable a text or multimodal LLM in Settings to request a poster proposal"
+                            .into(),
+                })?
+        } else {
+            config::resolve_multimodal_config(&configs, "")?
+        };
+        let images =
+            crate::llm::images::load_registered_images(&app, &db, &selected_images, &paths)?;
+        (config.clone(), images)
+    };
+    let client = crate::llm::images::create_multimodal_llm_client(&config)?;
+    crate::llm::promo::propose(client.as_ref(), kind, &instruction, &context, &images).await
+}

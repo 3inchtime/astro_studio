@@ -23,6 +23,8 @@ import {
 } from "react-konva";
 import type Konva from "konva";
 import { useTranslation } from "react-i18next";
+import type { PromoCrop } from "../../features/promo/types";
+import { placeImage, slotCrop } from "../../features/promo/layout/layout";
 import { toAssetUrl } from "../../lib/api";
 import type { CanvasRect } from "../../lib/canvas/bounds";
 import {
@@ -884,6 +886,7 @@ export default function CanvasStage({
                   selectionPreviewDelta,
                   imageNodeRefs,
                   onTransformImage,
+                  slotCrop(content, object.id),
                 ),
               )}
             {layer.id === (activeLayerId ?? content.layers[0]?.id) ? (
@@ -1191,6 +1194,7 @@ function renderCanvasObject(
       rotation?: number;
     },
   ) => void,
+  crop?: PromoCrop,
 ) {
   if (object.type === "stroke") {
     return (
@@ -1312,6 +1316,10 @@ function renderCanvasObject(
         imageNodeRefs.current[object.id] = node;
       }}
       image={image}
+      sceneFunc={crop ? (ctx, shape) => {
+        const { src, dst } = placeImage(image.naturalWidth || object.original_width, image.naturalHeight || object.original_height, shape.width(), shape.height(), crop);
+        ctx.drawImage(image, src.x, src.y, src.width, src.height, dst.x, dst.y, dst.width, dst.height);
+      } : undefined}
       x={
         (object.x + (isSelected ? selectionPreviewDelta.dx : 0)) *
           viewport.scale +

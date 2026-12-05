@@ -1,3 +1,4 @@
+import type { PromoCandidate, PromoDocument, PromoTarget } from "../features/promo/types";
 export interface Generation {
   id: string;
   prompt: string;
@@ -176,6 +177,9 @@ export interface CanvasFrame {
 }
 
 export interface CanvasGenerationRequest {
+  promoTarget?: PromoTarget;
+  promoCandidates?: PromoCandidate[];
+  locallyImported?: boolean;
   error_code?: string;
   source_image_path?: string;
   parameters?: GenerationParams;
@@ -191,6 +195,7 @@ export interface CanvasGenerationRequest {
 }
 
 export interface CanvasDocumentContent {
+  promo?: PromoDocument;
   version: number;
   viewport: CanvasViewport;
   frame: CanvasFrame;

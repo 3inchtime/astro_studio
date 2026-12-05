@@ -1,11 +1,11 @@
 import ConfirmDialog from "../components/common/ConfirmDialog";
 import { DEFAULT_TEXT_STYLE, normalizeTextStyle } from "../lib/canvas/text";
 import RecoveryNotice from "../components/generate/RecoveryNotice";
-import { useEffect, useRef, useState } from "react";
-import { PanelLeft, PanelRight } from "lucide-react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { LayoutTemplate, PanelLeft, PanelRight } from "lucide-react";
 import { useDialogFocus } from "../hooks/useDialogFocus";
 import { useTranslation } from "react-i18next";
-import { importCanvasAsset, pickSourceImages } from "../lib/api";
+import { importCanvasAsset, pickSourceImages, toAssetUrl } from "../lib/api";
 import { useLayoutContext } from "../components/layout/AppLayout";
 import CanvasAssetSidebar from "../components/canvas/CanvasAssetSidebar";
 import CanvasGenerationPanel from "../components/canvas/CanvasGenerationPanel";
@@ -29,6 +29,11 @@ import type { CanvasDocumentContent, CanvasMissingAsset, CanvasFrame, CanvasLaye
 
 import { useCanvasDocumentSession } from "../features/canvas/useCanvasDocumentSession";
 import { useCanvasGeneration } from "../features/canvas/useCanvasGeneration";
+
+import { projectPromoVariant } from "../features/promo/layout/layout";
+import { reconcileCanvasEdit } from "../features/promo/layout/layoutEditing";
+
+const PromoWorkspace = lazy(() => import("../features/promo/PromoWorkspace"));
 
 export default function CanvasPage() {
   const { t } = useTranslation();
@@ -88,7 +93,7 @@ export default function CanvasPage() {
     setSelectedObjectIds,
     isEditorReady,
     isDocumentReady,
-    updateContent,
+    updateContent: updateSessionContent,
     persistDocument,
     mountedRef,
     loadedDocumentIdRef,
@@ -108,6 +113,7 @@ export default function CanvasPage() {
     isTransitioning,
     missingAssets,
   } = session;
+  const generation = useCanvasGeneration(session, activeProjectId);
   const {
     prompt,
     setPrompt,
@@ -120,7 +126,7 @@ export default function CanvasPage() {
     retryGeneration, confirmRetry, cancelRetry, showRetryReview,
     handleGenerate,
     isDesktopRuntime,
-  } = useCanvasGeneration(session, activeProjectId);
+  } = generation;
   const [importError, setImportError] = useState<string | null>(null);
   const [fillColor, setFillColor] = useState("#c7d2fe");
   const [objectOpacity, setObjectOpacity] = useState(1);
@@ -135,6 +141,27 @@ export default function CanvasPage() {
   const [relinkingAsset, setRelinkingAsset] = useState<string | null>(null);
 
 
+  const [promoOpen, setPromoOpen] = useState(false);
+  const [canvasEditError,setCanvasEditError] = useState("");
+  const openedDocument = useRef<string | null>(null);
+  useEffect(() => {
+    if (!loadedDocumentId || loadedDocumentId !== selectedDocumentId || openedDocument.current === loadedDocumentId) return;
+    openedDocument.current = loadedDocumentId;
+    if (content.promo?.schemaVersion === 1) setPromoOpen(true);
+  }, [loadedDocumentId,selectedDocumentId,content.promo?.schemaVersion]);
+  const readOnlyPromo = session.isReadOnlyPromo;
+  const previewPath = documents.find(entry => entry.id === selectedDocumentId)?.preview_path;
+  const visualContent = useMemo(() => readOnlyPromo ? content : projectPromoVariant(content), [content,readOnlyPromo]);
+  function updateContent(...[next, options, documentId]: Parameters<typeof updateSessionContent>) {
+    try {
+      const safe = reconcileCanvasEdit(historyPresentRef.current, next);
+      setCanvasEditError("");
+      return updateSessionContent(safe, options, documentId);
+    } catch (error) {
+      setCanvasEditError(t(`promoLayout.${error instanceof Error ? error.message : "invalidPatch"}`));
+      return false;
+    }
+  }
   const activeLayer = getActiveLayer(content, activeLayerId);
   const frame = content.frame;
 
@@ -464,7 +491,7 @@ export default function CanvasPage() {
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (drawerOpen) return;
+      if (drawerOpen || promoOpen || readOnlyPromo) return;
       const target = event.target;
       if (
         target instanceof HTMLInputElement ||
@@ -600,11 +627,18 @@ export default function CanvasPage() {
     content,
     history.future.length,
     history.past.length,
+    promoOpen,
+    readOnlyPromo,
     loadedDocumentId,
     selectedDocumentId,
     selectedObjectIds,
   ]);
 
+  if (promoOpen && selectedDocumentId && isEditorReady && !readOnlyPromo) {
+    return <Suspense fallback={<div role="status">{t("canvas.loading")}</div>}>
+      <PromoWorkspace key={selectedDocumentId} session={session} generation={generation} onClose={() => setPromoOpen(false)} />
+    </Suspense>;
+  }
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-background">
       <RecoveryNotice />
@@ -687,10 +721,15 @@ export default function CanvasPage() {
         </div>
         <section className="min-h-0 min-w-0 bg-canvas">
           {selectedDocumentId ? (
-            isEditorReady ? (
+            readOnlyPromo ? (
+              <div className="flex h-full min-h-0 flex-col items-center justify-center gap-4 p-4">
+                <p role="status" className="text-body-sm text-muted">{t("promoLayout.unsupported")}</p>
+                {previewPath && <img className="min-h-0 max-h-[85%] max-w-full object-contain" alt={t("promoLayout.workspace")} src={previewPath.startsWith("data:") ? previewPath : toAssetUrl(previewPath)} />}
+              </div>
+            ) : isEditorReady ? (
               <div className="relative h-full min-h-0 overflow-hidden border-x border-border-subtle bg-canvas">
                 <CanvasStage
-                  content={content}
+                  content={visualContent}
                   shortcutsDisabled={drawerOpen}
                   activeLayerId={activeLayerId}
                   activeTool={activeTool}
@@ -728,6 +767,10 @@ export default function CanvasPage() {
                   role={hasSaveError ? "alert" : undefined}
                   className="absolute right-5 top-5 z-10 flex items-center gap-2 rounded-[10px] border border-border-subtle bg-surface/88 px-3 py-2 text-xs font-medium text-muted shadow-card backdrop-blur-xl"
                 >
+                  <button type="button" className="focus-ring flex min-h-8 items-center gap-1.5 rounded-md px-2 text-foreground hover:bg-subtle" onClick={() => setPromoOpen(true)}>
+                    <LayoutTemplate size={15} />{t("promoLayout.workspace")}
+                  </button>
+                  {canvasEditError && <span role="alert" className="text-error">{canvasEditError}</span>}
                   <span className="max-w-xs">{hasSaveConflict ? t("canvas.saveConflict") : saveStatusLabel}</span>
                   {hasSaveError ? (
                     <button
@@ -873,6 +916,9 @@ export default function CanvasPage() {
                 <p className="mt-3 text-sm leading-6 text-muted">
                   {t("canvas.noDocumentSelected")}
                 </p>
+                <button type="button" className="studio-control-primary focus-ring mt-4 rounded-lg px-3 py-2 text-sm" onClick={() => {
+                  void handleCreateDocument().then(() => setPromoOpen(true)).catch(() => {});
+                }}>{t("promoLayout.workspace")}</button>
               </div>
             </div>
           )}

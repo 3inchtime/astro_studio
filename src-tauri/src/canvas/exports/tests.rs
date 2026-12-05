@@ -48,3 +48,36 @@ fn save_canvas_export_rejects_document_id_path_traversal() {
 
     assert!(matches!(result, Err(AppError::Validation { .. })));
 }
+
+#[test]
+fn poster_export_cancel_and_repeat_do_not_add_library_assets() {
+    use super::super::test_support::{remove_temp_test_db, temp_test_db};
+    use base64::{engine::general_purpose::STANDARD, Engine};
+
+    let dir = std::env::temp_dir().join(format!("astro-poster-export-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (db, db_path) = temp_test_db("astro-poster-export");
+    let image = image::RgbaImage::from_pixel(2, 2, image::Rgba([40, 80, 120, 255]));
+    let mut buf = std::io::Cursor::new(Vec::new());
+    image.write_to(&mut buf, image::ImageFormat::Png).unwrap();
+    let png = STANDARD.encode(buf.get_ref());
+    assert!(!write_poster_export(None, &png).unwrap());
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+    let dest = dir.join("poster.png");
+    assert!(write_poster_export(Some(&dest), &png).unwrap());
+    assert!(write_poster_export(Some(&dest), "invalid").is_err());
+    assert!(write_poster_export(Some(&dest), &png).unwrap());
+    assert_eq!(std::fs::read(&dest).unwrap(), *buf.get_ref());
+    assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+    assert_eq!(
+        db.connection()
+            .unwrap()
+            .query_row("SELECT COUNT(*) FROM canvas_assets", [], |row| row
+                .get::<_, i64>(0))
+            .unwrap(),
+        0
+    );
+    std::fs::remove_dir_all(dir).unwrap();
+    drop(db);
+    remove_temp_test_db(db_path);
+}

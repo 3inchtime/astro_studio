@@ -2,6 +2,7 @@ pub mod anthropic;
 pub(crate) mod config;
 pub(crate) mod images;
 pub mod openai;
+pub(crate) mod promo;
 pub(crate) mod prompts;
 
 use crate::error::AppError;

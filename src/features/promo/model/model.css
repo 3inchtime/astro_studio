@@ -1,0 +1,298 @@
+.model-studio {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(200px, 272px);
+  gap: 1.25rem;
+  align-items: start;
+  container-type: inline-size;
+  color: var(--color-text);
+  font-size: 0.8125rem;
+}
+.model-stage-column {
+  position: sticky;
+  top: 0;
+  min-width: 0;
+  display: grid;
+  gap: 0.65rem;
+}
+.model-stage-toolbar,
+.model-section-title,
+.model-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.model-switch,
+.model-inline,
+.model-parts,
+.model-source,
+.model-approval {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.model-switch {
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+  background: var(--color-surface-muted);
+}
+.model-studio button,
+.model-studio select,
+.model-studio input:not([type="checkbox"]):not([type="range"]),
+.model-studio textarea {
+  font: inherit;
+  color: inherit;
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-surface);
+  min-width: 0;
+}
+.model-studio button,
+.model-studio select {
+  min-height: 32px;
+  padding: 0.28rem 0.55rem;
+}
+.model-studio button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  cursor: pointer;
+}
+.model-studio button:hover:not(:disabled) {
+  border-color: var(--color-primary);
+}
+.model-studio button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+.model-studio button:focus-visible,
+.model-studio select:focus-visible,
+.model-studio input:focus-visible,
+.model-studio summary:focus-visible,
+.model-studio textarea:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+.model-studio button[aria-pressed="true"] {
+  background: var(--color-subtle);
+  border-color: var(--color-primary);
+}
+.model-switch button {
+  border-color: transparent;
+  background: transparent;
+}
+.model-switch button[aria-pressed="true"] {
+  background: var(--color-surface);
+  border-color: var(--color-border);
+  box-shadow: var(--shadow-button);
+}
+.model-studio .model-primary {
+  background: var(--color-primary);
+  color: white;
+  border-color: var(--color-primary);
+}
+.model-studio .model-icon {
+  width: 34px;
+}
+.model-view-shell {
+  height: clamp(265px, 50vh, 510px);
+  min-width: 0;
+  display: grid;
+  place-items: center;
+  background: var(--color-rail);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.model-frame {
+  position: relative;
+  isolation: isolate;
+  max-width: 100%;
+  background: #e5e3df;
+}
+.model-webgl,
+.model-reference {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.model-webgl canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+.model-frame.marking canvas {
+  cursor: crosshair;
+}
+.model-reference {
+  pointer-events: none;
+}
+.model-anchor {
+  position: absolute;
+  z-index: 1;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #3158cf;
+  color: white;
+  border: 1px solid white;
+  font: 10px system-ui;
+  pointer-events: none;
+}
+.model-render-error {
+  position: absolute;
+  inset: 30% 12% auto;
+  text-align: center;
+  color: #31302c;
+}
+.model-caption,
+.model-overlay,
+.model-evidence,
+.model-inspector small,
+.model-source {
+  font-size: 0.75rem;
+  color: var(--color-text-secondary, var(--color-muted));
+  overflow-wrap: anywhere;
+}
+.model-caption {
+  font-variant-numeric: tabular-nums;
+}
+.model-overlay {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.model-overlay input {
+  flex: 1;
+}
+.model-inspector {
+  display: grid;
+  gap: 0.85rem;
+}
+.model-section {
+  display: grid;
+  gap: 0.6rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+.model-section h4 {
+  font-weight: 650;
+  font-size: 0.87rem;
+}
+.model-field {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.model-field span,
+.model-axes legend {
+  font-size: 0.75rem;
+  color: var(--color-text-secondary, var(--color-muted));
+}
+.model-field input,
+.model-studio textarea {
+  padding: 0.34rem 0.48rem;
+  max-width: 100%;
+}
+.model-studio input[type="color"] {
+  padding: 1px;
+  width: 100%;
+}
+.model-inline label,
+.model-details label:has(input[type="checkbox"]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.model-axes {
+  min-width: 0;
+}
+.model-axes > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.25rem;
+}
+.model-axes label {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+.model-axes input {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.model-details summary {
+  cursor: pointer;
+  font-weight: 580;
+}
+.model-details[open] > * + * {
+  margin-top: 0.45rem;
+}
+.model-parts {
+  max-height: 10rem;
+  overflow: auto;
+}
+.model-parts button {
+  font-size: 0.76rem;
+  min-height: 28px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.model-parts i {
+  border: 1px solid #0003;
+  width: 0.65rem;
+  height: 0.65rem;
+  border-radius: 2px;
+}
+.model-studio .model-alert {
+  background: var(--color-surface);
+  color: var(--color-error);
+  padding: 0.5rem;
+  border-left: 2px solid currentColor;
+  overflow-wrap: anywhere;
+}
+.model-status {
+  color: var(--color-success);
+}
+@container (max-width:600px) {
+  .model-stage-column {
+    position: static;
+  }
+  .model-stage-column,
+  .model-inspector {
+    grid-column: 1/-1;
+  }
+  .model-view-shell {
+    height: clamp(220px, 39vh, 330px);
+  }
+}
+@media (max-width: 760px) {
+  .model-studio {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.model-studio {
+  padding: clamp(0.75rem, 2vw, 1.5rem);
+  gap: clamp(0.875rem, 2vw, 1.5rem);
+}
+.model-inspector {
+  padding: 0.8rem 0.9rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 9px;
+}
+.model-studio .model-fit-result {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: space-between;
+}

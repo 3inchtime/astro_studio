@@ -57,6 +57,7 @@ export function createCanvasDocumentContent(
 ): CanvasDocumentContent {
   return {
     version: 2,
+    ...(overrides.promo && { promo: overrides.promo }),
     generation_requests: overrides.generation_requests ?? [],
     viewport: createCanvasViewport(overrides.viewport),
     frame: createCanvasFrame(overrides.frame),
@@ -141,6 +142,7 @@ export function sanitizeCanvasDocumentContent(
 
   return {
     version: 2,
+    ...(content.promo && { promo: content.promo }),
     generation_requests: content.generation_requests ?? [],
     viewport: createCanvasViewport(content.viewport),
     frame: createCanvasFrame(content.frame),
