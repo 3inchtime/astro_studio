@@ -143,7 +143,3 @@ export async function getFontSize(): Promise<AppFontSize> {
 export async function saveFontSize(fontSize: AppFontSize): Promise<void> {
   await invoke("save_font_size", { fontSize });
 }
-
-export async function getCredentialStatus(): Promise<{ready: boolean; message: string | null}> {
-  return invoke("get_credential_status");
-}

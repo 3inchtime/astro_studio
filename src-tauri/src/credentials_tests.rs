@@ -288,35 +288,114 @@ fn interrupted_physical_cleanup_is_reported_and_resumes_after_reader_releases_wa
     }
 }
 
-/// Opt-in only. Uses a new random test entry and never reads an existing application entry.
-#[cfg(any(target_os = "macos", target_os = "windows"))]
 #[test]
-#[ignore = "explicit native-vault validation only; ordinary tests use MemoryVault"]
-fn native_vault_isolated_roundtrip() {
-    let vault = NativeVault;
-    let reference = format!("vault-test:{}", uuid::Uuid::new_v4());
-    let secret = format!("dummy-test-secret-{}", uuid::Uuid::new_v4());
-    struct Cleanup<'a> {
-        vault: &'a NativeVault,
-        reference: &'a str,
-    }
-    impl Drop for Cleanup<'_> {
-        fn drop(&mut self) {
-            let _ = self.vault.delete(self.reference);
-        }
-    }
-    let _cleanup = Cleanup {
-        vault: &vault,
-        reference: &reference,
-    };
-    assert!(vault.get(&reference).unwrap().is_none());
-    vault.set(&reference, &secret).unwrap();
-    assert_eq!(
-        vault.get(&reference).unwrap().as_deref(),
-        Some(secret.as_str())
+fn local_credentials_survive_restart_and_support_replace_and_clear() {
+    let temp = crate::storage::TempDir(
+        std::env::temp_dir().join(format!("local-credential-test-{}", uuid::Uuid::new_v4())),
     );
-    vault.delete(&reference).unwrap();
-    assert!(vault.get(&reference).unwrap().is_none());
+    let dir = temp.0.join("private");
+    let open = || {
+        Database::open_with_vault(
+            &temp.0.join("library.db"),
+            Arc::new(LocalCredentialStore::new(dir.clone())),
+        )
+        .unwrap()
+    };
+
+    let db = open();
+    db.run_migrations().unwrap();
+    db.set_setting(PROFILES, &profile("legacy-test-key"))
+        .unwrap();
+    db.migrate_credentials().unwrap();
+    drop(db);
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(
+            std::fs::metadata(dir.join("credentials.sqlite3"))
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
+            0o600
+        );
+    }
+
+    let db = open();
+    let key = |db: &Database| crate::providers::read_model_api_key(db, "gpt-image-2").unwrap();
+    assert_eq!(key(&db).as_deref(), Some("legacy-test-key"));
+    db.write_credential_json(PROFILES, &profile("replacement-test-key"))
+        .unwrap();
+    let row: Value = serde_json::from_str(&db.get_setting(PROFILES).unwrap().unwrap()).unwrap();
+    let reference = row[0]["credential_ref"].as_str().unwrap();
+    drop(db);
+
+    let db = open();
+    assert_eq!(key(&db).as_deref(), Some("replacement-test-key"));
+    db.write_credential_json(PROFILES, &profile("")).unwrap();
+    drop(db);
+
+    let db = open();
+    assert!(key(&db).is_none());
+    assert!(db.resolve_legacy_credential(reference).unwrap().is_empty());
+}
+
+#[test]
+fn system_only_keys_are_unconfigured_until_reentered_locally() {
+    let temp = crate::storage::TempDir(std::env::temp_dir().join(format!(
+        "legacy-system-reference-test-{}",
+        uuid::Uuid::new_v4()
+    )));
+    let db = Database::open_with_vault(
+        &temp.0.join("library.db"),
+        Arc::new(LocalCredentialStore::new(temp.0.join("private"))),
+    )
+    .unwrap();
+    db.run_migrations().unwrap();
+    let mut old: Value = serde_json::from_str(&profile("")).unwrap();
+    old[0].as_object_mut().unwrap().remove("api_key");
+    old[0]["credential_ref"] = json!("vault:v1:old-system-entry");
+    db.set_setting(PROFILES, &old.to_string()).unwrap();
+    db.set_setting("api_key", "vault:v1:old-scalar-entry")
+        .unwrap();
+    let llm =
+        json!([{"id":"llm", "name":"Old service", "credential_ref":"vault:v1:old-llm-entry"}]);
+    db.set_setting("llm_configs", &llm.to_string()).unwrap();
+
+    let state = crate::providers::read_model_provider_profiles_state(&db, "gpt-image-2").unwrap();
+    let dto = ProviderProfilesDto::from(state.clone());
+    assert_eq!(dto.profiles[0].name, "One");
+    assert!(!dto.profiles[0].credential.api_key_configured);
+    assert!(db
+        .resolve_legacy_credential("vault:v1:old-scalar-entry")
+        .unwrap()
+        .is_empty());
+    let configs: Value =
+        serde_json::from_str(&db.read_credential_json("llm_configs").unwrap().unwrap()).unwrap();
+    assert_eq!(configs[0]["name"], "Old service");
+    assert_eq!(configs[0]["api_key"], "");
+
+    let write = serde_json::from_value(json!({
+        "id": "one",
+        "name": "One",
+        "endpoint_settings": state.profiles[0].endpoint_settings,
+        "credential_update": {"action":"replace", "value":"new-local-test-key"}
+    }))
+    .unwrap();
+    crate::providers::save_provider_profile_updates(&db, "gpt-image-2", "one".into(), vec![write])
+        .unwrap();
+    assert_eq!(
+        crate::providers::read_model_api_key(&db, "gpt-image-2")
+            .unwrap()
+            .as_deref(),
+        Some("new-local-test-key")
+    );
+    assert!(!db
+        .get_setting(PROFILES)
+        .unwrap()
+        .unwrap()
+        .contains("vault:v1:old-system-entry"));
 }
 
 #[test]

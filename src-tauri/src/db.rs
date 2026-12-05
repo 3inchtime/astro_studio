@@ -40,7 +40,7 @@ impl Database {
             })?;
         Ok(Self {
             conn: Arc::new(Mutex::new(conn)),
-            credentials: Arc::new(crate::credentials::Credentials::default()),
+            credentials: Arc::new(crate::credentials::Credentials::for_current_user()?),
         })
     }
 

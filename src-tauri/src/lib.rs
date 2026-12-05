@@ -583,7 +583,6 @@ pub fn run() {
             provider_diagnostics::diagnose_image_provider,
             provider_diagnostics::get_provider_smoke_plan,
             provider_diagnostics::run_provider_smoke_test,
-            credentials::get_credential_status,
             commands::settings::save_api_key,
             commands::settings::get_api_key,
             commands::settings::get_model_api_key,
@@ -701,6 +700,9 @@ pub fn run() {
             updater::relaunch_app,
         ])
         .setup(|app| {
+            if let Some(private) = credentials::local_store_directory() {
+                app.asset_protocol_scope().forbid_directory(private, true)?;
+            }
             let test_root = storage::development_library_root();
             let bootstrap = match &test_root {
                 Some(root) => root.join("app-data"),
@@ -758,7 +760,9 @@ pub fn run() {
             app.manage(paths.clone());
             app.manage(storage::global_gate().clone());
             if database.migrate_credentials().is_err() {
-                log::warn!("Credential migration is pending; credential-backed operations are unavailable until the system vault is accessible.");
+                log::warn!(
+                    "Local API key migration is pending; original settings have been retained."
+                );
             }
             app.manage(database);
             runtime_logs::attach_app_handle(app.handle().clone());
@@ -845,15 +849,25 @@ pub fn run() {
         .expect("error while building tauri application")
         .run(|app, _event| {
             match &_event {
-                tauri::RunEvent::WindowEvent {label,event:tauri::WindowEvent::CloseRequested{api,..},..} if canvas_close::guarded(app) => {
+                tauri::RunEvent::WindowEvent {
+                    label,
+                    event: tauri::WindowEvent::CloseRequested { api, .. },
+                    ..
+                } if canvas_close::guarded(app) => {
                     api.prevent_close();
-                    if let Err(error)=canvas_close::request(app,"close",Some(label.clone())) {log::error!("Canvas close guard: {error}");}
+                    if let Err(error) = canvas_close::request(app, "close", Some(label.clone())) {
+                        log::error!("Canvas close guard: {error}");
+                    }
                 }
-                tauri::RunEvent::ExitRequested {api,code,..} if canvas_close::guarded(app) && *code!=Some(tauri::RESTART_EXIT_CODE) => {
+                tauri::RunEvent::ExitRequested { api, code, .. }
+                    if canvas_close::guarded(app) && *code != Some(tauri::RESTART_EXIT_CODE) =>
+                {
                     api.prevent_exit();
-                    if let Err(error)=canvas_close::request(app,"exit",None) {log::error!("Canvas exit guard: {error}");}
+                    if let Err(error) = canvas_close::request(app, "exit", None) {
+                        log::error!("Canvas exit guard: {error}");
+                    }
                 }
-                _=>{}
+                _ => {}
             }
 
             #[cfg(all(debug_assertions, target_os = "macos"))]

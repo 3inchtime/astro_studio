@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, thiserror::Error, Serialize, Deserialize)]
 #[serde(tag = "kind", content = "detail")]
 pub enum AppError {
-    #[error("System credential vault is unavailable. Unlock the vault and retry; original credentials have been retained.")]
+    #[error("Local API key storage is unavailable. Check that your account can access the app data directory.")]
     CredentialUnavailable,
     #[error("Canvas changed in another window (expected revision {expected_revision}, current {actual_revision})")]
     CanvasRevisionConflict {

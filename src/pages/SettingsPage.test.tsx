@@ -37,7 +37,6 @@ vi.mock("react-i18next", () => ({
 }));
 
 vi.mock("../lib/api", () => ({
-  getCredentialStatus: vi.fn(async () => ({ ready: true, message: null })),
   clearLogs: (...args: unknown[]) => clearLogs(...args),
   getFontSize: (...args: unknown[]) => getFontSize(...args),
   getImageModel: (...args: unknown[]) => getImageModel(...args),
@@ -513,6 +512,18 @@ describe("SettingsPage logs", () => {
     );
 
     consoleError.mockRestore();
+  });
+
+  it("reads provider settings only when opened and offers a retry for a failed read", async () => {
+    getModelProviderProfiles.mockRejectedValueOnce(new Error("local read failed"));
+    renderSettingsPage();
+    await screen.findByRole("button", { name: "settings.modelConfig" });
+    expect(getModelProviderProfiles).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "settings.modelConfig" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("credentials.providerLoadFailed");
+    expect(screen.queryByRole("button", { name: "settings.saveProvider" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "studio.settings.retry" }));
+    expect(await screen.findByDisplayValue("OpenAI Official")).toBeInTheDocument();
   });
 
   it("loads provider profiles for the selected model", async () => {

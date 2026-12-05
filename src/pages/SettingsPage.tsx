@@ -1,13 +1,11 @@
 import { ArrowLeft, Cpu, FileText, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { IconButton } from "../components/common/IconButton";
 import { useEffect, useState, useRef } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import "./SettingsPage.css";
 import { useNavigate, useLocation } from "react-router-dom";
 import { IMAGE_MODEL_CATALOG } from "../lib/modelCatalog";
 import { getDesktopVersion } from "../features/updates/commands";
 import {
-  getCredentialStatus,
   getLogs,
   clearLogs,
   getLogSettings,
@@ -95,9 +93,6 @@ function useSaveConfirmation() {
 }
 
 export default function SettingsPage() {
-  const queryClient = useQueryClient();
-  const [vaultUnavailable, setVaultUnavailable] = useState(false);
-  useEffect(() => { Promise.resolve().then(() => getCredentialStatus()).then(status => setVaultUnavailable(!status.ready)).catch(() => setVaultUnavailable(true)); }, []);
   const navigate = useNavigate();
   const location = useLocation();
   const routeQuery = new URLSearchParams(location.search);
@@ -156,6 +151,9 @@ export default function SettingsPage() {
     useState(DEFAULT_PROVIDER_ID);
   const [providerSaved, setProviderSaved] = useSaveConfirmation();
   const [imageModel, setImageModel] = useState<ImageModel>(requestedModel ?? DEFAULT_MODEL);
+  const [providerLookupModel, setProviderLookupModel] = useState<ImageModel | null>(null);
+  const [providerReadState, setProviderReadState] = useState<"loading" | "ready" | "error">("loading");
+  const [providerRevision, setProviderRevision] = useState(0);
   const [modelSaved, setModelSaved] = useSaveConfirmation();
   const { t, i18n } = useTranslation();
   const [language, setLanguage] = useState<SupportedLanguage>(() =>
@@ -241,8 +239,14 @@ export default function SettingsPage() {
   }, []);
 
   useEffect(() => {
+    if (activeTab.id === "model") setProviderLookupModel(imageModel);
+  }, [activeTab.id, imageModel]);
+
+  useEffect(() => {
+    if (!providerLookupModel) return;
     let cancelled = false;
-    const modelAtLoadStart = imageModel;
+    const modelAtLoadStart = providerLookupModel;
+    setProviderReadState("loading");
     const defaultState = defaultProviderProfilesStateForModel(modelAtLoadStart);
 
     setShowKey(false);
@@ -257,6 +261,7 @@ export default function SettingsPage() {
           return;
         }
 
+        setProviderReadState("ready");
         setProviderState(state);
         setSavedProviderState(state);
         setSelectedProviderId(state.profiles.some(profile => profile.id === requestedProvider) ? requestedProvider! : state.active_provider_id);
@@ -266,15 +271,13 @@ export default function SettingsPage() {
           return;
         }
 
-        setProviderState(defaultState);
-        setSavedProviderState(defaultState);
-        setSelectedProviderId(defaultState.active_provider_id);
+        setProviderReadState("error");
       });
 
     return () => {
       cancelled = true;
     };
-  }, [imageModel]);
+  }, [providerLookupModel, providerRevision, requestedProvider]);
 
   useEffect(() => {
     getLogSettings().then(setLogSettings).catch(() => {});
@@ -642,30 +645,14 @@ export default function SettingsPage() {
               updateChecking={updateChecking}
             />
           ) : activeTab.id === "model" ? (
-            <>
-            {vaultUnavailable && <div role="alert" className="mb-3 rounded-lg border border-warning/30 p-3 text-sm">{t("credentials.unavailable")} <IconButton
-              icon={RotateCcw}
-              label={t("credentials.retry")}
-              onClick={() =>
-                void getCredentialStatus()
-                  .then(async (status) => {
-                    setVaultUnavailable(!status.ready);
-                    if (status.ready) {
-                      const state = await getModelProviderProfiles(imageModel);
-                      setProviderState(state);
-                      setSavedProviderState(state);
-                      await queryClient.invalidateQueries({ queryKey: ["llm-configs"] });
-                    }
-                  })
-                  .catch(() => setVaultUnavailable(true))
-              }
-            /></div>}
             <ModelSettingsPanel
               t={t}
               imageModel={imageModel}
               modelSaved={modelSaved}
               showKey={showKey}
               providerState={providerState}
+              providerReadState={providerReadState}
+              onRetryProviderLoad={() => setProviderRevision(value => value + 1)}
               selectedProviderId={selectedProviderId}
               providerSaved={providerSaved}
               providerDirty={JSON.stringify(providerState) !== JSON.stringify(savedProviderState)}
@@ -734,7 +721,6 @@ export default function SettingsPage() {
               onSaveProvider={() => void runSettingsAction(() => handleSaveProvider())}
               onCancelProviderEdit={() => void handleCancelProviderEdit()}
             />
-            </>
           ) : (
             <LogsPanel
               t={t}

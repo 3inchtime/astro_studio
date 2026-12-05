@@ -1,4 +1,4 @@
-import { Check, Circle, CircleCheck, Eye, EyeOff, Globe, KeyRound, Plus, Route, Save, SquarePen, Trash2, X } from "lucide-react";
+import { Check, Circle, CircleCheck, Eye, EyeOff, Globe, KeyRound, Plus, RotateCcw, Route, Save, SquarePen, Trash2, X } from "lucide-react";
 import { IconButton } from "../common/IconButton";
 import { motion } from "framer-motion";
 
@@ -26,6 +26,8 @@ interface ModelSettingsPanelProps {
   modelSaved: boolean;
   showKey: boolean;
   providerState: ModelProviderProfilesState;
+  providerReadState?: "loading" | "ready" | "error";
+  onRetryProviderLoad?: () => void;
   selectedProviderId: string;
   providerSaved: boolean;
   providerDirty?: boolean;
@@ -55,6 +57,8 @@ export function ModelSettingsPanel({
   modelSaved,
   showKey,
   providerState,
+  providerReadState = "ready",
+  onRetryProviderLoad,
   selectedProviderId,
   providerSaved,
   providerDirty = true,
@@ -105,6 +109,18 @@ export function ModelSettingsPanel({
       </div>
     </div>
   );
+  if (providerReadState === "error") {
+    return (
+      <section className="space-y-4">
+        {modelPicker}
+        <div role="alert" className="flex items-center justify-between gap-2 text-sm text-error">
+          <span>{t("credentials.providerLoadFailed")}</span>
+          <IconButton icon={RotateCcw} label={t("studio.settings.retry")} onClick={onRetryProviderLoad} />
+        </div>
+        <LlmConfigSection />
+      </section>
+    );
+  }
   if (!selectedProvider) {
     return (
       <motion.div
@@ -205,7 +221,7 @@ export function ModelSettingsPanel({
           className="border-b border-border-subtle pb-6"
         >
           {modelPicker}
-          <div>
+          <fieldset disabled={providerReadState === "loading"} aria-busy={providerReadState === "loading"} className="min-w-0 border-0 p-0">
             <div className="settings-provider-layout">
               <div className="settings-provider-index space-y-3">
                 <div className="flex items-center justify-between gap-3">
@@ -299,7 +315,7 @@ export function ModelSettingsPanel({
                         {showKey ? <EyeOff size={13} /> : <Eye size={13} />}
                       </button>
                     </div>
-                    <span className="text-xs text-muted">{t("credentials.vaultHint")}</span>
+                    <span className="text-xs text-muted">{t(selectedProvider.api_key_configured || displayKey ? "credentials.localHint" : "credentials.missingKeyHint")}</span>
                     {selectedProvider.api_key_configured && (
                       <IconButton
                         icon={KeyRound}
@@ -443,7 +459,7 @@ export function ModelSettingsPanel({
               </div>
             </div>
           </div>
-          </div>
+          </fieldset>
         </motion.div>
 
         <LlmConfigSection />

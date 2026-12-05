@@ -130,7 +130,7 @@ function ConfigForm({
                 {showKey ? <EyeOff size={13} /> : <Eye size={13} />}
               </button>
             </div>
-            <span className="text-xs text-muted">{t("credentials.vaultHint")}</span>
+            <span className="text-xs text-muted">{t(config.api_key_configured || displayKey ? "credentials.localHint" : "credentials.missingKeyHint")}</span>
             {config.api_key_configured && (
               <IconButton
                 icon={KeyRound}
@@ -698,6 +698,7 @@ function NewConfigForm({ onSave, onCancel }: NewConfigFormProps) {
                 {showKey ? <EyeOff size={13} /> : <Eye size={13} />}
               </button>
             </div>
+            <span className="text-xs text-muted">{t("credentials.localHint")}</span>
           </label>
 
           <label className="grid gap-1.5">

@@ -1,11 +1,21 @@
-//! Secrets stay in the native vault. SQLite stores opaque references only.
+//! The library stores opaque references. Their values stay in a separate local store.
 use crate::{db::Database, error::AppError};
 use rusqlite::{params, Connection};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::sync::{Arc, Mutex};
 
-const SERVICE: &str = "com.astro-studio.credentials.v1";
+#[path = "local_credential_store.rs"]
+mod local_store;
+pub(crate) use local_store::LocalCredentialStore;
+
+/// Stable across library switches and outside the portable library's asset tree.
+pub(crate) fn local_store_directory() -> Option<std::path::PathBuf> {
+    crate::storage::development_library_root()
+        .or_else(|| dirs::data_local_dir().map(|dir| dir.join("astro-studio")))
+        .map(|dir| dir.join("private"))
+}
+
 const REF_PREFIX: &str = "vault:v1:";
 const PENDING: &str = "credential_migration_pending";
 const CLEANUP: &str = "credential_cleanup_pending";
@@ -17,63 +27,13 @@ fn unavailable() -> AppError {
 }
 
 pub(crate) trait CredentialVault: Send + Sync {
+    fn private_directory(&self) -> Option<&std::path::Path> {
+        None
+    }
     fn get(&self, reference: &str) -> Result<Option<String>>;
     fn set(&self, reference: &str, secret: &str) -> Result<()>;
     fn delete(&self, reference: &str) -> Result<()>;
 }
-struct NativeVault;
-impl CredentialVault for NativeVault {
-    fn get(&self, reference: &str) -> Result<Option<String>> {
-        #[cfg(any(target_os = "macos", target_os = "windows"))]
-        {
-            match keyring::Entry::new(SERVICE, reference)
-                .map_err(|_| unavailable())?
-                .get_password()
-            {
-                Ok(value) => Ok(Some(value)),
-                Err(keyring::Error::NoEntry) => Ok(None),
-                Err(_) => Err(unavailable()),
-            }
-        }
-        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-        {
-            let _ = reference;
-            Err(unavailable())
-        }
-    }
-    fn delete(&self, reference: &str) -> Result<()> {
-        #[cfg(any(target_os = "macos", target_os = "windows"))]
-        {
-            match keyring::Entry::new(SERVICE, reference)
-                .map_err(|_| unavailable())?
-                .delete_credential()
-            {
-                Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-                Err(_) => Err(unavailable()),
-            }
-        }
-        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-        {
-            let _ = reference;
-            Err(unavailable())
-        }
-    }
-    fn set(&self, reference: &str, secret: &str) -> Result<()> {
-        #[cfg(any(target_os = "macos", target_os = "windows"))]
-        {
-            keyring::Entry::new(SERVICE, reference)
-                .map_err(|_| unavailable())?
-                .set_password(secret)
-                .map_err(|_| unavailable())
-        }
-        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-        {
-            let _ = (reference, secret);
-            Err(unavailable())
-        }
-    }
-}
-
 #[cfg(test)]
 #[derive(Default)]
 pub(crate) struct MemoryVault(pub Mutex<std::collections::HashMap<String, String>>);
@@ -100,16 +60,20 @@ pub(crate) struct Credentials {
     // Serializes migration, readback, and updates across all clones of a database.
     gate: Mutex<()>,
 }
-impl Default for Credentials {
-    fn default() -> Self {
+impl Credentials {
+    pub(crate) fn private_directory(&self) -> Option<&std::path::Path> {
+        self.vault.private_directory()
+    }
+
+    pub(crate) fn for_current_user() -> Result<Self> {
         #[cfg(test)]
         let vault = Arc::new(MemoryVault::default());
         #[cfg(not(test))]
-        let vault = Arc::new(NativeVault);
-        Self::new(vault)
+        let vault = Arc::new(LocalCredentialStore::new(
+            local_store_directory().ok_or_else(unavailable)?,
+        ));
+        Ok(Self::new(vault))
     }
-}
-impl Credentials {
     pub(crate) fn new(vault: Arc<dyn CredentialVault>) -> Self {
         Self {
             vault,
@@ -374,29 +338,6 @@ impl Database {
         }
         Ok(())
     }
-    pub(crate) fn check_credentials(&self) -> Result<()> {
-        self.migrate_credentials()?;
-        let _guard = self.credentials.gate.lock().map_err(|_| unavailable())?;
-        let conn = self.conn.lock().map_err(|_| unavailable())?;
-        for (key, text) in rows(&conn)? {
-            if scalar_key(&key) && !text.is_empty() {
-                self.credentials.resolve(&text)?;
-            }
-            if collection_key(&key) {
-                let items: Value = serde_json::from_str(&text)?;
-                for item in items.as_array().ok_or_else(unavailable)? {
-                    if let Some(reference) = item
-                        .get("credential_ref")
-                        .and_then(Value::as_str)
-                        .filter(|s| !s.is_empty())
-                    {
-                        self.credentials.resolve(reference)?;
-                    }
-                }
-            }
-        }
-        Ok(())
-    }
     pub(crate) fn resolve_legacy_credential(&self, value: &str) -> Result<String> {
         if value.is_empty() {
             return Ok(String::new());
@@ -534,21 +475,6 @@ impl Database {
         }
         tx.commit()?;
         self.finish_deletes(&conn)
-    }
-}
-
-#[derive(Serialize)]
-pub(crate) struct VaultStatus {
-    pub ready: bool,
-    pub message: Option<&'static str>,
-}
-#[tauri::command]
-pub(crate) fn get_credential_status(db: tauri::State<'_, Database>) -> VaultStatus {
-    let result =
-        crate::storage::write_operation::<AppError>().and_then(|_permit| db.check_credentials());
-    VaultStatus {
-        ready: result.is_ok(),
-        message: result.err().map(|_| "credential_migration_failed"),
     }
 }
 

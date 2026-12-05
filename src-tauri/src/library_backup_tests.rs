@@ -428,6 +428,96 @@ fn nested_profile_and_llm_credentials_are_removed_from_portable_database() {
 }
 
 #[test]
+fn portable_backup_and_restore_exclude_local_credentials_and_rollback_reopens_them() {
+    let mut f = Fixture::new();
+    let dir = f.paths.bootstrap.join("private");
+    let open = |database: &Path| {
+        Database::open_with_vault(
+            database,
+            std::sync::Arc::new(crate::credentials::LocalCredentialStore::new(dir.clone())),
+        )
+        .unwrap()
+    };
+    f.db = open(&f.paths.database);
+    let key = "local-backup-marker-1856174";
+    let group = "llm_configs";
+    f.db.write_credential_json(
+        group,
+        &json!([{"id":"llm", "name":"My service", "api_key":key}]).to_string(),
+    )
+    .unwrap();
+    let stored: Value = serde_json::from_str(&f.db.get_setting(group).unwrap().unwrap()).unwrap();
+    let reference = stored[0]["credential_ref"].as_str().unwrap();
+    assert!(dir.join("credentials.sqlite3").is_file());
+
+    let archive = f.archive();
+    for (name, bytes) in archive_entries(&archive) {
+        assert!(!name.contains("credentials.sqlite3"), "{name}");
+        for marker in [key, reference] {
+            assert!(
+                !bytes.windows(marker.len()).any(|w| w == marker.as_bytes()),
+                "{name}"
+            );
+        }
+    }
+    let destination = restore_archive(&f.paths, &archive, &f.operation(), &|_, _, _| {}).unwrap();
+    f.paths.activate(&destination).unwrap();
+    let active_paths = || {
+        StoragePaths::new(
+            f.paths.bootstrap.clone(),
+            f.paths.database.clone(),
+            f.paths.assets.clone(),
+        )
+        .unwrap()
+    };
+    let read = |database: &Path| {
+        let text = open(database).read_credential_json(group).unwrap().unwrap();
+        serde_json::from_str::<Value>(&text).unwrap()
+    };
+    let restored = active_paths();
+    assert_ne!(restored.database, f.paths.database);
+    let restored_profile = read(&restored.database);
+    assert_eq!(restored_profile[0]["api_key"], "");
+    assert_eq!(restored_profile[0]["name"], "My service");
+    restored.rollback().unwrap();
+    let original = active_paths();
+    assert_eq!(original.database, f.paths.database);
+    assert_eq!(read(&original.database)[0]["api_key"], key);
+}
+
+#[test]
+fn backup_rejects_an_asset_pointing_at_the_private_credential_store() {
+    let mut f = Fixture::new();
+    let private = f.paths.bootstrap.join("private");
+    f.db = Database::open_with_vault(
+        &f.paths.database,
+        std::sync::Arc::new(crate::credentials::LocalCredentialStore::new(
+            private.clone(),
+        )),
+    )
+    .unwrap();
+    f.db.write_credential_json(
+        "llm_configs",
+        &json!([{"id":"llm", "api_key":"private-test-marker"}]).to_string(),
+    )
+    .unwrap();
+    let reference = private.join("credentials.sqlite3");
+    #[cfg(unix)]
+    let reference = {
+        let alias = f._root.0.join("external-preview.png");
+        std::os::unix::fs::symlink(&reference, &alias).unwrap();
+        alias
+    };
+    f.add_generation("generation");
+    f.add_image("image", "generation", &reference, Some(&reference));
+    let target = f._root.0.join("private.astrobackup");
+    let error =
+        create_archive(&f.db, &f.paths, &target, &f.operation(), &|_, _, _| {}).unwrap_err();
+    assert!(error.to_string().contains("Private API key storage"));
+    assert!(!target.exists());
+}
+
+#[test]
 fn restore_approval_is_bound_to_inspected_files_even_if_archive_is_replaced() {
     let f = Fixture::new();
     let archive = f.archive();

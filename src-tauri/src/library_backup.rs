@@ -455,6 +455,14 @@ fn create_archive(
     let mut documents = Vec::new();
     let mut rewritten_documents = Vec::new();
     let root = paths.assets.canonicalize()?;
+    let private = db
+        .credentials
+        .private_directory()
+        .and_then(|dir| match dir.canonicalize() {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            result => Some(result),
+        })
+        .transpose()?;
     {
         let mut map = |old: &str, optional: bool| -> Result<String> {
             op.checkpoint()?;
@@ -468,6 +476,15 @@ fn create_archive(
                 return Ok(mapped.clone());
             }
             let canonical = exists.then(|| path.canonicalize()).transpose()?;
+            if canonical
+                .as_ref()
+                .zip(private.as_ref())
+                .is_some_and(|(file, dir)| file.starts_with(dir))
+            {
+                return Err(
+                    "Private API key storage cannot be included in a library backup".into(),
+                );
+            }
             if path.starts_with(&paths.assets)
                 && canonical.as_ref().is_some_and(|p| !p.starts_with(&root))
             {

@@ -7,7 +7,6 @@ use crate::{
 };
 use tauri::State;
 
-// Reading the native vault can wait for an OS prompt while the editor is open.
 #[tauri::command(async)]
 pub(crate) fn get_llm_configs(db: State<'_, Database>) -> Result<Vec<LlmConfigDto>, AppError> {
     let _library_operation = crate::storage::write_operation::<AppError>()?;
