@@ -1,17 +1,19 @@
+import { IconButton } from "../components/common/IconButton";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
-  Archive,
   Image as ImageIcon,
+  FolderOpen,
   MessageSquare,
   MoreHorizontal,
-  Pencil,
   Pin,
-  PinOff,
   Plus,
+  Clock3,
+  Folders,
+  Images,
+  RotateCcw,
   Search,
-  Trash2,
 } from "lucide-react";
 import {
   archiveProject,
@@ -25,7 +27,10 @@ import {
   unpinProject,
 } from "../lib/api";
 import type { Project } from "../types";
+import CollectionHeading from "../components/gallery/CollectionHeading";
+import EmptyCollectionState from "../components/gallery/EmptyCollectionState";
 import CollectionStatus from "../components/gallery/CollectionStatus";
+import ProjectActionsMenu from "../components/projects/ProjectActionsMenu";
 import ProjectContextToggle from "../components/projects/ProjectContextToggle";
 import ProjectNameDialog from "../components/projects/ProjectNameDialog";
 import ConfirmDialog from "../components/common/ConfirmDialog";
@@ -33,6 +38,7 @@ import { formatConversationTime } from "../lib/utils";
 import { ROUTES } from "../app/routes/contracts";
 
 type Filter = "all" | "pinned" | "mostImages" | "recent";
+const filterIcons = { all: Folders, pinned: Pin, mostImages: Images, recent: Clock3 };
 
 interface ProjectWithImages extends Project {
   previewImages: string[];
@@ -82,8 +88,8 @@ export default function ProjectsPage() {
               );
               const paths = result.generations
                 .flatMap((g) => g.images)
-                .slice(0, 5)
-                .map((img) => img.thumbnail_path);
+                .slice(0, 3)
+                .map((img) => img.thumbnail_path || img.file_path);
               return { ...project, previewImages: paths };
             } catch {
               return { ...project, previewImages: [] };
@@ -108,7 +114,7 @@ export default function ProjectsPage() {
 
     // Search
     if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
+      const q = searchQuery.trim().toLowerCase();
       list = list.filter((p) => p.name.toLowerCase().includes(q));
     }
 
@@ -148,8 +154,7 @@ export default function ProjectsPage() {
       (sum, p) => sum + p.conversation_count,
       0,
     );
-    const pinned = projects.filter((p) => p.pinned_at).length;
-    return { totalProjects: projects.length, totalImages, totalChats, pinned };
+    return { totalProjects: projects.length, totalImages, totalChats };
   }, [projects]);
 
   async function handleCreateProject(name: string) {
@@ -255,92 +260,81 @@ export default function ProjectsPage() {
     }
   }
 
+  const newProjectButton = (
+    <IconButton
+      type="button"
+      onClick={() => {
+        setCreateError(null);
+        setCreateDialogOpen(true);
+      }}
+      className="studio-control-primary proof-create focus-ring"
+      icon={Plus}
+      label={t("sidebar.newProject")}
+    />
+  );
+
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-background">
-      <div className="flex items-center justify-between px-6 pt-6 pb-4">
-        <div className="flex min-w-0 items-center gap-2">
-          <ProjectContextToggle />
-          <div><h1 className="text-xl font-semibold tracking-tight text-foreground">{t("studio.project.title", { defaultValue: "Projects" })}</h1>
-          <p className="mt-1 text-sm text-muted">{t("studio.project.subtitle", { defaultValue: "Keep your conversations and images together." })}</p></div>
+    <div className="proof-page flex h-full min-h-0 flex-col overflow-hidden">
+      <CollectionHeading
+        title={t("studio.project.title", { defaultValue: "Projects" })}
+        subtitle={projects.length > 0 ? (
+          <div className="project-directory-meta">
+            <span>{stats.totalProjects} {t("projects.stats.projects")}</span>
+            <span>{stats.totalImages} {t("projects.stats.images")}</span>
+            <span>{stats.totalChats} {t("projects.stats.conversations")}</span>
+          </div>
+        ) : t("studio.project.subtitle", { defaultValue: "Keep your conversations and images together." })}
+        leading={<ProjectContextToggle />}
+        actions={newProjectButton}
+      />
+      <div className="proof-tools flex flex-wrap items-center">
+        <div className="proof-tabs">
+          {(["all", "pinned", "mostImages", "recent"] as Filter[]).map((f) => (
+            <IconButton
+              key={f}
+              type="button"
+              aria-pressed={filter === f}
+              onClick={() => setFilter(f)}
+              className="focus-ring"
+              icon={filterIcons[f]}
+              label={t(`projects.filter.${f}`)}
+            />
+          ))}
         </div>
-      </div>
-      {/* Filter bar */}
-      <div className="studio-toolbar flex shrink-0 flex-wrap items-center gap-2 px-6 py-2.5">
-        {(["all", "pinned", "mostImages", "recent"] as Filter[]).map((f) => (
-          <button
-            key={f}
-            aria-pressed={filter === f}
-            onClick={() => setFilter(f)}
-            className={`focus-ring cursor-pointer rounded-[8px] border px-3 py-2 text-xs font-medium transition-colors ${
-              filter === f
-                ? "border-border bg-surface text-foreground"
-                : "border-transparent text-muted hover:border-border-subtle hover:bg-surface/70 hover:text-foreground"
-            }`}
-          >
-            {t(`projects.filter.${f}`)}
-          </button>
-        ))}
-        <div className="flex-1" />
-        <div className="relative">
-          <Search
-            size={13}
-            className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted"
-          />
+        <label className="proof-search project-search">
+          <Search size={15} />
           <input
-            aria-label={t("projects.searchPlaceholder")}
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={t("projects.searchPlaceholder")}
-            className="studio-input focus-ring h-9 w-48 rounded-[8px] pl-7 pr-2.5 text-xs placeholder:text-muted"
+            aria-label={t("projects.searchPlaceholder")} value={searchQuery}
+            onChange={(event) => setSearchQuery(event.target.value)}
+            placeholder={t("projects.searchPlaceholder")} className="studio-input focus-ring"
           />
-        </div>
-        <button
-          onClick={() => {
-            setCreateError(null);
-            setCreateDialogOpen(true);
-          }}
-          className="studio-control-primary focus-ring flex h-9 items-center gap-1.5 rounded-[8px] px-3 text-xs font-medium"
-        >
-          <Plus size={13} />
-          {t("sidebar.newProject")}
-        </button>
+        </label>
       </div>
 
       {actionError && <p role="alert" className="mx-6 mt-3 rounded-lg border border-error/20 bg-surface px-3 py-2 text-sm text-error">{t("studio.project.actionFailed", { defaultValue: "Could not update this project. Try the action again." })}</p>}
 
       {/* Content */}
-      <div className="flex-1 overflow-y-auto px-6 py-5">
+      <div className="proof-scroll">
         {loading || loadError ? (
           <CollectionStatus errorTitle={t("projects.loadError")} loading={loading} error={loadError} onRetry={() => setReloadVersion((value) => value + 1)} />
         ) : filteredProjects.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-16 gap-3">
-            <div className="flex h-14 w-14 items-center justify-center rounded-[12px] bg-subtle">
-              <ImageIcon size={24} className="text-primary" />
-            </div>
-            <div className="text-[20px] font-semibold text-foreground">
-              {searchQuery ? t("projects.noResults") : t("projects.emptyTitle")}
-            </div>
-            <div className="text-xs text-muted max-w-[260px] text-center leading-relaxed">
-              {searchQuery
-                ? t("projects.noResultsHint")
-                : t("projects.emptyHint")}
-            </div>
-            {!searchQuery && (
-              <button
-                onClick={() => {
-                  setCreateError(null);
-                  setCreateDialogOpen(true);
-                }}
-                className="studio-control-primary focus-ring mt-1 flex items-center gap-1.5 rounded-[8px] px-4 py-2 text-xs font-medium"
-              >
-                <Plus size={13} />
-                {t("sidebar.newProject")}
-              </button>
-            )}
-          </div>
+          <EmptyCollectionState
+            icon={FolderOpen}
+            title={searchQuery || filter === "pinned" ? t("projects.noResults") : t("projects.emptyTitle")}
+            subtitle={searchQuery ? t("projects.noResultsHint") : filter === "pinned" ? undefined : t("projects.emptyHint")}
+            action={searchQuery || filter === "pinned" ? <IconButton
+              type="button"
+              className="proof-reset focus-ring"
+              onClick={() => {
+                setSearchQuery("");
+                setFilter("all");
+              }}
+              icon={RotateCcw}
+              label={t("gallery.resetFilters")}
+            /> : newProjectButton}
+          />
         ) : (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3.5">
+          <div className="project-sheet-grid">
             {filteredProjects.map((project) => (
               <ProjectCard
                 key={project.id}
@@ -367,30 +361,6 @@ export default function ProjectsPage() {
           </div>
         )}
       </div>
-
-      {/* Stats footer */}
-      {!loading && !loadError && projects.length > 0 && (
-        <div className="studio-status-bar flex shrink-0 items-center gap-5 px-6 py-2 text-xs">
-          <span>
-            <span className="font-semibold text-muted tabular-nums font-[family-name:var(--font-mono)]">
-              {stats.totalProjects}
-            </span>{" "}
-            {t("projects.stats.projects")}
-          </span>
-          <span>
-            <span className="font-semibold text-muted tabular-nums font-[family-name:var(--font-mono)]">
-              {stats.totalImages}
-            </span>{" "}
-            {t("projects.stats.images")}
-          </span>
-          <span>
-            <span className="font-semibold text-muted tabular-nums font-[family-name:var(--font-mono)]">
-              {stats.totalChats}
-            </span>{" "}
-            {t("projects.stats.conversations")}
-          </span>
-        </div>
-      )}
 
       {/* Dialogs */}
       <ProjectNameDialog
@@ -466,6 +436,7 @@ function ProjectCard({
   t,
 }: ProjectCardProps) {
   const [showActions, setShowActions] = useState(false);
+  const [menuAbove, setMenuAbove] = useState(false);
   const actionsContainerRef = useRef<HTMLDivElement>(null);
   const actionsTriggerRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -488,86 +459,98 @@ function ProjectCard({
     };
   }, [showActions]);
 
+  function toggleActions() {
+    if (!showActions && actionsTriggerRef.current) {
+      const trigger = actionsTriggerRef.current;
+      const bounds = trigger.closest(".proof-scroll")?.getBoundingClientRect();
+      const rect = trigger.getBoundingClientRect();
+      const below = (bounds?.bottom ?? window.innerHeight) - rect.bottom;
+      const above = rect.top - (bounds?.top ?? 0);
+      setMenuAbove(above > below);
+    }
+    setShowActions(open => !open);
+  }
+
   const images = project.previewImages;
+  function runAction(action: Parameters<ProjectCardProps["onAction"]>[0]) {
+    setShowActions(false);
+    onAction(action);
+  }
 
   return (
-    <article className="studio-card group relative rounded-xl transition-colors duration-[140ms] hover:border-border">
-      <button type="button" aria-label={project.name} onClick={onOpen} className="focus-ring block w-full rounded-xl text-left">
-        <div className="aspect-[16/10] overflow-hidden rounded-t-xl bg-subtle">
-          {images[0] ? (
-            <img src={toAssetUrl(images[0])} alt="" className="h-full w-full object-cover" loading="lazy" />
-          ) : (
-            <div className="flex h-full items-center justify-center gap-2 text-sm text-muted"><ImageIcon size={20} />{t("projects.noImages")}</div>
-          )}
-        </div>
-        <div className="space-y-2 px-4 pt-4">
+    <article className="studio-card project-sheet group relative">
+      <div className="project-sheet-open relative">
+        <button
+          type="button"
+          onClick={onOpen}
+          aria-label={project.name}
+          title={project.name}
+          className="focus-ring grid shrink-0 place-items-center rounded-sm after:absolute after:inset-0"
+        >
+          <span className="project-contact" data-frames={images.length}>
+            {images.length ? (
+              images.map((path, index) => (
+                <img key={index} src={toAssetUrl(path)} alt="" loading="lazy" decoding="async" />
+              ))
+            ) : (
+              <span className="project-no-images" title={t("projects.noImages")}>
+                <FolderOpen size={26} strokeWidth={1.3} />
+              </span>
+            )}
+          </span>
+        </button>
+        <div className="project-sheet-caption">
           <div className="flex min-w-0 items-center gap-2">
-            <span className="min-w-0 flex-1 truncate text-base font-semibold text-foreground">{project.name}</span>
-            {project.pinned_at && <span className="inline-flex shrink-0 items-center gap-1 text-xs text-primary"><Pin size={12} />{t("projects.pinned")}</span>}
+            <span className="min-w-0 flex-1 truncate text-lg font-semibold text-foreground">
+              {project.name}
+            </span>
+            {project.pinned_at && (
+              <span className="inline-flex shrink-0 items-center gap-1 text-xs text-primary">
+                <Pin size={12} />
+                {t("projects.pinned")}
+              </span>
+            )}
           </div>
-          <div className="flex flex-wrap items-center gap-4 text-xs text-muted">
-            <span className="flex items-center gap-1.5"><ImageIcon size={13} /><span className="tabular-nums">{project.image_count}</span>{t("projects.stats.images")}</span>
-            <span className="flex items-center gap-1.5"><MessageSquare size={13} /><span className="tabular-nums">{project.conversation_count}</span>{t("projects.stats.chats")}</span>
+          <div className="mt-2 flex flex-wrap items-center gap-4 text-xs text-muted">
+            <span className="flex items-center gap-1.5">
+              <ImageIcon size={13} />
+              <span className="tabular-nums">{project.image_count}</span>
+              {t("projects.stats.images")}
+            </span>
+            <span className="flex items-center gap-1.5">
+              <MessageSquare size={13} />
+              <span className="tabular-nums">{project.conversation_count}</span>
+              {t("projects.stats.chats")}
+            </span>
           </div>
         </div>
-      </button>
+      </div>
       <div className="flex min-w-0 items-center justify-between gap-2 px-4 pb-3 pt-2">
         <time dateTime={project.updated_at} className="min-w-0 truncate text-xs text-muted">{t("studio.project.updated", { defaultValue: "Updated {{date}}", date: formatConversationTime(project.updated_at) })}</time>
         <div ref={actionsContainerRef} className="relative shrink-0">
-          <button ref={actionsTriggerRef} type="button" onClick={() => setShowActions((current) => !current)} disabled={busy} aria-label={t("projects.manage")} aria-expanded={showActions} className="focus-ring flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors duration-[140ms] hover:bg-subtle hover:text-foreground disabled:opacity-50"><MoreHorizontal size={17} /></button>
-          {showActions && (
-            <div
-              className="studio-floating-panel absolute right-0 bottom-10 z-20 w-40 overflow-hidden rounded-[8px] py-1"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <button
-                disabled={busy}
-                onClick={() => {
-                  setShowActions(false);
-                  onAction("rename");
-                }}
-                className="focus-ring flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-foreground transition-colors hover:bg-subtle hover:text-foreground"
-              >
-                <Pencil size={13} />
-                <span>{t("sidebar.rename")}</span>
-              </button>
-              <button
-                disabled={busy}
-                onClick={() => {
-                  setShowActions(false);
-                  onAction("pin");
-                }}
-                className="focus-ring flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-foreground transition-colors hover:bg-subtle hover:text-foreground"
-              >
-                {project.pinned_at ? <PinOff size={13} /> : <Pin size={13} />}
-                <span>
-                  {project.pinned_at ? t("projects.unpin") : t("projects.pin")}
-                </span>
-              </button>
-              <button
-                disabled={busy}
-                onClick={() => {
-                  setShowActions(false);
-                  onAction("archive");
-                }}
-                className="focus-ring flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-foreground transition-colors hover:bg-subtle hover:text-foreground"
-              >
-                <Archive size={13} />
-                <span>{t("sidebar.archive")}</span>
-              </button>
-              <button
-                disabled={busy}
-                onClick={() => {
-                  setShowActions(false);
-                  onAction("delete");
-                }}
-                className="focus-ring flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-error transition-colors hover:bg-surface"
-              >
-                <Trash2 size={13} />
-                <span>{t("sidebar.delete")}</span>
-              </button>
-            </div>
-          )}
+          <button
+            ref={actionsTriggerRef}
+            type="button"
+            onClick={toggleActions}
+            disabled={busy}
+            aria-label={t("projects.manage")}
+            title={t("projects.manage")}
+            aria-expanded={showActions}
+            className="focus-ring flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors duration-[140ms] hover:bg-subtle hover:text-foreground disabled:opacity-50"
+          >
+            <MoreHorizontal size={17} />
+          </button>
+          <ProjectActionsMenu
+            placement={menuAbove ? "above" : "below"}
+            open={showActions}
+            pinned={Boolean(project.pinned_at)}
+            disabled={busy}
+            onRename={() => runAction("rename")}
+            onPin={() => runAction("pin")}
+            onUnpin={() => runAction("pin")}
+            onArchive={() => runAction("archive")}
+            onDelete={() => runAction("delete")}
+          />
         </div>
       </div>
     </article>

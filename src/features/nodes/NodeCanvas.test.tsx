@@ -68,14 +68,14 @@ describe("node canvas", () => {
     const target = container.querySelectorAll<HTMLElement>(".react-flow__node")[1];
     expect(within(target).getByLabelText("nodes.remove")).toBeDisabled();
     expect(within(target).getByLabelText("nodes.model")).toBeDisabled();
-    fireEvent.click(within(target).getByText("nodes.run"));
+    fireEvent.click(within(target).getByLabelText("nodes.run"));
     expect(run).not.toHaveBeenCalled();
     expect(getGraph().nodes).toHaveLength(2);
   });
 
   it("starts a variation from a result with an editable prompt and a connected generator", () => {
     const { getGraph, target } = renderCanvas(false, "/output.png");
-    fireEvent.click(screen.getByText("nodes.variation"));
+    fireEvent.click(screen.getByLabelText("nodes.variation"));
     const [prompt, generator] = getGraph().nodes.slice(2);
     expect(prompt).toMatchObject({ kind: "text", text: "" });
     expect(generator).toMatchObject({ kind: "generate", model: target.model });

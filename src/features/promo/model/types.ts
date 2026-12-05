@@ -1,15 +1,18 @@
+import { validateHoles, type ProfileHole } from "./perforations";
 // Coordinates use a right-handed Y-up frame. All six view directions share the subject origin.
 export type Vec2 = readonly [number, number];
 export type Vec3 = [number, number, number];
 export type Axis = "x" | "y" | "z";
 export type Direction = "front" | "right" | "left" | "rear" | "top" | "plan";
-export type Shape = "box" | "cylinder" | "extrude" | "lathe" | "hull";
-export type Primitive = "chair" | "building" | "bottle" | "block";
+export type Shape = "box" | "cylinder" | "extrude" | "lathe" | "hull" | "tube";
+export type Primitive = "chair" | "tubeChair" | "building" | "bottle" | "block";
 
 export interface ReferenceView {
   id: string;
-  image: { assetId: string; path: string };
-  direction: Direction;
+  image: { assetId: string; path: string; name?: string };
+  direction: Direction | "unassigned";
+  // Existing documents predate explicit confirmation and retain their assigned directions.
+  directionConfirmed?: boolean;
   projection: "orthographic" | "sketch";
   crop: [number, number, number, number];
   modelUnitsPerPixel?: number;
@@ -22,10 +25,16 @@ export interface ReferenceView {
   sourceSize?: Vec2;
 }
 export interface Evidence {
+  source?: "ai";
   kind: "inferred" | "observed" | "user";
   viewId?: string;
   point?: Vec2;
 }
+export const DEFAULT_PART_FINISH = {
+  roughness: 0.66,
+  metalness: 0.08,
+} as const;
+
 export interface ModelPart {
   id: string;
   name: string;
@@ -37,18 +46,63 @@ export interface ModelPart {
   repeat: number;
   step: Vec3;
   color: string;
+  roughness?: number;
+  metalness?: number;
+  // Multiply each centered local path coordinate by its axis span before sweeping.
+  // Diameter is in draft units and is independent of all three spans.
+  tube?: { path: Vec3[]; diameter: number };
   hull?: { resolution: number; bits: string };
+  holes?: ProfileHole[];
   profile: Vec2[]; // normalized XY outline or radius/height pairs
   evidence: Evidence;
   axisEvidence?: Partial<Record<"x" | "y" | "z", Evidence>>;
   parameterEvidence: Partial<
     Record<
-      "dimensions" | "position" | "rotation" | "repeat" | "step" | "profile",
+      | "dimensions"
+      | "position"
+      | "rotation"
+      | "repeat"
+      | "step"
+      | "profile"
+      | "diameter"
+      | "tubePath"
+      | "holes"
+      | "color"
+      | "roughness"
+      | "metalness",
       Evidence
     >
   >;
 }
+export function fixedEvidence(evidence?: Evidence) {
+  return (
+    (evidence?.kind === "observed" && evidence.source !== "ai") ||
+    evidence?.kind === "user"
+  );
+}
+
+export function fixedDimension(part: ModelPart, axis: 0 | 1 | 2) {
+  // Older drafts can carry a field-wide measurement with no individual axes.
+  const specific = part.axisEvidence;
+  return specific && Object.values(specific).some(fixedEvidence)
+    ? fixedEvidence(specific[(["x", "y", "z"] as const)[axis]])
+    : fixedEvidence(part.parameterEvidence.dimensions);
+}
+
+/** Last accepted comparison; the saved widths describe that edit, including in older revisions. */
+export interface ArmrestReviewRecord {
+  viewId: string;
+  partIds: string[];
+  band: [number, number];
+  targetSource: "drawing" | "manufacturer";
+  sourceWidthMm: number;
+  targetWidthMm: number;
+  beforeMm: number;
+  afterMm: number;
+  method: "measured" | "ai";
+}
 export interface ModelDraft {
+  armrestReview?: ArmrestReviewRecord;
   parts: ModelPart[];
   source?: { modelAssetId: string; path: string; name: string };
   upAxis: "Y" | "Z";
@@ -82,6 +136,7 @@ export interface CameraRecipe {
   background: string;
 }
 export interface PromoSubject {
+  instruction?: string;
   references: ReferenceView[];
   draft: ModelDraft;
   features: string[];
@@ -96,8 +151,12 @@ export interface CapturedView {
   rgbPng: string;
   rgbaPng: string;
 }
+export function hasConfirmedDirection(view: ReferenceView) {
+  return view.direction !== "unassigned" && view.directionConfirmed !== false;
+}
+
 export function createReference(
-  direction: Direction,
+  direction: ReferenceView["direction"],
   image: ReferenceView["image"],
   width: number,
   height: number,
@@ -126,6 +185,17 @@ export function createPart(kind: Shape, name: string): ModelPart {
     repeat: 1,
     step: [1, 0, 0],
     color: "#d8cec0",
+    ...(kind === "tube"
+      ? {
+          tube: {
+            diameter: 0.05,
+            path: [
+              [-0.5, 0, 0],
+              [0.5, 0, 0],
+            ] as Vec3[],
+          },
+        }
+      : {}),
     profile:
       kind === "lathe"
         ? [
@@ -198,6 +268,48 @@ function checkEvidence(evidence: Evidence, references?: ReferenceView[]) {
   if (evidence.point && !finiteArray(evidence.point, 2))
     throw new Error("invalidEvidence");
 }
+export const TUBE_SIDES = 16;
+export function tubeSweepSteps(pointCount: number) {
+  // Each interior corner contributes a straight run and a rounded bend.
+  return pointCount === 2 ? 1 : (2 * pointCount - 3) * 8;
+}
+
+export function validateTube(tube: ModelPart["tube"], dimensions: Vec3) {
+  if (
+    !tube ||
+    !Number.isFinite(tube.diameter) ||
+    tube.diameter < 1e-5 ||
+    tube.diameter > 1e7 ||
+    !Array.isArray(tube.path) ||
+    tube.path.length < 2 ||
+    tube.path.length > 64
+  )
+    throw new Error("invalidPart");
+  let previousDirection: number[] | undefined;
+  for (let i = 0; i < tube.path.length; i++) {
+    const point = tube.path[i];
+    if (!finiteArray(point, 3) || point.some((n) => Math.abs(n) > 0.5))
+      throw new Error("invalidPart");
+    if (i === 0) continue;
+    const delta = point.map(
+      (v, axis) => (v - tube.path[i - 1][axis]) * dimensions[axis],
+    );
+    const length = Math.hypot(...delta);
+    if (length < 1e-5) throw new Error("invalidPart");
+    const direction = delta.map((n) => n / length);
+    // A reversal has no unique bend plane or cross-section normal.
+    if (
+      previousDirection &&
+      direction.reduce(
+        (dot, n, axis) => dot + n * previousDirection![axis],
+        0,
+      ) < -0.9999999
+    )
+      throw new Error("invalidPart");
+    previousDirection = direction;
+  }
+}
+
 export function validateParts(
   parts: ModelPart[],
   references?: ReferenceView[],
@@ -207,6 +319,9 @@ export function validateParts(
   const byId = new Map(parts.map((p) => [p.id, p]));
   if (byId.size !== parts.length) throw new Error("invalidPart");
   let total = 0;
+  let tubeTriangles = 0;
+  let renderedTubeTriangles = 0;
+  let renderedHoles = 0;
   for (const p of parts) {
     if (
       !p ||
@@ -214,7 +329,7 @@ export function validateParts(
       !p.id ||
       typeof p.name !== "string" ||
       !p.name.trim() ||
-      !["box", "cylinder", "extrude", "lathe", "hull"].includes(p.kind)
+      !["box", "cylinder", "extrude", "lathe", "hull", "tube"].includes(p.kind)
     )
       throw new Error("invalidPart");
     if (
@@ -234,6 +349,11 @@ export function validateParts(
       throw new Error("complexity");
     if (
       !/^#[0-9a-f]{6}$/i.test(p.color) ||
+      [p.roughness, p.metalness].some(
+        (n) =>
+          n !== undefined &&
+          (typeof n !== "number" || !Number.isFinite(n) || n < 0 || n > 1),
+      ) ||
       !Array.isArray(p.profile) ||
       p.profile.length > 96 ||
       p.profile.some((v) => !finiteArray(v, 2))
@@ -253,6 +373,26 @@ export function validateParts(
         !/^[a-zA-Z0-9+/]+$/.test(p.hull.bits))
     )
       throw new Error("invalidPart");
+    if (p.holes !== undefined) {
+      if (p.kind !== "extrude") throw new Error("invalidPart");
+      if (
+        !Array.isArray(p.holes) ||
+        (renderedHoles += p.holes.length * p.repeat) > 12000
+      )
+        throw new Error("complexity");
+      validateHoles(p.holes, p.profile);
+    }
+    if (p.kind === "tube") {
+      validateTube(p.tube, p.dimensions);
+      const steps = tubeSweepSteps(p.tube!.path.length);
+      const sides = 2 * TUBE_SIDES * steps;
+      const endCaps = 2 * (TUBE_SIDES - 2);
+      // Repetitions share vertex buffers but require a separate draw per mesh.
+      tubeTriangles += sides + endCaps;
+      renderedTubeTriangles += (sides + endCaps) * p.repeat;
+      if (tubeTriangles > 400_000 || renderedTubeTriangles > 4_000_000)
+        throw new Error("complexity");
+    }
     checkEvidence(p.evidence, references);
     if (typeof p.parameterEvidence !== "object" || !p.parameterEvidence)
       throw new Error("invalidEvidence");
@@ -285,9 +425,13 @@ function validReference(ref: ReferenceView): boolean {
   if (
     !ref ||
     !hasId(ref.id) ||
-    !["front", "rear", "right", "left", "top", "plan"].includes(
+    !["unassigned", "front", "rear", "right", "left", "top", "plan"].includes(
       ref.direction,
     ) ||
+    (ref.directionConfirmed !== undefined &&
+      typeof ref.directionConfirmed !== "boolean") ||
+    (ref.direction === "unassigned" && ref.directionConfirmed === true) ||
+    (ref.image?.name !== undefined && typeof ref.image.name !== "string") ||
     !["orthographic", "sketch"].includes(ref.projection) ||
     (ref.originMarked !== undefined && typeof ref.originMarked !== "boolean") ||
     !hasId(ref.image?.assetId) ||
@@ -348,6 +492,29 @@ function validDraft(draft: ModelDraft, refs: ReferenceView[]) {
       !hasId(draft.source.name))
   )
     return false;
+  if (draft.armrestReview !== undefined) {
+    const r = draft.armrestReview;
+    if (
+      !r ||
+      !hasId(r.viewId) ||
+      !Array.isArray(r.partIds) ||
+      r.partIds.length < 1 ||
+      r.partIds.length > 2 ||
+      new Set(r.partIds).size !== r.partIds.length ||
+      !r.partIds.every(hasId) ||
+      !finiteArray(r.band, 2) ||
+      r.band[0] < 0 ||
+      r.band[1] <= r.band[0] ||
+      !["drawing", "manufacturer"].includes(r.targetSource) ||
+      !["measured", "ai"].includes(r.method) ||
+      ![r.beforeMm, r.afterMm, r.targetWidthMm, r.sourceWidthMm].every(
+        (n) => Number.isFinite(n) && n > 0,
+      ) ||
+      Math.abs(r.afterMm - r.targetWidthMm) >=
+        Math.abs(r.beforeMm - r.targetWidthMm)
+    )
+      return false;
+  }
   validateParts(draft.parts, refs);
   return true;
 }
@@ -398,6 +565,7 @@ export function validStoredModel(value: unknown): value is PromoModel {
     if (!value || typeof value !== "object") return false;
     const s = value as PromoSubject;
     if (
+      (s.instruction !== undefined && typeof s.instruction !== "string") ||
       !validRefs(s.references) ||
       !validDraft(s.draft, s.references) ||
       !validFeatures(s.features) ||

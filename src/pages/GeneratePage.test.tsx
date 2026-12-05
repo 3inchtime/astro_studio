@@ -319,6 +319,25 @@ function createDeferred<T>() {
 }
 
 describe("GeneratePage", () => {
+  it("keeps the current draft when cancelling an interrupted retry and opens Design from the generation toolbar", async () => {
+    const view = render(<GeneratePage />, { wrapper: TestWrapper });
+    fireEvent.change(await screen.findByPlaceholderText("Describe the image you want to generate..."), { target: { value: "My new draft" } });
+    getGenerationRecipe.mockResolvedValue({ version: 1, generation_id: "interrupted", provenance: "legacy",
+      prompt: "Earlier request", model: "gpt-image-2", request_kind: "generate", source_image_paths: [],
+      warnings: ["legacy_incomplete", "provider_outcome_unknown"], options: {} });
+    useLocation.mockReturnValue({ key: "cancel-review", state: { recipeGenerationId: "interrupted", recipeMode: "edit" } });
+    view.rerender(<GeneratePage />);
+    expect(await screen.findByRole("dialog", {name: "recipe.retrySettings"})).toBeInTheDocument();
+    expect(screen.getByDisplayValue("My new draft")).toBeInTheDocument();
+    fireEvent.keyDown(document, {key: "Escape"});
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByDisplayValue("My new draft")).toBeInTheDocument();
+    expect(screen.getByRole("button", {name: "Generate"})).toBeEnabled();
+    fireEvent.click(screen.getByRole("button", {name: "promoLayout.workspace"}));
+    expect(navigate).toHaveBeenCalledWith("/canvas?promo=layout");
+    expect(generateImage).not.toHaveBeenCalled();
+    expect(editImage).not.toHaveBeenCalled();
+  });
   it("restores the traditional prompt after editing in node mode", async () => {
     render(<GeneratePage />, { wrapper: TestWrapper });
     const prompt = await screen.findByPlaceholderText("Describe the image you want to generate...");
@@ -496,8 +515,8 @@ describe("GeneratePage", () => {
     fireEvent.change(await screen.findByPlaceholderText("Describe the image you want to generate..."), { target: { value: "Uncertain prompt" } });
     fireEvent.click(screen.getByRole("button", { name: "Generate" }));
     fireEvent.click(await screen.findByRole("button", { name: "Retry failed generation" }));
-    fireEvent.click(await screen.findByRole("button", { name: "recipe.reviewParameters" }));
-    expect(await screen.findByRole("button", { name: "recipe.acknowledgeNewCharge" })).toBeInTheDocument();
+    expect(await screen.findByText("recipe.warnings.provider_outcome_unknown")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "recipe.applyToDraft" })).toBeInTheDocument();
     expect(generateImage).toHaveBeenCalledTimes(1);
   });
 
@@ -557,7 +576,7 @@ describe("GeneratePage", () => {
     expect(screen.getByDisplayValue("Keep deleted provider draft")).toBeInTheDocument();
     await waitFor(()=>expect(picker).toHaveValue("saved-profile"));
     fireEvent.change(picker,{target:{value:"another"}});
-    fireEvent.click(screen.getByRole("button",{name:"recipe.confirmProvider"}));
+    fireEvent.click(screen.getByRole("button",{name:"recipe.applyToDraft"}));
     expect(screen.queryByRole("button",{name:"generate.configureProvider"})).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button",{name:"Generate"}));
     await waitFor(()=>expect(generateImage).toHaveBeenCalledWith(expect.objectContaining({providerProfileId:"another",providerOverrideConfirmed:true,sourceGenerationId:"saved",prompt:"Keep deleted provider draft"})));
@@ -780,16 +799,13 @@ describe("GeneratePage", () => {
     );
     expect(generateImage).not.toHaveBeenCalled();
     expect(editImage).not.toHaveBeenCalled();
-    fireEvent.click(
-      await screen.findByRole("button", { name: "recipe.reviewParameters" }),
-    );
     await waitFor(() =>
       expect(screen.getByLabelText("recipe.providerLabel")).toHaveValue(
         "saved-profile",
       ),
     );
     fireEvent.click(
-      screen.getByRole("button", { name: "recipe.confirmProvider" }),
+      screen.getByRole("button", { name: "recipe.applyToDraft" }),
     );
     fireEvent.click(screen.getByRole("button", { name: "Generate" }));
     await waitFor(() =>
@@ -820,12 +836,8 @@ describe("GeneratePage", () => {
       state: { recipeGenerationId: "saved", recipeMode: "edit" },
     });
     render(<GeneratePage />, { wrapper: TestWrapper });
-    fireEvent.click(
-      await screen.findByRole("button", { name: "recipe.reviewParameters" }),
-    );
-    fireEvent.click(
-      await screen.findByRole("button", { name: "recipe.resetParameters" }),
-    );
+    expect(await screen.findByText("recipe.resetParameters")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "recipe.applyToDraft" }));
     fireEvent.click(screen.getByRole("button", { name: "Generate" }));
     await waitFor(() =>
       expect(generateImage).toHaveBeenCalledWith(
@@ -854,15 +866,9 @@ describe("GeneratePage", () => {
       state: { recipeGenerationId: "unknown", recipeMode: "generate" },
     });
     render(<GeneratePage />, { wrapper: TestWrapper });
-    fireEvent.click(
-      await screen.findByRole("button", { name: "recipe.reviewParameters" }),
-    );
+    expect(await screen.findByText("recipe.warnings.provider_outcome_unknown")).toBeInTheDocument();
     expect(generateImage).not.toHaveBeenCalled();
-    fireEvent.click(
-      await screen.findByRole("button", {
-        name: "recipe.acknowledgeNewCharge",
-      }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "recipe.applyToDraft" }));
     expect(generateImage).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Generate" }));
     await waitFor(() => expect(generateImage).toHaveBeenCalledTimes(1));
@@ -2116,8 +2122,7 @@ describe("GeneratePage", () => {
     getModelProviderProfiles.mockResolvedValue({ active_provider_id: null, profiles: [] });
     const view = render(<GeneratePage/>, {wrapper:TestWrapper});
     fireEvent.click(await screen.findByRole("button", {name:"Deep thinking"}));
-    fireEvent.click(await screen.findByRole("button", {name:"generate.llm.selectLlm"}));
-    fireEvent.click(screen.getByRole("button", {name:"Second writer"}));
+    fireEvent.change(await screen.findByRole("combobox", { name: "generate.llm.selectLlm" }), { target: { value: "second" } });
     fireEvent.change(screen.getByRole("textbox"), {target:{value:"Preserve selected writer"}});
     fireEvent.click(await screen.findByRole("button", {name:"generate.configureProvider"}));
     view.unmount();
@@ -2133,13 +2138,11 @@ describe("GeneratePage", () => {
     startPromptAgentSession.mockReturnValueOnce(new Promise(yes=>{resolve=yes;}));
     render(<GeneratePage/>, {wrapper:TestWrapper});
     fireEvent.click(await screen.findByRole("button", {name:"Deep thinking"}));
-    fireEvent.click(await screen.findByRole("button", {name:"generate.llm.selectLlm"}));
-    fireEvent.click(screen.getByRole("button", {name:"First writer"}));
+    fireEvent.change(await screen.findByRole("combobox", { name: "generate.llm.selectLlm" }), { target: { value: "first" } });
     fireEvent.change(screen.getByRole("textbox"), {target:{value:"Keep this idea"}});
     fireEvent.click(screen.getByRole("button", {name:"Generate"}));
     await waitFor(()=>expect(startPromptAgentSession).toHaveBeenCalledTimes(1));
-    fireEvent.click(screen.getByRole("button", {name:"First writer"}));
-    fireEvent.click(screen.getByRole("button", {name:"Second writer"}));
+    fireEvent.change(await screen.findByRole("combobox", { name: "generate.llm.selectLlm" }), { target: { value: "second" } });
     await act(async()=>resolve({session:{id:"old-config-session"},messages:[]}));
     expect(screen.getByRole("textbox")).toHaveValue("Keep this idea");
     await waitFor(()=>expect(screen.getByRole("button", {name:"Generate"})).toBeEnabled());

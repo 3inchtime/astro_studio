@@ -1,3 +1,5 @@
+import { Archive, ArchiveRestore, Loader2, Power, Undo2, X } from "lucide-react";
+import { IconButton } from "../common/IconButton";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { create } from "zustand";
@@ -115,53 +117,55 @@ export default function LibraryBackupPanel() {
     state.busy || inspecting || state.status === "restart_required";
   return (
     <section
-      className="border-t border-border-subtle pt-5"
+      className="settings-preference"
       aria-labelledby="backup-title"
     >
+      <div>
       <h2
         id="backup-title"
         className="mb-2 text-base font-semibold text-foreground"
       >
         {t("backup.title")}
       </h2>
-      <p className="mb-4 text-sm leading-relaxed text-muted">
+      <p className="text-xs leading-relaxed text-muted">
         {t("backup.description")}
       </p>
-      <div className="flex flex-wrap gap-2">
-        <button
+      </div>
+      <div className="flex flex-wrap items-start gap-2">
+        <IconButton
+          icon={Archive}
+          label={t("backup.create")}
           className="studio-control focus-ring rounded-lg px-3 py-2 text-sm"
           disabled={disabled}
           onClick={() => void runBackupOperation(createBackup)}
-        >
-          {t("backup.create")}
-        </button>
-        <button
+        />
+        <IconButton
+          icon={inspecting ? Loader2 : ArchiveRestore}
+          label={inspecting ? t("backup.checking") : t("backup.restore")}
           className="studio-control focus-ring rounded-lg px-3 py-2 text-sm"
           disabled={disabled}
           onClick={() => void runBackupInspection()}
-        >
-          {inspecting ? t("backup.checking") : t("backup.restore")}
-        </button>
+        />
         {canRollback && (
-          <button
+          <IconButton
+            icon={Undo2}
+            label={t("backup.rollback")}
             className="studio-control focus-ring rounded-lg px-3 py-2 text-sm"
             disabled={disabled}
             onClick={() => setRollback(true)}
-          >
-            {t("backup.rollback")}
-          </button>
+          />
         )}
         {state.id && (
-          <button
+          <IconButton
+            icon={X}
+            label={t("backup.cancel")}
             className="studio-control focus-ring rounded-lg px-3 py-2 text-sm"
             onClick={() =>
               void cancelLibraryOperation(state.id!).catch((error) =>
                 useBackupState.setState({ error: errorText(error) }),
               )
             }
-          >
-            {t("backup.cancel")}
-          </button>
+          />
         )}
       </div>
       {state.busy && (
@@ -193,16 +197,14 @@ export default function LibraryBackupPanel() {
         </p>
       )}
       {state.status === "restart_required" && (
-        <button
+        <IconButton
+          icon={Power}
+          label={t("backup.restart")}
           className="studio-control focus-ring mt-2 rounded-lg px-3 py-2 text-sm"
           onClick={() =>
-            void relaunchApp().catch((error) =>
-              useBackupState.setState({ error: errorText(error) }),
-            )
+            void relaunchApp().catch((error) => useBackupState.setState({ error: errorText(error) }))
           }
-        >
-          {t("backup.restart")}
-        </button>
+        />
       )}
       <ConfirmDialog
         open={inspection !== null}

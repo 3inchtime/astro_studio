@@ -1,5 +1,6 @@
 import {
   forwardRef,
+  useCallback,
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
@@ -31,9 +32,18 @@ import {
   restoreCamera,
   calibratedCamera,
 } from "./cameraRecipe";
-import { buildGeometry, disposeObject, orientedModel } from "./buildScene";
+import {
+  buildGeometry, disposeObject, orientedModel, usesStudioEnvironment,
+} from "./buildScene";
+import { inspectionCamera } from "./inspection";
 import { loadGlb } from "./modelAssets";
+import { ArmrestBand, type BandGuide } from "./ArmrestBand";
 import { ReferenceImage } from "./ReferenceImage";
+import {
+  DIFFERENCE_LIMIT,
+  DifferenceOverlay,
+  DifferenceLegend,
+} from "./DifferenceOverlay";
 import type {
   CameraRecipe,
   ModelDraft,
@@ -53,12 +63,16 @@ interface Engine {
   ready: boolean;
   loadedDraft?: ModelDraft;
   fittedView?: object;
+  reviewFrame?: { view: ReferenceView; base?: ModelDraft; draft: ModelDraft };
+  freeFrame?: { draft: ModelDraft; savedId?: string; poseKey: number };
   groundOffset: number;
   studioEnvironment?: WebGLCubeRenderTarget;
   key: DirectionalLight;
   fill: HemisphereLight;
 }
 export interface SceneApi {
+  captureReview: () => string;
+  captureInspectionView: (view: ReferenceView) => string;
   capture: (
     name: string,
     modelRevision: string,
@@ -70,6 +84,11 @@ interface Props {
   width: number;
   height: number;
   review?: ReferenceView;
+  reviewBase?: ModelDraft;
+  compare?: boolean;
+  bandGuide?: BandGuide;
+  difference?: boolean;
+  lockOrbit?: boolean;
   opacity: number;
   light: CameraRecipe["light"];
   fov: number;
@@ -97,6 +116,51 @@ function lightSettings(engine: Engine, light: CameraRecipe["light"]) {
 }
 function draw(engine: Engine) {
   engine.renderer.render(engine.scene, engine.camera);
+}
+function readReviewRender<T>(
+  engine: Engine | null,
+  props: Props,
+  limit: number,
+  alpha: number,
+  read: (canvas: HTMLCanvasElement) => T,
+  inspectView?: ReferenceView,
+) {
+  const view = inspectView ?? props.review;
+  if (
+    !view ||
+    !engine?.ready ||
+    engine.loadedDraft !== props.draft ||
+    engine.fittedView !== props.viewIdentity ||
+    engine.renderer.getContext().isContextLost()
+  )
+    throw new Error("emptyModel");
+  const [w, h] = orientedSize(view);
+  const displayY = engine.root.position.y;
+  const camera = inspectView ? inspectionCamera(props.draft, inspectView) : engine.camera;
+  const ratio = Math.min(1, limit / Math.max(w, h));
+  const r = engine.renderer,
+    size = r.getSize(new Vector2()),
+    dpr = r.getPixelRatio();
+  const color = r.getClearColor(new Color()),
+    oldAlpha = r.getClearAlpha();
+  try {
+    r.setPixelRatio(1);
+    r.setSize(
+      Math.max(1, Math.round(w * ratio)),
+      Math.max(1, Math.round(h * ratio)),
+      false,
+    );
+    r.setClearColor("#e5e3df", alpha);
+    if (inspectView) engine.root.position.y = 0;
+    r.render(engine.scene, camera);
+    return read(r.domElement);
+  } finally {
+    engine.root.position.y = displayY;
+    r.setPixelRatio(dpr);
+    r.setSize(size.x, size.y, false);
+    r.setClearColor(color, oldAlpha);
+    draw(engine);
+  }
 }
 export const SceneView = forwardRef<SceneApi, Props>(
   function SceneView(props, ref) {
@@ -239,9 +303,7 @@ export const SceneView = forwardRef<SceneApi, Props>(
           disposeObject(object);
           return;
         }
-        const studioLighting =
-          !!props.draft.source &&
-          object.userData.astroStudioModel?.studioEnvironment !== false;
+        const studioLighting = usesStudioEnvironment(props.draft, object);
         if (studioLighting && !e.studioEnvironment) {
           // Principled metallic, clear-coat and sheen surfaces need a reflection environment.
           // Generate it locally once, so reopening a model has no network dependency.
@@ -292,33 +354,69 @@ export const SceneView = forwardRef<SceneApi, Props>(
       e.root.position.y =
         props.review?.projection === "orthographic" ? 0 : e.groundOffset;
       e.root.updateMatrixWorld(true);
-      const bounds = new Box3().setFromObject(e.root);
-      const recipe =
-        props.saved ?? createCameraRecipe(bounds, sourceSize[0], sourceSize[1]);
-      let camera: Camera;
-      if (props.review && props.review.projection !== "sketch") {
-        const relativeScale =
-          Math.max(bounds.getSize(new Vector3()).length(), 0.001) /
-          Math.min(...orientedSize(props.review));
-        camera = calibratedCamera(
-          props.review,
-          calibrate(props.review) ??
-            props.review.modelUnitsPerPixel ??
-            relativeScale,
-        );
-      } else {
-        camera = restoreCamera({
-          ...recipe,
-          fov: props.fov,
-          width: sourceSize[0],
-          height: sourceSize[1],
-        });
+      // Keep the same framing across a local preview, discard and apply. In
+      // particular, relative-scale drawings must not refit to the changed bounds.
+      const sameFrame =
+        props.review &&
+        e.reviewFrame?.view === props.review &&
+        (e.reviewFrame.base === props.reviewBase ||
+          e.reviewFrame.draft === props.draft);
+      const freeFrame = e.freeFrame;
+      if (
+        !props.review &&
+        freeFrame?.draft === props.draft &&
+        freeFrame.savedId === props.saved?.id &&
+        freeFrame.poseKey === props.poseKey
+      ) {
+        // Changing the lens or output aspect preserves the photographer's orbit and pan.
+        const aspect = sourceSize[0] / sourceSize[1];
+        if (e.camera instanceof PerspectiveCamera) {
+          e.camera.fov = props.fov;
+          e.camera.aspect = aspect;
+        } else {
+          const halfWidth = (e.camera.top - e.camera.bottom) * aspect / 2;
+          const center = (e.camera.right + e.camera.left) / 2;
+          e.camera.left = center - halfWidth;
+          e.camera.right = center + halfWidth;
+        }
+        e.camera.updateProjectionMatrix();
+      } else if (!sameFrame) {
+        const bounds = new Box3().setFromObject(e.root);
+        const recipe =
+          props.saved ??
+          createCameraRecipe(bounds, sourceSize[0], sourceSize[1]);
+        let camera: Camera;
+        if (props.review && props.review.projection !== "sketch") {
+          const relativeScale =
+            Math.max(bounds.getSize(new Vector3()).length(), 0.001) /
+            Math.min(...orientedSize(props.review));
+          camera = calibratedCamera(
+            props.review,
+            (props.draft.unit === "mm" ? calibrate(props.review) : undefined) ??
+              props.review.modelUnitsPerPixel ??
+              relativeScale,
+          );
+        } else {
+          camera = restoreCamera({
+            ...recipe,
+            fov: props.fov,
+            width: sourceSize[0],
+            height: sourceSize[1],
+          });
+        }
+        e.camera = camera;
+        e.controls.object = camera;
+        e.controls.target.fromArray(recipe.cameraTarget);
       }
-      e.camera = camera;
-      e.controls.object = camera;
-      e.controls.target.fromArray(recipe.cameraTarget);
+      e.reviewFrame = props.review
+        ? { view: props.review, base: props.reviewBase, draft: props.draft }
+        : undefined;
+      e.freeFrame = props.review
+        ? undefined
+        : { draft: props.draft, savedId: props.saved?.id, poseKey: props.poseKey };
       e.controls.enabled =
         !props.marking &&
+        !props.lockOrbit &&
         (!props.review || props.review.projection === "sketch");
       if (e.controls.enabled) e.controls.update();
       draw(e);
@@ -335,6 +433,8 @@ export const SceneView = forwardRef<SceneApi, Props>(
       props.saved,
       props.poseKey,
       props.review,
+      props.reviewBase,
+      props.lockOrbit,
       props.marking,
       props.fov,
       sourceSize[0],
@@ -354,6 +454,19 @@ export const SceneView = forwardRef<SceneApi, Props>(
     useImperativeHandle(
       ref,
       () => ({
+        captureReview() {
+          return readReviewRender(
+            engine.current,
+            latest.current,
+            1024,
+            1,
+            (canvas) => canvas.toDataURL("image/png"),
+          );
+        },
+        captureInspectionView(view) {
+          return readReviewRender(engine.current, latest.current, 1024, 1,
+            canvas => canvas.toDataURL("image/png"), view);
+        },
         capture(name, modelRevision, exact) {
           const e = engine.current,
             p = latest.current;
@@ -447,8 +560,11 @@ export const SceneView = forwardRef<SceneApi, Props>(
       if (event.key === "ArrowRight") spherical.theta += Math.PI / 12;
       if (event.key === "ArrowUp") spherical.phi -= Math.PI / 18;
       if (event.key === "ArrowDown") spherical.phi += Math.PI / 18;
-      if (event.key === "+" || event.key === "=") spherical.radius *= 0.9;
-      if (event.key === "-") spherical.radius *= 1.1;
+      const zoom = event.key === "+" || event.key === "=" ? 0.9 : event.key === "-" ? 1.1 : 1;
+      if (e.camera instanceof OrthographicCamera) {
+        e.camera.zoom /= zoom;
+        e.camera.updateProjectionMatrix();
+      } else spherical.radius *= zoom;
       spherical.makeSafe();
       e.camera.position
         .copy(e.controls.target)
@@ -457,46 +573,108 @@ export const SceneView = forwardRef<SceneApi, Props>(
       draw(e);
       props.onMove();
     }
+    const readModelMask = useCallback(() => {
+      const e = engine.current,
+        p = latest.current;
+      if (
+        !e?.ready ||
+        e.loadedDraft !== p.draft ||
+        e.fittedView !== p.viewIdentity
+      )
+        return;
+      return readReviewRender(e, p, DIFFERENCE_LIMIT, 0, (canvas) => {
+        const copy = document.createElement("canvas");
+        copy.width = canvas.width;
+        copy.height = canvas.height;
+        const ctx = copy.getContext("2d");
+        if (!ctx) throw new Error("maskUnavailable");
+        ctx.drawImage(canvas, 0, 0);
+        return ctx.getImageData(0, 0, copy.width, copy.height);
+      });
+    }, [props.review, props.draft, props.viewIdentity, version]);
+    const difference =
+      props.review?.projection === "orthographic" && props.difference;
+    const split = !!(props.review && props.compare);
     return (
       <div
-        ref={shell}
-        className="model-view-shell"
-        role="group"
-        aria-label={props.words.orbit}
-        tabIndex={0}
-        onKeyDown={keyboardOrbit}
+        className={"model-stage-views" + (split ? " model-stage-split" : "")}
       >
-        <div
-          className={"model-frame" + (props.marking ? " marking" : "")}
-          style={{ width, height }}
+        {split && props.review && (
+          <figure
+            className="model-view-pane"
+            aria-label={props.words.referenceImage}
+          >
+            <figcaption>{props.words.referenceImage}</figcaption>
+            <div className="model-view-shell">
+              <div className="model-frame" style={{ width, height }}>
+                <ReferenceImage
+                  view={props.review}
+                  opacity={1}
+                  onError={props.onError}
+                />
+                {props.bandGuide && <ArmrestBand guide={props.bandGuide} sourceWidth={sourceSize[0]} sourceHeight={sourceSize[1]} editable/>}
+              </div>
+            </div>
+          </figure>
+        )}
+        <figure
+          className="model-view-pane"
+          aria-label={split ? props.words.modelRender : undefined}
         >
-          <div className="model-webgl" ref={host} />
-          {props.review && (
-            <ReferenceImage
-              view={props.review}
-              opacity={props.opacity}
-              onError={props.onError}
-            />
-          )}
-          {props.review &&
-            props.markers?.map(([x, y], i) => (
-              <span
-                className="model-anchor"
-                key={i}
-                style={{
-                  left: (x / sourceSize[0]) * 100 + "%",
-                  top: (y / sourceSize[1]) * 100 + "%",
-                }}
-              >
-                {i + 1}
-              </span>
-            ))}
-          {renderError && (
-            <p className="model-render-error" role="status">
-              {props.words[renderError as keyof ModelStrings] ?? renderError}
-            </p>
-          )}
-        </div>
+          {split && <figcaption>{props.words.modelRender}</figcaption>}
+          <div
+            ref={shell}
+            className="model-view-shell"
+            role="group"
+            aria-label={props.words.orbit}
+            tabIndex={0}
+            onKeyDown={keyboardOrbit}
+          >
+            <div
+              className={"model-frame" + (props.marking ? " marking" : "")}
+              style={{ width, height }}
+            >
+              <div className="model-webgl" ref={host} />
+              {props.review && difference && !renderError && (
+                <DifferenceOverlay
+                  view={props.review}
+                  readModel={readModelMask}
+                  words={props.words}
+                />
+              )}
+              {props.review && !difference && !split && (
+                <ReferenceImage
+                  view={props.review}
+                  opacity={props.opacity}
+                  onError={props.onError}
+                />
+              )}
+              {props.review &&
+                !difference &&
+                !split &&
+                props.markers?.map(([x, y], i) => (
+                  <span
+                    className="model-anchor"
+                    key={i}
+                    style={{
+                      left: (x / sourceSize[0]) * 100 + "%",
+                      top: (y / sourceSize[1]) * 100 + "%",
+                    }}
+                  >
+                    {i + 1}
+                  </span>
+                ))}
+              {props.bandGuide && <ArmrestBand guide={props.bandGuide} sourceWidth={sourceSize[0]} sourceHeight={sourceSize[1]} editable={!split}/>}
+              {renderError && (
+                <p className="model-render-error" role="status">
+                  {props.words[renderError as keyof ModelStrings] ??
+                    renderError}
+                </p>
+              )}
+            </div>
+          </div>
+          {difference && <DifferenceLegend words={props.words} />}
+        </figure>
       </div>
     );
   },

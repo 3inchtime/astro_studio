@@ -51,6 +51,8 @@
     "newFolder": "新增資料夾"
   },
   "log": {
+    "loading": "正在讀取記錄…",
+    "loadFailed": "無法讀取記錄。",
     "title": "日誌",
     "filterType": "類型",
     "filterLevel": "級別",
@@ -105,59 +107,17 @@
     "settings": "設定"
   },
   "theme": {
-    "title": "主題",
-    "openPicker": "開啟主題選擇器",
+    "title": "外觀",
     "active": "目前",
-    "select": "選擇 {{name}} 主題"
+    "select": "選擇{{name}}",
+    "switchTo": "切換至{{name}}"
   },
   "themes": {
     "pure-light": {
-      "name": "純白",
-      "description": "明亮純白的工作空間，以克制灰階維持清晰層次。"
+      "name": "白天模式"
     },
     "pure-black": {
-      "name": "純黑",
-      "description": "近乎單色的純黑工作空間，擁有更銳利的高對比邊界。"
-    },
-    "ocean-depths": {
-      "name": "深海之境",
-      "description": "沉穩海洋藍，適合強調專業感與信任感。"
-    },
-    "sunset-boulevard": {
-      "name": "日落大道",
-      "description": "溫暖橙調與電影感暮色，適合更有表現力的介面。"
-    },
-    "forest-canopy": {
-      "name": "森林冠層",
-      "description": "飽和森林綠與自然層次，氣質沉靜而有生命力。"
-    },
-    "modern-minimalist": {
-      "name": "現代極簡",
-      "description": "克制灰階與清爽留白，適合乾淨的工作室介面。"
-    },
-    "golden-hour": {
-      "name": "黃金時刻",
-      "description": "編輯感金色與陶土色，整體更溫潤柔和。"
-    },
-    "arctic-frost": {
-      "name": "極地霜境",
-      "description": "冷調鋼藍與冰霜白，清晰、克制、俐落。"
-    },
-    "desert-rose": {
-      "name": "沙漠玫瑰",
-      "description": "低飽和玫瑰與沙色中和，帶有精品感與柔和氣質。"
-    },
-    "tech-innovation": {
-      "name": "科技新境",
-      "description": "電光藍與霓虹青形成強對比，適合科技感主題。"
-    },
-    "botanical-garden": {
-      "name": "植物花園",
-      "description": "自然綠配活力暖色，清新且富有有機感。"
-    },
-    "midnight-galaxy": {
-      "name": "午夜星河",
-      "description": "深空紫與發光薰衣草色，營造更戲劇化的氛圍。"
+      "name": "黑夜模式"
     }
   },
   "gallery": {
@@ -287,7 +247,7 @@
   "generate": {
     "placeholder": "描述你想生成的圖片...",
     "emptyTitle": "你想創作什麼？",
-    "emptySubtitle": "描述你的創意來產生圖像。按 Cmd/Ctrl + Enter 傳送，按 Enter 換行。",
+    "emptySubtitle": "描述你想產生的圖像。",
     "generating": "生成中...",
     "generationFailed": "生成失敗",
     "retry": "重試",
@@ -444,9 +404,9 @@
     "saveUrl": "儲存 URL",
     "language": "語言",
     "languageDesc": "選擇介面顯示語言",
-    "theme": "主題",
-    "themeDesc": "切換 Astro Studio 的整體視覺風格。",
-    "themePreview": "主題會立即套用，並在下次啟動時保留。",
+    "theme": "外觀",
+    "themeDesc": "選擇白天模式或黑夜模式。",
+    "themePreview": "下次開啟時會沿用所選模式。",
     "fontSize": "文字大小",
     "fontSizeDesc": "調整介面文字大小，讓閱讀更舒適。",
     "fontSizeSmall": "小",
@@ -474,6 +434,15 @@
       "protocolAnthropic": "Anthropic 相容",
       "capabilityText": "純文字",
       "capabilityMultimodal": "多模態",
+      "servicesHeading": "語言模型服務",
+      "savedServices": "已儲存的服務",
+      "optimizerOn": "提示詞最佳化已開啟",
+      "optimizerOff": "提示詞最佳化已關閉",
+      "enableOptimizer": "開啟提示詞最佳化",
+      "disableOptimizer": "關閉提示詞最佳化",
+      "assignedBoth": "用於 3D 建模與二維排版",
+      "assignedModeling": "用於 3D 建模",
+      "assignedLayout": "用於二維排版",
       "enabled": "已啟用",
       "disabled": "已停用",
       "cancel": "取消",
@@ -547,6 +516,8 @@
   "extract.usePrompt": "使用提示詞",
   "extract.historyTitle": "歷史記錄",
   "extract.historyHint": "最近擷取的提示詞",
+  "extract.historyLoading": "正在載入擷取記錄…",
+  "extract.historyFailed": "無法載入擷取記錄。",
   "extract.historyEmpty": "尚無擷取記錄。",
   "projects.filter.all": "全部",
   "projects.filter.pinned": "已釘選",
@@ -769,6 +740,8 @@
   "studio.navigation": "主要導覽",
   "studio.nextImage": "下一張圖像",
   "studio.noVisionModel": "沒有可用的視覺模型",
+  "studio.compareImages": "比較圖片",
+  "studio.writePrompt": "撰寫提示詞",
   "studio.openImage": "開啟第 {{number}} 張圖像",
   "studio.openSidebar": "開啟側邊欄",
   "studio.previousImage": "上一張圖像",
@@ -828,6 +801,9 @@
   "studio.collection.selectVisible": "全選可見記錄",
   "studio.collection.doneSelecting": "完成選取",
   "recipe": {
+    "retrySettings": "檢查重試設定",
+    "applyToDraft": "使用這些設定",
+    "startFresh": "新增生成",
     "useParameters": "沿用參數",
     "regenerate": "以相同參數再次生成",
     "replaceDraft": "載入歷史參數？",

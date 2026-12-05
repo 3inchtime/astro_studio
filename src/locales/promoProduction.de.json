@@ -58,5 +58,7 @@
   "version": "Version",
   "softness": "Pinselweichheit",
   "previewMask": "Freistellung ansehen",
-  "unavailable": "Nicht verfügbar"
+  "unavailable": "Nicht verfügbar",
+  "choosePhoto": "Foto auswählen",
+  "openCamera": "Kamera öffnen"
 }

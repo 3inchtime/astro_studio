@@ -45,6 +45,12 @@ Open **Canvas → Design mode** to keep an existing layout, describe a new one, 
 
 Add, group and reorder text, images and logos directly on the H5 preview. Export a single PNG, export the whole series as a ZIP or save an independent editable copy. Layout, modeling, camera capture and export work offline. In **Settings → Models → Design mode LLMs**, assign an image-capable service to 3D modeling and a text or multimodal service to H5 layouts and edits. Both can use the same saved service. When adding or editing a service, use **Fetch models** to retrieve the available IDs and their declared image capabilities, or enter an ID manually. Image rendering uses the image provider selected for the view.
 
+For a bent-tube chair, import front, side and top drawings, set a known length and mark their shared origin. **Fit a bent-tube chair to three views** builds an editable local template from the measured outer dimensions. Internal joints and the initial tube diameter are estimates. A configured vision model can also propose parts from the original views. Select the armrests, compare the original with the model in the same view or inspect the silhouette differences, and preview a manual or AI correction. Changing the centerline span preserves the circular tube diameter. Confirm the revision to export its GLB.
+
+**Inspect the reconstruction.** Compare up to three calibrated reference views with registered model renders. Select a finding to open its part and drawing. Profiled panels support elliptical through-holes. Revisions preserve editable paths, diameters and surface finishes. GLB exports contain the resulting geometry and materials.
+
+**Check armrest width.** In a calibrated front view, select both rails or a continuous U-rail and place the measurement band across the outer edges. Choose the measured drawing width or enter the manufacturer's dimension. Preview a measured correction or ask the modeling service to read both images. The editor rebuilds the geometry, compares absolute errors and offers an improved symmetric correction for explicit approval. The accepted measurement is saved with the model revision.
+
 ## Compatibility Progress
 
 - [x] `gpt-image-2.6-flare`, `gpt-image-2.6-sunburst`, plus GPT Image 2 / 2.5
@@ -222,7 +228,7 @@ Official protocols: [OpenAI](https://developers.openai.com/api/docs/guides/image
 
 ### Studio workbench refresh (v0.0.32)
 
-The frontend now uses a consistent desktop workbench layout across generation, prompt extraction, canvas, projects, gallery, favorites, trash, and settings. Navigation and context panels adapt to smaller windows, with keyboard-resizable sidebars and compact detail drawers. All twelve themes and eight interface languages remain available.
+The frontend now uses a consistent desktop workbench layout across generation, prompt extraction, canvas, projects, gallery, favorites, trash, and settings. Navigation and context panels adapt to smaller windows, with keyboard-resizable sidebars and compact detail drawers. Switch between Day mode and Night mode from the navigation rail or Settings. Astro Studio remembers your choice and supports eight interface languages.
 
 The generation composer separates reference images, prompt input, and actions, with common parameters visible and advanced controls collapsed. Enter adds a new line; Cmd/Ctrl+Enter submits outside IME composition. Dialogs restore focus, Escape closes only the top dialog, failed saves retain edits, and stale responses cannot overwrite feedback after navigation.
 

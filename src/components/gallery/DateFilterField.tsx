@@ -31,7 +31,7 @@ export default function DateFilterField({
     <div className="flex min-w-[150px] flex-[1_1_160px] flex-col gap-1.5 xl:max-w-[185px]">
       <label
         htmlFor={inputId}
-        className="text-xs font-medium uppercase tracking-[0.08em] text-muted"
+        className="text-xs font-medium text-muted"
       >
         {label}
       </label>
@@ -54,7 +54,7 @@ export default function DateFilterField({
             value
               ? "border-border bg-surface text-foreground"
               : "border-border-subtle bg-subtle/35",
-            "hover:studio-control-hover focus-within:border-primary/30 focus-within:bg-surface focus-within:shadow-[0_0_0_4px_rgba(79,106,255,0.12)]",
+            "hover:studio-control-hover focus-within:border-primary/30 focus-within:bg-surface focus-within:shadow-focus",
           )}
         >
           <CalendarDays
@@ -81,6 +81,7 @@ export default function DateFilterField({
             <button
               type="button"
               aria-label={t("gallery.clearDate")}
+              title={t("gallery.clearDate")}
               onClick={(e) => {
                 e.stopPropagation();
                 onChange("");

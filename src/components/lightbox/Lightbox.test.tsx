@@ -14,6 +14,7 @@ vi.mock("react-i18next", () => {
   const t = (key: string) =>
     ({
       "lightbox.preview": "Preview",
+      "studio.compareImages": "Compare images",
       "lightbox.zoomIn": "Zoom In",
       "lightbox.zoomOut": "Zoom Out",
       "lightbox.reset": "Reset",
@@ -74,6 +75,24 @@ describe("Lightbox", () => {
     expect(screen.getByText("1 / 1")).toBeInTheDocument();
     expect(errorSpy).not.toHaveBeenCalled();
     errorSpy.mockRestore();
+  });
+
+  it("compares a pinned image, selects another proof, and edits the active proof", () => {
+    const third = { imageId: "image-3", generationId: "generation-3", path: "/tmp/image-3.png" };
+    const onEditImage = vi.fn();
+    render(<Lightbox images={[...images, third]} initialIndex={0} onClose={vi.fn()} onEditImage={onEditImage} />);
+    const compare = screen.getByRole("button", { name: "Compare images" });
+    fireEvent.click(compare);
+    expect(compare).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("img", { name: "Preview 1" })).toHaveAttribute("src", images[0].path);
+    const strip = screen.getByRole("group", { name: "Preview" });
+    fireEvent.click(within(strip).getAllByRole("button")[2]);
+    expect(screen.getByText("3 / 3")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    expect(onEditImage).toHaveBeenCalledWith(third);
+    fireEvent.click(compare);
+    expect(screen.queryByRole("img", { name: "Preview 1" })).not.toBeInTheDocument();
+    expect(screen.getByText("3 / 3")).toBeInTheDocument();
   });
 
   it("navigates with arrow keys and wraps at either end", () => {

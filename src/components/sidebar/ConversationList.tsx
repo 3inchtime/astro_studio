@@ -1,3 +1,4 @@
+import { IconButton } from "../common/IconButton";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
 import { motion } from "framer-motion";
@@ -7,7 +8,6 @@ import {
   ArrowLeft,
   FolderKanban,
   Image as ImageIcon,
-  MessageSquare,
   MoreHorizontal,
   Pencil,
   Pin,
@@ -201,67 +201,36 @@ export default function ConversationList({
   ]);
 
   return (
-    <div className="flex h-full flex-col bg-gradient-to-b from-surface/92 via-surface/74 to-surface-muted/52">
-      <div className="px-4 pb-3 pt-5">
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <MessageSquare size={13} className="text-muted" strokeWidth={1.8} />
-            <span className="text-sm font-semibold text-foreground tracking-tight">
-              {activeProjectId && selectedProject
-                ? selectedProject.name
-                : t("sidebar.conversations")}
-            </span>
-          </div>
-          {activeProjectId && selectedProject ? (
+    <div className="flex min-h-0 flex-1 flex-col bg-surface">
+      <div className="space-y-3 px-3 py-4">
+        {activeProjectId && selectedProject && (
+          <div className="relative flex min-h-8 max-w-full items-center gap-2 rounded-md px-1 text-body-sm text-muted hover:text-foreground">
             <button
               type="button"
               onClick={() => navigate(ROUTES.projects)}
-              className="focus-ring inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-2.5 py-1.5 text-xs font-medium text-foreground shadow-card transition-colors hover:bg-subtle hover:text-foreground"
               aria-label={t("projects.backToList")}
+              title={t("projects.backToList")}
+              className="focus-ring grid shrink-0 place-items-center rounded-sm after:absolute after:inset-0"
             >
-              <ArrowLeft size={12} strokeWidth={1.9} />
-              <span>{t("projects.backToList")}</span>
+              <ArrowLeft size={15} aria-hidden="true" />
             </button>
-          ) : null}
-        </div>
+            <span className="truncate">{selectedProject.name}</span>
+          </div>
+        )}
+        <IconButton
+          type="button"
+          onClick={onNewConversation}
+          className="studio-control rounded-lg hover:studio-control-hover"
+          icon={Plus}
+          label={t("sidebar.newConversation")}
+        />
         <div className="relative">
-          <Search
-            size={12}
-            className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted"
-            strokeWidth={2}
-          />
-          <input
-            aria-label={t("sidebar.search")}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t("sidebar.search")}
-            className="h-8 w-full rounded-full border border-border-subtle bg-surface/72 pl-7 pr-2 text-xs text-foreground shadow-inset placeholder:text-muted transition-colors focus:border-primary/24 focus:bg-surface focus:outline-none"
-          />
+          <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
+          <input type="search" aria-label={t("sidebar.search")} value={query} onChange={e => setQuery(e.target.value)}
+            placeholder={t("sidebar.search")} className="studio-input focus-ring h-9 w-full rounded-lg pl-8 pr-2 text-xs" />
         </div>
       </div>
-
-      <div className="flex-1 overflow-y-auto px-2.5 pb-4 pt-3">
-        <button
-          onClick={onNewConversation}
-          className="focus-ring mb-3 flex w-full items-center gap-2.5 rounded-[12px] border border-dashed border-border-subtle bg-surface/42 px-2 py-2 text-left transition-all hover:border-primary/30 hover:bg-surface hover:shadow-card"
-        >
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[8px] border border-border-subtle bg-surface shadow-card">
-            <Plus size={14} className="text-primary" strokeWidth={2} />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm leading-snug text-foreground">
-              {t("sidebar.newConversation")}
-            </p>
-            <div className="mt-0.5 flex items-center gap-1.5">
-              <span className="truncate text-xs text-muted">
-                {activeProjectId
-                  ? t("sidebar.conversations")
-                  : (selectedProject?.name ?? t("sidebar.conversations"))}
-              </span>
-            </div>
-          </div>
-        </button>
-
+      <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-4">
         {conversations.length === 0 ? (
           <div className="px-2 pt-6 text-center">
             <p className="text-xs text-muted">
@@ -270,12 +239,11 @@ export default function ConversationList({
           </div>
         ) : (
           <div className="flex flex-col gap-1.5">
-            {conversations.map((conv, i) => (
+            {conversations.map((conv) => (
               <ConversationRow
                 key={conv.id}
                 conversation={conv}
                 active={activeConversationId === conv.id}
-                index={i}
                 menuOpen={
                   openMenu?.type === "conversation" && openMenu.id === conv.id
                 }
@@ -330,7 +298,6 @@ export default function ConversationList({
 function ConversationRow({
   conversation,
   active,
-  index,
   menuOpen,
   onSelect,
   onToggleMenu,
@@ -339,7 +306,6 @@ function ConversationRow({
 }: {
   conversation: Conversation;
   active: boolean;
-  index: number;
   menuOpen: boolean;
   onSelect: () => void;
   onToggleMenu: () => void;
@@ -350,45 +316,42 @@ function ConversationRow({
 
   return (
     <motion.div
-      initial={{ opacity: 0, x: -6 }}
-      animate={{ opacity: 1, x: 0 }}
-      transition={{ delay: index * 0.03, duration: 0.25 }}
       data-active-conversation={active ? "true" : "false"}
-      className={`group relative rounded-[12px] border transition-all duration-200 ${
+      className={`group relative border-s-2 transition-colors ${
         active
-          ? "border-primary/20 bg-surface shadow-card ring-1 ring-primary/12"
-          : "border-transparent hover:border-border-subtle hover:bg-surface/72 hover:shadow-card"
+          ? "border-primary bg-surface shadow-card ring-1 ring-border"
+          : "border-transparent hover:bg-subtle"
       }`}
     >
-      <button
-        onClick={onSelect}
-        aria-current={active ? "page" : undefined}
-        className="flex w-full items-center gap-2.5 rounded-[12px] px-2 py-2 text-left"
-      >
-        <div className="h-[43px] w-[43px] shrink-0 overflow-hidden rounded-[8px] border border-border-subtle bg-subtle shadow-[inset_0_0_0_1px_rgba(255,255,255,0.42)]">
-          {conversation.latest_thumbnail ? (
-            <img
-              src={toAssetUrl(conversation.latest_thumbnail)}
-              alt=""
-              className="h-full w-full object-cover"
-              loading="lazy"
-            />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center">
-              <ImageIcon size={14} className="text-muted" />
-            </div>
-          )}
-        </div>
+      <div className="relative flex w-full items-center gap-2.5 px-2 py-2 text-left">
+        <button
+          onClick={onSelect}
+          aria-current={active ? "page" : undefined}
+          aria-label={conversation.title}
+          title={conversation.title}
+          className="focus-ring grid shrink-0 place-items-center rounded-sm after:absolute after:inset-0"
+        >
+          <span className="h-[43px] w-[43px] shrink-0 overflow-hidden rounded-sm bg-subtle">
+            {conversation.latest_thumbnail ? (
+              <img
+                src={toAssetUrl(conversation.latest_thumbnail)}
+                alt=""
+                className="h-full w-full object-cover"
+                loading="lazy"
+              />
+            ) : (
+              <span className="flex h-full w-full items-center justify-center">
+                <ImageIcon size={14} className="text-muted" />
+              </span>
+            )}
+          </span>
+        </button>
         <div className="min-w-0 flex-1 pr-6">
           <div className="flex min-w-0 items-center gap-1.5">
-            {conversation.pinned_at && (
-              <Pin size={10} className="shrink-0 text-primary" />
-            )}
+            {conversation.pinned_at && <Pin size={10} className="shrink-0 text-primary" />}
             <p
               className={`truncate text-sm leading-snug transition-colors ${
-                active
-                  ? "font-semibold text-foreground"
-                  : "text-foreground group-hover:text-foreground"
+                active ? "font-semibold text-foreground" : "text-foreground group-hover:text-foreground"
               }`}
             >
               {conversation.title}
@@ -396,9 +359,7 @@ function ConversationRow({
           </div>
           <div className="mt-0.5 flex items-center gap-1.5">
             <span className="text-xs text-muted">
-              {formatConversationTime(
-                conversation.latest_generation_at ?? conversation.updated_at,
-              )}
+              {formatConversationTime(conversation.latest_generation_at ?? conversation.updated_at)}
             </span>
             {conversation.generation_count > 1 && (
               <span className="rounded-[5px] bg-primary/8 px-1.5 text-xs font-medium text-primary">
@@ -412,18 +373,20 @@ function ConversationRow({
             )}
           </div>
         </div>
-      </button>
+      </div>
       <button
         onClick={(event) => {
           event.stopPropagation();
           onToggleMenu();
         }}
-        className={`absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-[8px] text-muted transition-all hover:bg-subtle hover:text-foreground ${
+        className={`absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-[8px] text-muted transition-opacity hover:bg-subtle hover:text-foreground ${
           menuOpen
             ? "bg-subtle opacity-100"
-            : "opacity-0 group-hover:opacity-100"
+            : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"
         }`}
+        aria-expanded={menuOpen}
         aria-label={t("sidebar.conversationActions")}
+        title={t("sidebar.conversationActions")}
       >
         <MoreHorizontal size={14} />
       </button>
@@ -469,20 +432,22 @@ function ConversationRow({
           {projects.filter((project) => project.id !== conversation.project_id)
             .length > 0 && (
             <>
-              <div className="my-1 border-t border-border-subtle" />
-              <p className="px-3 py-1 text-xs font-medium uppercase tracking-wider text-muted">
+              <div className="w-full border-t border-border-subtle" />
+              <p className="w-full px-1 py-1 text-xs font-medium text-muted">
                 {t("sidebar.moveToProject")}
               </p>
               {projects
                 .filter((project) => project.id !== conversation.project_id)
-                .slice(0, 6)
                 .map((project) => (
-                  <ActionButton
-                    key={project.id}
-                    icon={<FolderKanban size={13} />}
-                    label={project.name}
-                    onClick={() => onAction(`move:${project.id}`)}
-                  />
+                  <div key={project.id} className="relative flex w-full items-center gap-2 rounded-md hover:bg-subtle">
+                    <IconButton
+                      icon={FolderKanban}
+                      label={project.name}
+                      className="after:absolute after:inset-0"
+                      onClick={() => onAction(`move:${project.id}`)}
+                    />
+                    <span className="truncate text-xs">{project.name}</span>
+                  </div>
                 ))}
             </>
           )}
@@ -494,7 +459,7 @@ function ConversationRow({
 
 function ActionPopover({ children }: { children: ReactNode }) {
   return (
-    <div className="absolute right-0 top-7 z-20 w-36 overflow-hidden rounded-[8px] border border-border-subtle bg-surface py-1 shadow-[0_14px_35px_rgba(0,0,0,0.15)]">
+    <div className="absolute right-0 top-7 z-20 flex w-max max-w-full max-h-60 flex-wrap gap-1 overflow-y-auto rounded-md border border-border bg-surface p-1 shadow-float">
       {children}
     </div>
   );
@@ -514,14 +479,13 @@ function ActionButton({
   return (
     <button
       onClick={onClick}
-      className={`flex w-full items-center gap-2 px-3 py-2 text-left text-xs transition-colors ${
-        danger
-          ? "text-error hover:bg-error/8"
-          : "text-foreground hover:bg-subtle hover:text-foreground"
+      aria-label={label}
+      title={label}
+      className={`focus-ring grid h-8 w-8 place-items-center rounded-md transition-colors ${
+        danger ? "text-error hover:bg-error/8" : "text-foreground hover:bg-subtle hover:text-foreground"
       }`}
     >
       {icon}
-      <span className="truncate">{label}</span>
     </button>
   );
 }

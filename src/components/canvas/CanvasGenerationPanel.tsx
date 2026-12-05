@@ -1,4 +1,5 @@
-import { Loader2, PanelRight, Sparkles } from "lucide-react";
+import { IconButton } from "../common/IconButton";
+import { Frame,RotateCw, Loader2, PanelRight, Sparkles } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toAssetUrl } from "../../lib/api";
 import ImageAdvancedControls from "../generate/ImageAdvancedControls";
@@ -69,7 +70,7 @@ export default function CanvasGenerationPanel({
 
         <div className="grid grid-cols-2 gap-2">
           <div className="rounded-[12px] border border-border-subtle bg-surface/80 px-3 py-2">
-            <div className="text-xs uppercase tracking-[0.04em] text-muted">
+            <div className="text-xs text-muted">
               {t("canvas.frameAspect")}
             </div>
             <div className="mt-1 text-sm font-medium text-foreground">
@@ -104,7 +105,7 @@ export default function CanvasGenerationPanel({
             </div>
           </div>
           <div className="rounded-[12px] border border-border-subtle bg-surface/80 px-3 py-2">
-            <div className="text-xs uppercase tracking-[0.04em] text-muted">
+            <div className="text-xs text-muted">
               {t("canvas.layersTitle")}
             </div>
             <div className="mt-1 text-sm font-medium text-foreground">
@@ -116,13 +117,12 @@ export default function CanvasGenerationPanel({
         </div>
 
         {onFrameFromSelection ? (
-          <button
-            type="button"
+          <IconButton
+            icon={Frame}
+            label={t("canvas.frameFromSelection")}
             className="studio-control-secondary rounded-lg p-2 text-xs"
             onClick={onFrameFromSelection}
-          >
-            {t("canvas.frameFromSelection")}
-          </button>
+          />
         ) : null}
         {supportsAdvancedImageOptions(imageModel) && parameters && onParametersChange && (
           <div className="space-y-2">
@@ -242,9 +242,8 @@ export default function CanvasGenerationPanel({
           onClick={onGenerate}
           disabled={disabled}
           aria-busy={isGenerating}
-          className="studio-control-primary focus-ring inline-flex items-center justify-center gap-2 h-9 rounded-lg px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {isGenerating ? (
+          className="studio-control-primary focus-ring inline-flex items-center justify-center gap-2 h-9 rounded-lg px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50" title={t(isGenerating ? "canvas.generating" : "canvas.generate")} aria-label={t(isGenerating ? "canvas.generating" : "canvas.generate")}
+        >{isGenerating ? (
             <Loader2
               aria-hidden="true"
               className="animate-spin"
@@ -253,14 +252,8 @@ export default function CanvasGenerationPanel({
             />
           ) : (
             <Sparkles size={15} strokeWidth={1.8} />
-          )}
-          <span
-            aria-label={isGenerating ? t("canvas.generating") : undefined}
-            role={isGenerating ? "status" : undefined}
-          >
-            {isGenerating ? t("canvas.generating") : t("canvas.generate")}
-          </span>
-        </button>
+          )}</button>
+        {isGenerating && <span className="sr-only" role="status" aria-label={t("canvas.generating")}>{t("canvas.generating")}</span>}
 
         {error ? (
           <div role="alert" className="text-xs text-red-600">
@@ -268,14 +261,13 @@ export default function CanvasGenerationPanel({
               {t("canvas.generationError")}: {error}
             </p>
             {onRetry ? (
-              <button
-                type="button"
+              <IconButton
+                icon={RotateCw}
+                label={t("canvas.generationRetry")}
                 onClick={onRetry}
                 disabled={isGenerating}
                 className="mt-2 rounded-lg border border-border-subtle px-3 py-2"
-              >
-                {t("canvas.generationRetry")}
-              </button>
+              />
             ) : null}
           </div>
         ) : null}

@@ -6,27 +6,28 @@ import {
   useContext,
   useEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { motion, AnimatePresence } from "framer-motion";
 import {
   FolderKanban,
   Heart,
   Image,
   LayoutTemplate,
   MessageSquareText,
-  Palette,
+  Moon,
+  Sun,
   Settings,
+  SkipForward,
   Sparkles,
   Trash2,
   PanelLeftClose,
-  X,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useTheme } from "../../hooks/useTheme";
 import { useResizable } from "../../hooks/useResizable";
+import { IconButton } from "../common/IconButton";
+import { KeyboardActionHint } from "../common/KeyboardActionHint";
 import appLogo from "../../assets/logo.png";
 import { useDialogFocus } from "../../hooks/useDialogFocus";
 import ConversationList from "../sidebar/ConversationList";
@@ -36,8 +37,8 @@ import {
   checkForUpdate,
   isUpdateSupported,
 } from "../../lib/api";
-import { ThemeCardPicker } from "../theme/ThemeCardPicker";
-import { getThemeName } from "../../lib/themes";
+import { getThemeCatalogEntry, getThemeName } from "../../lib/themes";
+import { setDesktopTheme } from "../../lib/desktop";
 import UpdateDialog from "../common/UpdateDialog";
 import type { UpdateMetadata } from "../../lib/api";
 import {
@@ -92,7 +93,6 @@ const navItems = MAIN_NAV_ROUTES.map(({ key, to, labelKey }) => {
   return { key, to, labelKey, icon: iconByKey[key] };
 });
 
-const NAV_RAIL_WIDTH = 80;
 const PANEL_CONFIGS = [
   { min: 180, default: 260, max: 400 },
   { min: 400, default: 600, max: null },
@@ -101,8 +101,18 @@ const PANEL_CONFIGS = [
 export default function AppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { theme, themeMeta, setThemeWithEvent } = useTheme();
+  const { theme, setTheme } = useTheme();
   const { t } = useTranslation();
+  useEffect(() => {
+    setDesktopTheme(getThemeCatalogEntry(theme).appearance).catch((error) => {
+      console.warn("Could not apply the desktop window theme", error);
+    });
+  }, [theme]);
+
+  const nextTheme = theme === "pure-light" ? "pure-black" : "pure-light";
+  const nextThemeName = getThemeName(getThemeCatalogEntry(nextTheme), t);
+  const switchThemeLabel = t("theme.switchTo", { name: nextThemeName });
+  const ThemeIcon = nextTheme === "pure-black" ? Moon : Sun;
   const { widths, onHandleDown, setPanelWidth } = useResizable(PANEL_CONFIGS);
   const [compact, setCompact] = useState(() => window.matchMedia("(max-width: 1439px)").matches);
   const [activeWorkspaceDrawer, setWorkspaceDrawer] = useState<"context" | "parameters" | null>(null);
@@ -132,9 +142,6 @@ export default function AppLayout() {
     string | null
   >(null);
   const [conversationRefreshKey, setConversationRefreshKey] = useState(0);
-  const [themePickerOpen, setThemePickerOpen] = useState(false);
-  const themeButtonRef = useRef<HTMLButtonElement | null>(null);
-  const themePanelRef = useRef<HTMLDivElement | null>(null);
   const [pendingUpdate, setPendingUpdate] = useState<UpdateMetadata | null>(
     null,
   );
@@ -154,7 +161,6 @@ export default function AppLayout() {
   );
   const routeProjectId = routeContext.projectId;
   const contextPanelRef = useDialogFocus({ open: compact && sidebarOpen && !shouldHideSidebar, onClose: () => setSidebarOpen(false) });
-  const themeFocusRef = useDialogFocus({ open: themePickerOpen, onClose: () => setThemePickerOpen(false) });
 
   const isProjectChatRoute = routeContext.kind === "chat";
   const pendingGenerateConversationId = useMemo(() => {
@@ -218,39 +224,6 @@ export default function AppLayout() {
     isProjectHomeRoute,
     pendingGenerateConversationId,
   ]);
-
-  useEffect(() => {
-    if (!themePickerOpen) {
-      return;
-    }
-
-    function handlePointerDown(event: MouseEvent) {
-      const target = event.target as Node;
-
-      if (
-        themePanelRef.current?.contains(target) ||
-        themeButtonRef.current?.contains(target)
-      ) {
-        return;
-      }
-
-      setThemePickerOpen(false);
-    }
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setThemePickerOpen(false);
-      }
-    }
-
-    document.addEventListener("mousedown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [themePickerOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -409,83 +382,41 @@ export default function AppLayout() {
         checkForUpdates,
       }}
     >
-      <div className="studio-app-shell relative flex h-screen overflow-hidden bg-background">
-        <a href="#main-content" className="sr-only focus:not-sr-only focus:absolute focus:left-24 focus:top-2 focus:z-[100] focus:rounded-lg focus:bg-surface focus:p-3">{t("studio.skipContent", { defaultValue: "Skip to content" })}</a>
-        <aside
-          className="studio-nav-rail flex shrink-0 flex-col items-center border-r py-3"
-          style={{ width: NAV_RAIL_WIDTH }}
+      <div className="studio-app-shell relative flex h-dvh overflow-hidden bg-background">
+        <a
+          href="#main-content"
+          aria-label={t("studio.skipContent", { defaultValue: "Skip to content" })}
+          title={t("studio.skipContent", { defaultValue: "Skip to content" })}
+          className="sr-only focus:not-sr-only focus:absolute focus:left-20 focus:top-2 focus:z-[100] focus:rounded-lg focus:bg-surface focus:p-3"
         >
-          <NavLink
-            to={ROUTES.generate}
-            className="focus-ring mb-4 rounded-[12px] border border-transparent p-1 transition-colors hover:border-border-subtle hover:bg-surface/70"
-          >
-            <div className="relative h-9 w-9 overflow-hidden rounded-[10px] shadow-button transition-shadow duration-200">
-              <img
-                src={appLogo}
-                alt="Astro Studio"
-                className="h-full w-full object-cover"
-              />
-            </div>
+          <SkipForward size={18} aria-hidden="true" />
+        </a>
+        <header className="studio-nav-rail">
+          <NavLink to={ROUTES.generate} title="Astro Studio" aria-label="Astro Studio" className="studio-brand focus-ring">
+            <img src={appLogo} alt="" width={32} height={32} />
           </NavLink>
-
-          <nav aria-label={t("studio.navigation", { defaultValue: "Main navigation" })} className="flex min-h-0 flex-1 flex-col items-center gap-1 overflow-y-auto px-1">
-            {navItems.map(({ to, icon: Icon, labelKey }, index) => (
-              <div key={to} className={index === 3 ? "mt-3 border-t border-border pt-3" : ""}>
-                <NavLink to={to} title={t(labelKey)} aria-label={t(labelKey)} className="studio-nav-item focus-ring">
-                  <Icon size={20} strokeWidth={1.8} aria-hidden="true" />
-                </NavLink>
-              </div>
+          <nav aria-label={t("studio.navigation", { defaultValue: "Main navigation" })} className="studio-destinations">
+            {navItems.map(({ key, to, icon: Icon, labelKey }) => (
+              <NavLink key={key} to={to} title={t(labelKey)} aria-label={t(labelKey)}
+                data-group-start={key === "projects" || undefined} className="studio-nav-item focus-ring">
+                <Icon size={17} strokeWidth={1.75} aria-hidden="true" />
+              </NavLink>
             ))}
             <NavLink to={ROUTES.trash} title={t("trash.title")} aria-label={t("trash.title")} className="studio-nav-item focus-ring">
-              <Trash2 size={20} strokeWidth={1.8} aria-hidden="true" />
+              <Trash2 size={17} strokeWidth={1.75} aria-hidden="true" />
             </NavLink>
           </nav>
-
-          <div className="mt-3 flex shrink-0 flex-col items-center gap-2">
-            <button
-              ref={themeButtonRef}
-              type="button"
-              title={t("theme.openPicker")}
-              aria-label={t("theme.openPicker")}
-              aria-haspopup="dialog"
-              aria-expanded={themePickerOpen}
-              onClick={() => setThemePickerOpen((open) => !open)}
-              className={`focus-ring flex h-11 w-11 cursor-pointer items-center justify-center rounded-[10px] border transition-colors ${
-                themePickerOpen
-                  ? "border-white/70 dark:border-border bg-surface text-primary dark:text-foreground shadow-float ring-1 ring-primary/12"
-                  : "border-transparent text-muted dark:text-foreground hover:border-border-subtle hover:bg-surface/72 hover:text-foreground dark:hover:text-foreground hover:shadow-card"
-              }`}
-            >
-              <motion.div
-                animate={{
-                  rotate: themePickerOpen ? 12 : 0,
-                  scale: themePickerOpen ? 1.04 : 1,
-                }}
-                transition={{ type: "spring", stiffness: 360, damping: 22 }}
-              >
-                <Palette size={18} strokeWidth={1.8} />
-              </motion.div>
-            </button>
-            <NavLink
-              to={ROUTES.settings}
-              title={t("nav.settings")}
-              aria-label={t("nav.settings")}
-              className={({ isActive }) =>
-                `focus-ring flex h-11 w-11 cursor-pointer items-center justify-center rounded-[10px] border transition-all duration-200 ${
-                  isActive
-                    ? "border-white/70 dark:border-border bg-surface text-primary dark:text-foreground shadow-float ring-1 ring-primary/12"
-                    : "border-transparent text-muted dark:text-foreground hover:border-border-subtle hover:bg-surface/72 hover:text-foreground dark:hover:text-foreground hover:shadow-card"
-                }`
-              }
-            >
-              <Settings size={20} strokeWidth={1.6} />
+          <div className="studio-preferences">
+            <IconButton icon={ThemeIcon} label={switchThemeLabel} onClick={() => setTheme(nextTheme)} className="studio-nav-item" />
+            <NavLink to={ROUTES.settings} title={t("nav.settings")} aria-label={t("nav.settings")} className="studio-nav-item focus-ring">
+              <Settings size={18} aria-hidden="true" />
             </NavLink>
           </div>
-        </aside>
-
+        </header>
+        <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
         {!shouldHideSidebar && (
           <>
-            {compact && sidebarOpen && <button type="button" aria-label={t("studio.closeSidebar", { defaultValue: "Close sidebar" })} className="absolute inset-0 left-20 z-30 bg-black/20" onClick={() => setSidebarOpen(false)} />}
+            {compact && sidebarOpen && <button type="button" aria-label={t("studio.closeSidebar", { defaultValue: "Close sidebar" })} className="studio-modal-backdrop absolute inset-0 z-30" onClick={() => setSidebarOpen(false)} />}
             <aside ref={contextPanelRef} id="workspace-sidebar" role={compact && sidebarOpen ? "dialog" : undefined} aria-modal={compact && sidebarOpen || undefined}
               aria-label={t("studio.sidebar", { defaultValue: "Workspace sidebar" })} tabIndex={-1}
               data-open={sidebarOpen} data-collapsed={!compact && sidebarCollapsed}
@@ -493,7 +424,7 @@ export default function AppLayout() {
               style={{ "--sidebar-width": `${widths[0]}px` } as React.CSSProperties}>
               <div className="flex h-12 shrink-0 items-center justify-between border-b border-border-subtle px-4">
                 <span className="text-xs font-semibold text-muted">{t(isProjectListRoute ? "nav.projects" : "studio.conversations", { defaultValue: "Conversations" })}</span>
-                <button type="button" onClick={compact ? () => setSidebarOpen(false) : toggleSidebar} aria-label={t("studio.closeSidebar", { defaultValue: "Close sidebar" })} className="studio-control-subtle focus-ring rounded-lg p-2"><PanelLeftClose size={16} /></button>
+                <IconButton icon={PanelLeftClose} label={t("studio.closeSidebar", { defaultValue: "Close sidebar" })} onClick={compact ? () => setSidebarOpen(false) : toggleSidebar} className="studio-control-subtle rounded-lg" />
               </div>
               {isProjectListRoute ? <ProjectsSidebar activeProjectId={activeProjectId} onSelectProject={selectProject} onProjectCreated={selectCreatedProject} /> :
                 <ConversationList activeProjectId={sidebarConversationProjectId} activeConversationId={activeConversationId} refreshKey={conversationRefreshKey}
@@ -515,65 +446,23 @@ export default function AppLayout() {
           className="studio-main-canvas relative flex min-w-0 flex-1 flex-col overflow-hidden"
         >
 
-          <motion.div
+          <div
               key={routeContext.pathname}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.18 }}
               className="min-h-0 flex-1"
             >
               <Outlet />
               <ExportStatus />
               <BackupOperationStatus />
-          </motion.div>
+          </div>
         </main>
-
-        <AnimatePresence>
-          {themePickerOpen && (
-            <motion.div
-              ref={(node) => { themePanelRef.current = node; themeFocusRef.current = node; }}
-              tabIndex={-1}
-              role="dialog"
-              aria-modal="true"
-              aria-label={t("theme.title")}
-              initial={{ opacity: 0, x: -8, y: 8 }}
-              animate={{ opacity: 1, x: 0, y: 0 }}
-              exit={{ opacity: 0, x: -8, y: 8 }}
-              transition={{ duration: 0.16 }}
-              className="studio-floating-panel absolute bottom-6 left-[88px] z-50 w-[360px] rounded-[16px] p-4"
-            >
-              <div className="mb-3 flex items-start justify-between gap-3">
-                <div>
-                  <h2 className="text-sm font-semibold text-foreground">
-                    {t("theme.title")}
-                  </h2>
-                  <p className="mt-1 text-xs leading-relaxed text-muted">
-                    {getThemeName(themeMeta, t)} · {t("settings.themeDesc")}
-                  </p>
-                </div>
-              </div>
-              <button type="button" onClick={() => setThemePickerOpen(false)} aria-label={t("update.close")} className="absolute right-3 top-3 rounded-lg p-2 hover:bg-subtle"><X size={16} /></button>
-              <div className="max-h-[420px] overflow-y-auto pr-1">
-                <ThemeCardPicker
-                  selectedThemeId={theme}
-                  activeLabel={t("theme.active")}
-                  t={t}
-                  compact
-                  onSelect={(themeId, event) => {
-                    setThemeWithEvent(themeId, event);
-                    setThemePickerOpen(false);
-                  }}
-                />
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+        </div>
 
         <UpdateDialog
           open={updateDialogOpen}
           update={pendingUpdate}
           onClose={() => setUpdateDialogOpen(false)}
         />
+        <KeyboardActionHint key={location.pathname} />
       </div>
     </LayoutContext.Provider>
   );

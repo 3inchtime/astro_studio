@@ -6,6 +6,7 @@ import {
   renderHook,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -483,7 +484,7 @@ describe("CanvasPage", () => {
   it("loads canvas documents for the active project", async () => {
     render(<CanvasPage />, { wrapper: TestWrapper });
 
-    expect(await screen.findByText("Mood board")).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Mood board" })).toBeInTheDocument();
     expect(listCanvasDocuments).toHaveBeenCalledWith("project-1");
     await waitFor(() => {
       expect(getCanvasDocument).toHaveBeenCalledWith("canvas-1");
@@ -518,7 +519,7 @@ describe("CanvasPage", () => {
     const emptyStateCard = await screen.findByTestId("canvas-empty-state-card");
     expect(emptyStateCard).toHaveClass("w-[min(360px,calc(100%-48px))]");
 
-    fireEvent.click(await screen.findByRole("button", { name: "New Canvas" }));
+    fireEvent.click(within(emptyStateCard).getByRole("button", { name: "New Canvas" }));
 
     await waitFor(() => {
       expect(createCanvasDocument).toHaveBeenCalledWith("project-1", null);
@@ -535,7 +536,7 @@ describe("CanvasPage", () => {
 
     render(<CanvasPage />, { wrapper: TestWrapper });
 
-    await screen.findByText("Mood board");
+    await screen.findByRole("button", { name: "Mood board" });
     await screen.findByText("Canvas objects: none");
 
     fireEvent.click(screen.getByRole("button", { name: "Mood board" }));
@@ -695,7 +696,7 @@ describe("CanvasPage", () => {
     fireEvent.click(retry);
     await screen.findByRole("dialog", { name: "generate.unknownRetryTitle" });
     expect(editImage).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByText("favorites.cancel"));
+    fireEvent.click(screen.getByRole("button", { name: "favorites.cancel" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(editImage).not.toHaveBeenCalled();
     fireEvent.click(retry);

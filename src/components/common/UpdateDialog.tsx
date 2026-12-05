@@ -1,8 +1,9 @@
 import { useDialogFocus } from "../../hooks/useDialogFocus";
 import { useState, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { X, Download, CheckCircle, AlertCircle } from "lucide-react";
+import { X, Download, Power, Clock, RotateCw, LoaderCircle, AlertCircle, CheckCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { IconButton } from "./IconButton";
 import type { UpdateMetadata, DownloadEvent } from "../../lib/api";
 import { installUpdate, relaunchApp } from "../../lib/api";
 
@@ -89,7 +90,7 @@ export default function UpdateDialog({ open, update, onClose }: UpdateDialogProp
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/45 px-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[60] flex items-center justify-center studio-modal-backdrop px-4"
           onClick={handleClose}
         >
           <motion.div
@@ -99,7 +100,7 @@ export default function UpdateDialog({ open, update, onClose }: UpdateDialogProp
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.98 }}
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="w-full max-w-md rounded-[12px] border border-border-subtle bg-surface p-6 shadow-[0_24px_70px_rgba(0,0,0,0.22)]"
+            className="studio-floating-panel studio-dialog w-full max-w-md rounded-xl p-5"
             onClick={(event) => event.stopPropagation()}
             role="dialog"
             aria-modal="true"
@@ -118,13 +119,7 @@ export default function UpdateDialog({ open, update, onClose }: UpdateDialogProp
                 </p>
               </div>
               {status !== "downloading" && (
-                <button
-                  onClick={handleClose}
-                  className="flex h-7 w-7 items-center justify-center rounded-[8px] text-muted transition-colors hover:bg-subtle hover:text-foreground"
-                  aria-label={t("update.close")}
-                >
-                  <X size={16} />
-                </button>
+                <IconButton icon={X} label={t("update.close")} onClick={handleClose} className="studio-control-subtle" />
               )}
             </div>
 
@@ -146,14 +141,12 @@ export default function UpdateDialog({ open, update, onClose }: UpdateDialogProp
                       : formatBytes(progress.downloaded)}
                   </span>
                 </div>
-                <div className="mt-2 h-2 overflow-hidden rounded-full bg-subtle">
-                  <motion.div
-                    className="h-full gradient-primary"
-                    initial={{ width: 0 }}
-                    animate={{ width: progress.total > 0 ? `${progressPercent}%` : "100%" }}
-                    transition={{ duration: 0.3 }}
-                  />
-                </div>
+                <progress
+                  aria-label={t("update.downloading")}
+                  value={progress.total > 0 ? progress.downloaded : undefined}
+                  max={progress.total || undefined}
+                  className="mt-2 block h-2 w-full accent-primary"
+                />
                 {progress.total > 0 && (
                   <p className="mt-1 text-center text-xs text-muted">
                     {progressPercent}%
@@ -163,7 +156,7 @@ export default function UpdateDialog({ open, update, onClose }: UpdateDialogProp
             )}
 
             {status === "finished" && (
-              <div className="mt-4 flex items-center gap-2 rounded-[10px] border border-success/15 bg-success/8 px-3 py-2">
+              <div role="status" className="mt-4 flex items-center gap-2 rounded-lg border border-border bg-subtle px-3 py-2">
                 <CheckCircle size={16} className="text-success" />
                 <p className="text-xs text-success">
                   {t("update.downloadComplete")}
@@ -181,56 +174,23 @@ export default function UpdateDialog({ open, update, onClose }: UpdateDialogProp
             <div className="mt-5 flex justify-end gap-2">
               {status === "idle" && (
                 <>
-                  <button
-                    onClick={handleClose}
-                    className="rounded-[10px] border border-border-subtle px-4 py-2 text-body-sm font-medium text-foreground transition-colors hover:border-border hover:bg-subtle hover:text-foreground"
-                  >
-                    {t("update.later")}
-                  </button>
-                  <button
-                    onClick={handleDownload}
-                    className="flex items-center gap-2 rounded-[10px] gradient-primary px-4 py-2 text-body-sm font-medium text-white transition-opacity hover:opacity-90"
-                  >
-                    <Download size={14} />
-                    {t("update.download")}
-                  </button>
+                  <IconButton icon={Clock} label={t("update.later")} onClick={handleClose} className="studio-control" />
+                  <IconButton icon={Download} label={t("update.download")} onClick={handleDownload} className="studio-control-primary" />
                 </>
               )}
 
               {status === "downloading" && (
-                <button
-                  disabled
-                  className="cursor-not-allowed rounded-[10px] gradient-primary px-4 py-2 text-body-sm font-medium text-white opacity-70"
-                >
-                  {t("update.downloading")}
-                </button>
+                <IconButton icon={LoaderCircle} label={t("update.downloading")} disabled className="studio-control-primary" />
               )}
 
               {status === "finished" && (
-                <button
-                  onClick={handleRelaunch}
-                  className="flex items-center gap-2 rounded-[10px] gradient-primary px-4 py-2 text-body-sm font-medium text-white transition-opacity hover:opacity-90"
-                >
-                  <CheckCircle size={14} />
-                  {t("update.relaunch")}
-                </button>
+                <IconButton icon={Power} label={t("update.relaunch")} onClick={handleRelaunch} className="studio-control-primary" />
               )}
 
               {status === "error" && (
                 <>
-                  <button
-                    onClick={handleClose}
-                    className="rounded-[10px] border border-border-subtle px-4 py-2 text-body-sm font-medium text-foreground transition-colors hover:border-border hover:bg-subtle hover:text-foreground"
-                  >
-                    {t("update.close")}
-                  </button>
-                  <button
-                    onClick={handleDownload}
-                    className="flex items-center gap-2 rounded-[10px] gradient-primary px-4 py-2 text-body-sm font-medium text-white transition-opacity hover:opacity-90"
-                  >
-                    <Download size={14} />
-                    {t("update.retry")}
-                  </button>
+                  <IconButton icon={X} label={t("update.close")} onClick={handleClose} className="studio-control" />
+                  <IconButton icon={RotateCw} label={t("update.retry")} onClick={handleDownload} className="studio-control-primary" />
                 </>
               )}
             </div>

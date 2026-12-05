@@ -1,11 +1,24 @@
-import { useState, type RefObject } from "react";
+import { IconButton } from "../../../components/common/IconButton";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useState,
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+} from "react";
 import { useTranslation } from "react-i18next";
-import { ImagePlus } from "lucide-react";
+import { Bold, ImagePlus, Italic, Type } from "lucide-react";
 import { CANVAS_FONTS, normalizeTextStyle, layoutCanvasText } from "../../../lib/canvas/text";
 import type { CanvasRect } from "../../../lib/canvas/bounds";
 import type { CanvasDocumentContent, CanvasObject } from "../../../types";
 import type { PromoCrop, PromoVariant, PromoDocument } from "../types";
 import type { LayoutPatch } from "./types";
+
+type InvalidFieldCount = Dispatch<SetStateAction<number>>;
+const InvalidFieldsContext = createContext<InvalidFieldCount | null>(null);
 
 function Field({
   label,
@@ -18,11 +31,20 @@ function Field({
   label: string;
   value: number;
   onCommit: (n: number) => void;
-  min?: number;
-  max?: number;
+  min: number;
+  max: number;
   disabled?: boolean;
 }) {
+  const { t } = useTranslation();
   const [draft, setDraft] = useState(String(value));
+  const [invalid, setInvalid] = useState(false);
+  const feedbackId = useId();
+  const setInvalidFields = useContext(InvalidFieldsContext);
+  useEffect(() => {
+    if (!invalid || !setInvalidFields) return;
+    setInvalidFields((count) => count + 1);
+    return () => setInvalidFields((count) => count - 1);
+  }, [invalid, setInvalidFields]);
   return (
     <label className="promo-field">
       {label}
@@ -31,6 +53,8 @@ function Field({
         step="any"
         disabled={disabled}
         aria-label={label}
+        aria-invalid={invalid || undefined}
+        aria-describedby={invalid ? feedbackId : undefined}
         min={min}
         max={max}
         value={draft}
@@ -40,17 +64,16 @@ function Field({
         }}
         onBlur={() => {
           const n = Number(draft);
-          if (
-            draft.trim() &&
-            Number.isFinite(n) &&
-            n !== value &&
-            (min === undefined || n >= min) &&
-            (max === undefined || n <= max)
-          )
-            onCommit(n);
-          else setDraft(String(value));
+          const valid = draft.trim() !== "" && Number.isFinite(n) && n >= min && n <= max;
+          setInvalid(!valid);
+          if (valid && n !== value) onCommit(n);
         }}
       />
+      {invalid && (
+        <span id={feedbackId} role="alert" className="promo-error">
+          {t("promoLayout.numberRange", { min, max })}
+        </span>
+      )}
     </label>
   );
 }
@@ -62,6 +85,7 @@ interface SelectionFieldsProps {
   current?: CanvasObject;
   ids: string[];
   bounds: CanvasRect;
+  setInvalidFields: InvalidFieldCount;
   busy: boolean;
   locked: boolean;
   textRef: RefObject<HTMLTextAreaElement | null>;
@@ -77,6 +101,7 @@ export function SelectionFields({
   current,
   ids,
   bounds,
+  setInvalidFields,
   busy,
   locked,
   textRef,
@@ -88,10 +113,10 @@ export function SelectionFields({
   const msg = (key: string) => t(`promoLayout.${key}`);
   const style = current?.type === "text" ? normalizeTextStyle(current) : undefined;
   return (
-    <>
+    <InvalidFieldsContext.Provider value={setInvalidFields}>
       {current && (
         <details className="promo-format" key={current.id}>
-          <summary>{msg("format")}</summary>
+          <summary aria-label={msg("format")} title={msg("format")} className="promo-disclosure"><Type size={16} aria-hidden="true" /></summary>
           <div className="promo-grid-fields">
             {"rotation" in current && (
               <Field
@@ -145,9 +170,7 @@ export function SelectionFields({
                   <select
                     disabled={locked}
                     value={style.textAlign}
-                    onChange={(e) =>
-                      change(ids, { textAlign: e.target.value as typeof style.textAlign })
-                    }
+                    onChange={(e) => change(ids, { textAlign: e.target.value as typeof style.textAlign })}
                   >
                     {(["left", "center", "right"] as const).map((a, i) => (
                       <option key={a} value={a}>
@@ -156,26 +179,22 @@ export function SelectionFields({
                     ))}
                   </select>
                 </label>
-                <button
-                  type="button"
+                <IconButton
+                  icon={Bold}
+                  label={t("canvas.bold")}
                   disabled={locked}
                   aria-pressed={style.fontWeight === "bold"}
-                  onClick={() =>
-                    change(ids, { fontWeight: style.fontWeight === "bold" ? "normal" : "bold" })
-                  }
-                >
-                  {t("canvas.bold")}
-                </button>
-                <button
-                  type="button"
+                  onClick={() => change(ids, { fontWeight: style.fontWeight === "bold" ? "normal" : "bold" })}
+                />
+                <IconButton
+                  icon={Italic}
+                  label={t("canvas.italic")}
                   disabled={locked}
                   aria-pressed={style.fontStyle === "italic"}
                   onClick={() =>
                     change(ids, { fontStyle: style.fontStyle === "italic" ? "normal" : "italic" })
                   }
-                >
-                  {t("canvas.italic")}
-                </button>
+                />
                 <Field
                   key={style.letterSpacing + "-tracking"}
                   label={t("canvas.letterSpacing")}
@@ -223,15 +242,14 @@ export function SelectionFields({
         (current.id === version?.slotId ||
           promo.layout.roles[current.id] === "logo" ||
           current.type === "image") && (
-          <button
-            type="button"
+          <IconButton
+            icon={ImagePlus}
+            label={msg("photo")}
+            size={15}
             className="promo-source-button"
             disabled={busy || locked}
             onClick={choosePhoto}
-          >
-            <ImagePlus size={15} />
-            {msg("photo")}
-          </button>
+          />
         )}
       {version && current?.id === version.slotId && version.source && (
         <fieldset className="promo-crop" disabled={locked}>
@@ -268,6 +286,8 @@ export function SelectionFields({
         <Field
           key={`x-${ids.join()}-${bounds.x}`}
           label="X"
+          min={bounds.x - content.frame.x - 8192}
+          max={bounds.x - content.frame.x + 8192}
           value={Math.round(bounds.x - content.frame.x)}
           disabled={locked}
           onCommit={(x) => change(ids, { dx: x + content.frame.x - bounds.x })}
@@ -275,6 +295,8 @@ export function SelectionFields({
         <Field
           key={`y-${ids.join()}-${bounds.y}`}
           label="Y"
+          min={bounds.y - content.frame.y - 8192}
+          max={bounds.y - content.frame.y + 8192}
           value={Math.round(bounds.y - content.frame.y)}
           disabled={locked}
           onCommit={(y) => change(ids, { dy: y + content.frame.y - bounds.y })}
@@ -311,9 +333,8 @@ export function SelectionFields({
                 type="color"
                 disabled={locked}
                 value={
-                  (current.type === "text" ? current.color : current.fill).match(
-                    /^#[0-9a-f]{6}$/i,
-                  )?.[0] ?? "#000000"
+                  (current.type === "text" ? current.color : current.fill).match(/^#[0-9a-f]{6}$/i)?.[0] ??
+                  "#000000"
                 }
                 onChange={(e) =>
                   change(ids, {
@@ -324,6 +345,6 @@ export function SelectionFields({
             </label>
           )}
       </div>
-    </>
+    </InvalidFieldsContext.Provider>
   );
 }

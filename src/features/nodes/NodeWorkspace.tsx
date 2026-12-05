@@ -208,7 +208,7 @@ export default function NodeWorkspace({ viewportRef, scope, activeProjectId: pro
   const pending = graph.nodes.filter(n => n.clientRequestId);
   const busyIds = new Set((!conversation && pending.length ? graph.nodes.filter(n => n.kind === "generate") : pending).map(n => n.id));
   return <div className="relative flex min-h-0 flex-1 flex-col">
-    {storageFailed && <p role="alert" className="px-4 py-2 text-sm text-red-600">{t("nodes.errors.saveFailed")}</p>}
+    {storageFailed && <p role="alert" className="px-4 py-2 text-sm text-error">{t("nodes.errors.saveFailed")}</p>}
     <NodeCanvas viewportRef={viewportRef} inputErrors={inputErrors} graph={graph} busyIds={busyIds} onChange={changeGraph} onRun={run} onPick={pick} onDetach={detach} />
     {pending.map(n => <JobTracker key={n.clientRequestId} scope={scope} project={project} conversation={conversation}
       nodeId={n.id} requestId={n.clientRequestId!} jobId={n.jobId} onStorageFailure={onStorageFailure} />)}

@@ -1,4 +1,4 @@
-import { ChevronDown } from "lucide-react";
+import { SlidersHorizontal } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   IMAGE_MODEL_CATALOG,
@@ -36,6 +36,7 @@ type Props = Pick<
   | "onAdvancedOptionsChange"
   | "outputCompression"
   | "onOutputCompressionChange"
+  | "providerName"
   | "imageModel"
   | "size"
   | "aspectRatio"
@@ -64,6 +65,7 @@ export default function GenerationParameters({
   onAdvancedOptionsChange,
   outputCompression,
   onOutputCompressionChange,
+  providerName,
   imageModel,
   size = "auto",
   aspectRatio,
@@ -118,29 +120,22 @@ export default function GenerationParameters({
     showModeration ||
     showInputFidelity ||
     supportsAdvancedImageOptions(imageModel);
-  const providerLabel =
-    (
+  const providerLabel = providerName || ((
       {
         google: "Google",
         openai: "OpenAI",
         xai: "xAI",
         volcengine: "Volcengine",
       } as Record<string, string>
-    )[modelCatalogEntry.provider] ?? modelCatalogEntry.provider;
+    )[modelCatalogEntry.provider] ?? modelCatalogEntry.provider);
   return (
-    <div className="min-w-0 bg-surface p-4">
+    <div className="proof-parameters min-w-0 bg-surface p-4">
       <div
         role="toolbar"
         data-variant="parameter-rail"
         aria-label={t("generate.parametersLabel")}
         className="mx-auto w-full"
       >
-        <div className="mb-5 flex items-center justify-between gap-3 border-b border-border-subtle pb-4 text-xs text-muted">
-          <span>
-            {t("studio.imageProvider", { defaultValue: "Image provider" })}:{" "}
-            <span className="font-medium text-foreground">{providerLabel}</span>
-          </span>
-        </div>
         <div
           data-testid="generation-parameter-row"
           className="grid w-full min-w-0 grid-cols-2 items-end gap-4"
@@ -155,6 +150,10 @@ export default function GenerationParameters({
                 label: t(entry.i18nKey),
               }))}
             />
+            <dl className="proof-provider">
+              <dt>{t("studio.imageProvider", { defaultValue: "Image provider" })}</dt>
+              <dd>{providerLabel}</dd>
+            </dl>
           </div>
           <h3 className="col-span-2 mt-2 border-t border-border-subtle pt-4 text-xs font-semibold text-foreground">
             {t("studio.parameters.output", { defaultValue: "Output" })}
@@ -221,16 +220,12 @@ export default function GenerationParameters({
         </div>
         {hasAdvancedSettings && (
           <details className="group mt-5 border-t border-border-subtle pt-2">
-            <summary className="focus-ring flex min-h-9 cursor-pointer list-none items-center justify-between rounded-lg text-xs font-medium text-foreground [&::-webkit-details-marker]:hidden">
-              <span>
-                {t("studio.advancedSettings", {
-                  defaultValue: "Advanced settings",
-                })}
-              </span>
-              <ChevronDown
-                size={14}
-                className="text-muted transition-transform group-open:rotate-180"
-              />
+            <summary
+              aria-label={t("studio.advancedSettings", { defaultValue: "Advanced settings" })}
+              title={t("studio.advancedSettings", { defaultValue: "Advanced settings" })}
+              className="studio-icon-button focus-ring inline-flex cursor-pointer list-none items-center justify-center rounded-lg [&::-webkit-details-marker]:hidden"
+            >
+              <SlidersHorizontal size={17} aria-hidden="true" />
             </summary>
             <div className="mt-3 grid grid-cols-1 gap-3">
               {showQuality && (

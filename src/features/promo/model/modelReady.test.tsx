@@ -27,9 +27,20 @@ it("waits for the new shooting view after approval and ignores the previous revi
     );
   }
   render(<Studio />);
+  expect(
+    screen.getByRole("combobox", { name: "Starting geometry" }),
+  ).toHaveValue("");
+  act(() => state.notify(true));
+  expect(screen.getByRole("button", { name: "Confirm model" })).toBeDisabled();
+  fireEvent.change(
+    screen.getByRole("combobox", { name: "Starting geometry" }),
+    { target: { value: "chair" } },
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Apply Chair template" }));
   const oldReady = state.notify;
   act(() => oldReady(true));
   fireEvent.click(screen.getByRole("button", { name: "Confirm model" }));
+  fireEvent.click(screen.getByRole("button", { name: "Open camera" }));
   const save = screen.getByRole("button", { name: "Save camera" });
   expect(save).toBeDisabled();
   act(() => oldReady(true));
@@ -37,5 +48,5 @@ it("waits for the new shooting view after approval and ignores the previous revi
   act(() => state.notify(true));
   expect(save).toBeEnabled();
   fireEvent.click(screen.getByRole("button", { name: "Review", exact: true }));
-  expect(screen.getByRole("button", { name: "Confirm model" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Open camera" })).toBeEnabled();
 });

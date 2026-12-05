@@ -1,6 +1,8 @@
+import { Check, ChevronLeft, ChevronRight, Copy, FileSearch, FileText, RotateCcw, Trash2, X } from "lucide-react";
+import { IconButton } from "../common/IconButton";
 import type { RefObject } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronLeft, ChevronRight, Copy, FileText, Trash2, X } from "lucide-react";
+
 import type { TFunction } from "i18next";
 import type { LogEntry, LogSettings, RuntimeLogEntry } from "../../types";
 import {
@@ -36,6 +38,9 @@ const levelLabels: Record<string, string> = {
 interface LogsPanelProps {
   t: TFunction;
   logs: LogEntry[];
+  streamConnected?: boolean;
+  readState?: "loading" | "ready" | "error";
+  onRetryLogs?: () => void;
   totalLogs: number;
   logPage: number;
   totalPages: number;
@@ -63,6 +68,9 @@ interface LogsPanelProps {
 export function LogsPanel({
   t,
   logs,
+  streamConnected = false,
+  readState = "ready",
+  onRetryLogs,
   totalLogs,
   logPage,
   totalPages,
@@ -89,25 +97,21 @@ export function LogsPanel({
   return (
     <motion.div
       key="logs"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: 0.18 }}
+      initial={false}
     >
       <div className="space-y-4">
         <div className="studio-card rounded-[12px]">
           <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border-subtle px-4 py-3">
             <div>
-              <div className="flex items-center gap-2">
-                <span className="inline-flex h-2.5 w-2.5 rounded-full bg-success" />
+              <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-base font-semibold text-foreground">{t("log.liveTitle")}</h3>
-                <span className="rounded-full border border-border-subtle bg-surface px-2 py-0.5 text-xs font-medium text-success">
+                {streamConnected && <span className="text-xs text-success">
                   {t("log.liveConnected")}
-                </span>
+                </span>}
               </div>
               <p className="mt-1 text-xs text-muted">{t("log.liveDesc")}</p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <label className="flex items-center gap-2 rounded-[8px] border border-border-subtle bg-subtle/20 px-3 py-1.5 text-xs text-muted">
                 <input
                   type="checkbox"
@@ -117,29 +121,25 @@ export function LogsPanel({
                 />
                 {t("log.autoScroll")}
               </label>
-              <button
-                type="button"
+              <IconButton
+                icon={copiedLogTarget === "runtime" ? Check : Copy}
+                label={copiedLogTarget === "runtime" ? t("log.copied") : t("log.copyRuntimeLogs")}
                 onClick={() => onCopyText(formatRuntimeLogs(runtimeLogs), "runtime")}
                 disabled={runtimeLogs.length === 0}
                 className="studio-control focus-ring flex h-[30px] items-center gap-1.5 rounded-[8px] px-3 text-xs hover:studio-control-hover disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <Copy size={12} />
-                {copiedLogTarget === "runtime" ? t("log.copied") : t("log.copyRuntimeLogs")}
-              </button>
-              <button
-                type="button"
+              />
+              <IconButton
+                icon={X}
+                label={t("log.clearView")}
                 onClick={onClearRuntimeLogs}
                 className="studio-control focus-ring flex h-[30px] items-center gap-1.5 rounded-[8px] px-3 text-xs hover:studio-control-hover"
-              >
-                <X size={12} />
-                {t("log.clearView")}
-              </button>
+              />
             </div>
           </div>
 
           <div
             ref={runtimeLogsRef}
-            className="h-[320px] overflow-y-auto bg-subtle px-4 py-3 font-mono text-xs leading-5 text-foreground"
+            className="settings-log-stream"
           >
             {runtimeLogs.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center text-center text-muted">
@@ -147,12 +147,12 @@ export function LogsPanel({
                 <p className="mt-1 max-w-md text-xs">{t("log.liveHint")}</p>
               </div>
             ) : (
-              <div className="space-y-1.5">
+              <div className="divide-y divide-border-subtle">
                 {runtimeLogs.map((log) => (
-                  <div key={log.sequence} className="rounded-[8px] border border-border-subtle bg-surface px-3 py-2">
+                  <div key={log.sequence} className="grid gap-1 py-2">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="text-muted">{log.timestamp}</span>
-                      <span className={`rounded-[4px] px-1.5 py-0.5 text-xs font-semibold uppercase ${levelColors[log.level] || "bg-surface text-foreground"}`}>
+                      <span className="font-mono tabular-nums text-muted">{log.timestamp}</span>
+                      <span className={`rounded-[4px] px-1.5 py-0.5 text-xs font-semibold ${levelColors[log.level] || "bg-surface text-foreground"}`}>
                         {log.level}
                       </span>
                       <span className="text-muted">{log.target}</span>
@@ -168,12 +168,12 @@ export function LogsPanel({
             <span className="text-xs text-muted">
               {t("log.liveRecent", { count: runtimeLogs.length })}
             </span>
-            <span className="text-xs text-muted">runtime-log:new</span>
           </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
           <select
+            aria-label={t("log.filterType")}
             value={logType}
             onChange={(e) => onLogTypeChange(e.target.value)}
             className="select-control studio-input focus-ring h-9 rounded-[8px] px-3 pr-8 text-sm"
@@ -185,6 +185,7 @@ export function LogsPanel({
           </select>
 
           <select
+            aria-label={t("log.filterLevel")}
             value={logLevel}
             onChange={(e) => onLogLevelChange(e.target.value)}
             className="select-control studio-input focus-ring h-9 rounded-[8px] px-3 pr-8 text-sm"
@@ -198,6 +199,7 @@ export function LogsPanel({
           <div className="flex items-center gap-2">
             <span className="text-xs text-muted">{t("log.retentionDays")}:</span>
             <select
+              aria-label={t("log.retentionDays")}
               value={logSettings.retention_days}
               onChange={(e) => onSaveRetention(Number(e.target.value))}
               className="select-control studio-input focus-ring h-[30px] rounded-[6px] px-2 pr-7 text-sm"
@@ -208,18 +210,28 @@ export function LogsPanel({
             </select>
           </div>
 
-          <button
-            type="button"
+          <IconButton
+            icon={Trash2}
+            label={t("log.clearLogs")}
             onClick={onOpenClearLogs}
             className="studio-control focus-ring ml-auto flex h-9 items-center gap-1.5 rounded-[8px] px-3 text-sm"
-          >
-            <Trash2 size={12} className="text-error" />
-            {t("log.clearLogs")}
-          </button>
+          />
         </div>
 
         <div className="studio-card rounded-[12px]">
-          {logs.length === 0 ? (
+          {readState === "loading" ? (
+            <p role="status" className="p-6 text-sm text-muted">{t("log.loading")}</p>
+          ) : readState === "error" ? (
+            <div role="alert" className="flex flex-wrap items-center justify-between gap-3 p-6">
+              <p>{t("log.loadFailed")}</p>
+              <IconButton
+                icon={RotateCcw}
+                label={t("studio.settings.retry")}
+                className="studio-control focus-ring studio-button"
+                onClick={onRetryLogs}
+              />
+            </div>
+          ) : logs.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-16 text-muted">
               <FileText size={32} className="mb-3" />
               <p className="text-sm font-medium">{t("log.noLogs")}</p>
@@ -227,7 +239,7 @@ export function LogsPanel({
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-[140px_100px_70px_1fr] gap-2 border-b border-border-subtle px-4 py-2 text-xs font-medium text-muted">
+              <div className="grid settings-log-columns gap-2 border-b border-border-subtle px-4 py-2 text-xs font-medium text-muted">
                 <span>{t("log.time")}</span>
                 <span>{t("log.filterType")}</span>
                 <span>{t("log.filterLevel")}</span>
@@ -235,10 +247,9 @@ export function LogsPanel({
               </div>
               <div className="max-h-[500px] overflow-y-auto">
                 {logs.map((log) => (
-                  <button
+                  <div
                     key={log.id}
-                    onClick={() => onSelectLog(log)}
-                    className={`focus-ring grid w-full grid-cols-[140px_100px_70px_1fr] gap-2 border-b border-border-subtle/50 px-4 py-2.5 text-left text-xs transition-colors hover:bg-subtle/30 ${
+                    className={`relative grid w-full settings-log-columns gap-2 border-b border-border-subtle/50 px-4 py-2.5 text-left text-xs transition-colors hover:bg-subtle/30 ${
                       selectedLog?.id === log.id ? "bg-surface" : ""
                     }`}
                   >
@@ -246,11 +257,19 @@ export function LogsPanel({
                     <span className="text-muted">{log.log_type.replace("_", " ")}</span>
                     <span>
                       <span className={`inline-block rounded-[4px] px-1.5 py-0.5 text-xs font-medium ${levelColors[log.level] || ""}`}>
-                        {log.level.toUpperCase()}
+                        {t(levelLabels[log.level] ?? log.level)}
                       </span>
                     </span>
-                    <span className="truncate text-foreground">{log.message}</span>
-                  </button>
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className="flex-1 truncate text-foreground">{log.message}</span>
+                      <IconButton
+                        icon={FileSearch}
+                        label={log.message || t("log.detail")}
+                        onClick={() => onSelectLog(log)}
+                        className="settings-row-action"
+                      />
+                    </div>
+                  </div>
                 ))}
               </div>
 
@@ -259,21 +278,21 @@ export function LogsPanel({
                   {t("log.totalCount", { count: totalLogs })}
                 </span>
                 <div className="flex items-center gap-1">
-                  <button
+                  <IconButton
+                    icon={ChevronLeft}
+                    label={t("log.prev")}
                     disabled={logPage <= 1}
                     onClick={() => onLogPageChange((p) => p - 1)}
                     className="focus-ring flex h-7 w-7 items-center justify-center rounded-[6px] text-muted transition-colors hover:bg-subtle hover:text-foreground disabled:opacity-30"
-                  >
-                    <ChevronLeft size={14} />
-                  </button>
+                  />
                   <span className="px-2 text-xs text-muted">{logPage} / {totalPages || 1}</span>
-                  <button
+                  <IconButton
+                    icon={ChevronRight}
+                    label={t("log.next")}
                     disabled={logPage >= totalPages}
                     onClick={() => onLogPageChange((p) => p + 1)}
                     className="focus-ring flex h-7 w-7 items-center justify-center rounded-[6px] text-muted transition-colors hover:bg-subtle hover:text-foreground disabled:opacity-30"
-                  >
-                    <ChevronRight size={14} />
-                  </button>
+                  />
                 </div>
               </div>
             </>
@@ -283,29 +302,27 @@ export function LogsPanel({
         <AnimatePresence>
           {selectedLog && (
             <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
               className="overflow-hidden"
             >
               <div className="studio-card rounded-[12px]">
                 <div className="flex items-center justify-between border-b border-border-subtle px-4 py-2.5">
                   <span className="text-xs font-medium text-foreground">{t("log.detail")}</span>
                   <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
+                    <IconButton
+                      icon={copiedLogTarget === "detail" ? Check : Copy}
+                      label={copiedLogTarget === "detail" ? t("log.copied") : t("log.copyLog")}
                       onClick={() => onCopyText(formatPersistedLog(selectedLog, responseContent), "detail")}
                       className="studio-control focus-ring flex h-7 items-center gap-1.5 rounded-[6px] px-2 text-xs hover:studio-control-hover"
-                    >
-                      <Copy size={12} />
-                      {copiedLogTarget === "detail" ? t("log.copied") : t("log.copyLog")}
-                    </button>
-                    <button
+                    />
+                    <IconButton
+                      icon={X}
+                      label={t("update.close")}
                       onClick={onCloseSelectedLog}
-                      className="focus-ring flex h-6 w-6 items-center justify-center rounded-[6px] text-muted hover:bg-subtle hover:text-muted"
-                    >
-                      <X size={13} />
-                    </button>
+                      className="focus-ring flex h-8 w-8 items-center justify-center rounded-[6px] text-muted hover:bg-subtle hover:text-muted"
+                    />
                   </div>
                 </div>
                 <div className="space-y-3 p-4">
@@ -317,7 +334,7 @@ export function LogsPanel({
                     <span className="text-muted">{t("log.level")}</span>
                     <span>
                       <span className={`inline-block rounded-[4px] px-1.5 py-0.5 text-xs font-medium ${levelColors[selectedLog.level] || ""}`}>
-                        {selectedLog.level.toUpperCase()}
+                        {t(levelLabels[selectedLog.level] ?? selectedLog.level)}
                       </span>
                     </span>
                     <span className="text-muted">{t("log.message")}</span>

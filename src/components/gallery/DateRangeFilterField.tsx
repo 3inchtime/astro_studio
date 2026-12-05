@@ -1,5 +1,6 @@
+import { IconButton } from "../common/IconButton";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, ChevronDown } from "lucide-react";
+import { CalendarDays, ChevronDown, Calendar, CalendarCheck, CalendarRange, Check, Eraser } from "lucide-react";
 import { DayPicker, type DayPickerLocale } from "react-day-picker";
 import "react-day-picker/style.css";
 import {
@@ -27,6 +28,8 @@ interface DateRangeFilterFieldProps {
   };
   onChange: (value: DateRangeFilterValue) => void;
 }
+
+const presetIcons = { today: CalendarCheck, last7Days: CalendarRange, last30Days: CalendarDays, thisMonth: Calendar };
 
 const presetOrder: DateRangePresetId[] = [
   "today",
@@ -79,48 +82,42 @@ export default function DateRangeFilterField({
   return (
     <div
       ref={rootRef}
-      className="relative min-w-[184px] flex-[0_1_228px] xl:max-w-[228px]"
+      className="proof-date relative"
     >
-      <button
-        type="button"
-        aria-label={`${label}: ${displayValue}`}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        onClick={(event) => {
-          // Safari does not focus pointer-activated buttons automatically.
-          if (!open) event.currentTarget.focus();
-          setOpen((current) => !current);
-        }}
+      <div
         className={cn(
-          "studio-control focus-ring group flex h-9 w-full items-center gap-2 rounded-[8px] px-2.5 text-left",
-          hasValue
-            ? "border-border bg-surface text-foreground"
-            : "border-border-subtle bg-subtle/45",
+          "studio-control relative group flex h-9 w-full items-center gap-2 rounded-[8px] px-2.5 text-left",
+          hasValue ? "border-border bg-surface text-foreground" : "border-border-subtle bg-subtle/45",
           "hover:studio-control-hover",
-          open
-            ? "border-primary bg-surface"
-            : "",
+          open ? "border-primary bg-surface" : "",
         )}
       >
-        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[8px] bg-primary/[0.08] text-primary transition-colors group-hover:bg-primary/[0.12]">
-          <CalendarDays size={14} strokeWidth={1.9} />
-        </span>
-
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-xs font-medium text-foreground">
-            {displayValue}
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          onClick={(event) => {
+            // Safari does not focus pointer-activated buttons automatically.
+            if (!open) event.currentTarget.focus();
+            setOpen((current) => !current);
+          }}
+          aria-label={`${label}: ${displayValue}`}
+          title={`${label}: ${displayValue}`}
+          className="focus-ring inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md after:absolute after:inset-0"
+        >
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[8px] bg-primary/[0.08] text-primary transition-colors group-hover:bg-primary/[0.12]">
+            <CalendarDays size={14} strokeWidth={1.9} />
           </span>
+        </button>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-xs font-medium text-foreground">{displayValue}</span>
         </span>
-
         <ChevronDown
           size={14}
           strokeWidth={1.9}
-          className={cn(
-            "shrink-0 text-muted transition-transform duration-150",
-            open ? "rotate-180" : "",
-          )}
+          className={cn("shrink-0 text-muted transition-transform duration-150", open ? "rotate-180" : "")}
         />
-      </button>
+      </div>
 
       {open && (
         <div
@@ -133,15 +130,14 @@ export default function DateRangeFilterField({
         >
           <div className="mb-2 flex flex-wrap gap-1">
             {presetOrder.map((presetId) => (
-              <button
+              <IconButton
                 key={presetId}
                 type="button"
                 onClick={() => onChange(buildPresetRange(presetId))}
-                aria-label={presetLabels[presetId]}
                 className="focus-ring min-w-0 rounded-[8px] border border-border bg-subtle px-2 py-1 text-xs font-medium text-foreground transition-colors hover:bg-surface"
-              >
-                {presetLabels[presetId]}
-              </button>
+                icon={presetIcons[presetId]}
+                label={presetLabels[presetId]}
+              />
             ))}
           </div>
 
@@ -176,20 +172,20 @@ export default function DateRangeFilterField({
             </div>
 
             <div className="flex items-center gap-2">
-              <button
+              <IconButton
                 type="button"
                 onClick={() => onChange({ from: "", to: "" })}
                 className="studio-control focus-ring rounded-[8px] px-2 py-1 text-xs font-medium hover:studio-control-hover"
-              >
-                {presets.clear}
-              </button>
-              <button
+                icon={Eraser}
+                label={presets.clear}
+              />
+              <IconButton
                 type="button"
                 onClick={() => setOpen(false)}
                 className="studio-control-primary focus-ring rounded-[8px] px-2.5 py-1 text-xs font-semibold"
-              >
-                {presets.done}
-              </button>
+                icon={Check}
+                label={presets.done}
+              />
             </div>
           </div>
         </div>

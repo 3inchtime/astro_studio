@@ -162,20 +162,20 @@ export default function GalleryPage() {
   });
 
   return (
-    <div className="flex h-full overflow-hidden bg-background">
+    <div className="proof-page flex h-full overflow-hidden">
       <div className="flex min-w-0 flex-1 flex-col">
         <GallerySearchBar
           config={searchConfig}
           total={total}
           query={query}
-          hasActiveFilters={hasActiveFilters}
+          hasActiveFilters={hasActiveFilters || isFilterActive(appliedSearch.current.filters, appliedSearch.current.query)}
           onQueryChange={setQuery}
           onSearch={() => void handleSearch()}
           onReset={resetFilters}
           actions={<>
             <CollectionSelectionButton
               active={selecting}
-              disabled={!displayedResults.length}
+              disabled={!displayedResults.length && !selecting}
               onClick={() => selecting ? clearSelection() : setSelectionMode(true)}
             />
             <ViewModeToggle value={viewMode} onChange={setViewMode} />
@@ -186,16 +186,18 @@ export default function GalleryPage() {
           selection.remove(ids);
           if (kind === "delete") ids.forEach(handleDeleted);
         }} />
-        <div className="flex-1 overflow-y-auto p-5">
+        <div className="proof-scroll">
           <CollectionStatus loading={isLoading} error={loadError} onRetry={() => void handleSearch()} />
           {displayedResults.length === 0 ? (!isLoading && !loadError && (
             <EmptyCollectionState
+              filtered={isFilterActive(appliedSearch.current.filters, appliedSearch.current.query)}
               title={t("gallery.noImages")}
               subtitle={t("gallery.emptyHint")}
             />
           )) : (
             <GenerationGrid
               results={displayedResults}
+              inspectedId={selected?.generation.id}
               selectedIds={selection.selectedIds}
               selectionMode={selecting}
               onToggleSelection={selection.toggle}

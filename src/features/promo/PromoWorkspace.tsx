@@ -1,26 +1,40 @@
-import { Link, useInRouterContext } from "react-router-dom";
+import { IconButton } from "../../components/common/IconButton";
+import { useInRouterContext } from "react-router-dom";
+import { DesignSettingsLink } from "./DesignSettingsLink";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   Box,
   Check,
+  CopyPlus,
   Download,
   Group,
+  Image,
   ImagePlus,
+  Images,
   Layers,
   LayoutTemplate,
   LockKeyhole,
   LockKeyholeOpen,
+  PanelRight,
+  PanelsTopLeft,
   Plus,
   Redo2,
+  RotateCw,
+  Shapes,
+  Trash2,
+  Type,
   Undo2,
+  Ungroup,
   WandSparkles,
+  X,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { exportDesign } from "./layout/exportSeries";
 import { editElements, insertElement, type InsertElement, type EditElements } from "./layout/elements";
 import type { useCanvasDocumentSession } from "../canvas/useCanvasDocumentSession";
 import type { useCanvasGeneration } from "../canvas/useCanvasGeneration";
+import { ExportPreviewDialog } from "./layout/ExportPreviewDialog";
 import { generationErrorMessage } from "../../lib/generationMessages";
 
 import { SelectionFields } from "./layout/SelectionFields";
@@ -118,6 +132,8 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
   const promo = content.promo;
   const version = promo?.variants.find((v) => v.id === promo.activeVariantId);
   const [tab, setTab] = useState<Tab>(initialTab);
+  const [inspectorOpen, setInspectorOpen] = useState(true);
+  const [captureTarget, setCaptureTarget] = useState<string>();
   const [method, setMethod] = useState<"local" | "connected">("local");
   const inRouter = useInRouterContext();
   const briefKey = "astro-studio.design-brief." + selectedDocumentId;
@@ -145,22 +161,54 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
         "/canvas?" + new URLSearchParams({ document: selectedDocumentId ?? "", promo: tab }),
     }) + "#design-llm-" + designRole;
   const configureText = inRouter && (
-    <Link className="promo-settings-link" to={textSettings}>
-      {msg(designRole === "modeling" ? "modelingLlm" : "layoutLlm")}
-    </Link>
+    <DesignSettingsLink
+      className="promo-settings-link"
+      href={textSettings}
+      label={msg(designRole === "modeling" ? "modelingLlm" : "layoutLlm")}
+      run={run}
+    />
   );
   const [instruction, setInstruction] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const createdNotice = notice === msg("created");
   const [multi, setMulti] = useState(false);
-  const [preview, setPreview] = useState<{
+  const [invalidFields, setInvalidFields] = useState(0);
+  const [proposal, setPreview] = useState<{
+    documentId: typeof selectedDocumentId;
     source: CanvasDocumentContent;
     ids: string[];
     edits: TargetPatch[];
     result: CanvasDocumentContent;
   } | null>(null);
+  const preview =
+    proposal &&
+    proposal.documentId === selectedDocumentId &&
+    proposal.source === content &&
+    tab === "layout" &&
+    proposal.ids.length === ids.length &&
+    proposal.ids.every((id, i) => id === ids[i])
+      ? proposal
+      : null;
+  useEffect(() => {
+    if (proposal && !preview) setPreview(null);
+  }, [proposal, preview]);
+  const editContext = useRef({ ids, instruction, tab });
+  editContext.current = { ids, instruction, tab };
+  const [exportChoice, setExportChoice] = useState<{
+    proposal: NonNullable<typeof preview>;
+    series: boolean;
+  } | null>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
+  const editorRef = useRef<HTMLDivElement>(null);
+  const activeTabRef = useRef<HTMLButtonElement>(null);
+  const focusCreated = useRef(false);
+  useEffect(() => {
+    if (!promo || !focusCreated.current) return;
+    focusCreated.current = false;
+    (editorRef.current ?? activeTabRef.current)?.focus();
+  }, [promo, tab]);
   const labels = {
     title: msg("emptyTitle"),
     detail: msg("detail"),
@@ -246,6 +294,7 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
     );
   }
   function selectTab(next: Tab) {
+    setCaptureTarget(undefined);
     setTab(next);
     setNotice("");
     setPreview(null);
@@ -261,7 +310,7 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
         if (!photo) return;
       } else if (input) {
         const { pickReferenceImages, pickGlb, draftFromGlb } = await import("./model/modelAssets");
-        const { createSubject, createReference } = await import("./model/types");
+        const { createSubject } = await import("./model/types");
         model = createSubject();
         if (input === "glb") {
           const source = await pickGlb();
@@ -270,10 +319,7 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
         } else {
           const views = await pickReferenceImages();
           if (!views.length) return;
-          const directions = ["front", "right", "top", "rear", "left", "plan"] as const;
-          model.references = views.map((v, i) =>
-            createReference(directions[i % directions.length], v.image, v.width, v.height),
-          );
+          model.references = views;
         }
       }
       const assets = existingLayoutAssets(snapshot);
@@ -303,6 +349,8 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
       commit(next);
       setIds([next.promo!.variants[0].slotId]);
       if (model) selectTab("model");
+      focusCreated.current = true;
+      setNotice(msg("created"));
     });
   }
   function choosePhoto() {
@@ -341,7 +389,12 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
           });
       const proposed = previewLayoutChanges(snapshot, ids, supplied);
       completeIfCurrent(snapshot);
-      setPreview({ source: snapshot, ids: [...ids], ...proposed });
+      const latest = editContext.current;
+      if (
+        latest.tab !== tab || latest.instruction !== instruction ||
+        ids.length !== latest.ids.length || ids.some((id, i) => latest.ids[i] !== id)
+      ) throw Error("stale");
+      setPreview({ documentId: selectedDocumentId, source: snapshot, ids: [...ids], ...proposed });
     });
   }
   function duplicate() {
@@ -380,10 +433,40 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
       },
     });
   }
+  function checkPreview(pending: NonNullable<typeof preview>) {
+    completeIfCurrent(pending.source);
+    if (pending !== preview) throw Error("stale");
+  }
+  function applyPreview(pending: NonNullable<typeof preview>) {
+    checkPreview(pending);
+    commit(pending.result);
+    setInstruction("");
+  }
+  async function writeExport(snapshot: CanvasDocumentContent, series: boolean) {
+    const exported = await exportDesign(snapshot, doc?.name ?? msg("workspace"), series);
+    if (exported && session.isDocumentReady(selectedDocumentId)) {
+      setNotice(msg(series ? "seriesExported" : "exported"));
+    }
+  }
   function exportPng(series = false) {
-    if (!version || !selectedDocumentId) return;
+    if (!version || !selectedDocumentId || unsupported) return;
+    if (preview) {
+      setExportChoice({ proposal: preview, series });
+      return;
+    }
     void run(async () => {
-      if (await exportDesign(content, doc?.name ?? msg("workspace"), series)) setNotice(msg("exported"));
+      completeIfCurrent(content);
+      await writeExport(content, series);
+    });
+  }
+  function exportChosenVersion(apply: boolean) {
+    if (!exportChoice) return;
+    const { proposal: pending, series } = exportChoice;
+    setExportChoice(null);
+    void run(async () => {
+      if (apply) applyPreview(pending);
+      else checkPreview(pending);
+      await writeExport(apply ? pending.result : pending.source, series);
     });
   }
   function addElement(kind: InsertElement) {
@@ -415,7 +498,7 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
         if (
           event.defaultPrevented ||
           event.nativeEvent.isComposing ||
-          !(event.metaKey || event.ctrlKey) ||
+          exportChoice ||
           event.altKey ||
           unsupported
         )
@@ -423,9 +506,32 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
         const target = event.target;
         if (
           target instanceof HTMLElement &&
-          (target.isContentEditable || target.closest("input, textarea, select, [role=textbox]"))
+          (target.isContentEditable ||
+            target.closest("input, textarea, select, [contenteditable=true], [role=textbox], [role=dialog]"))
         )
           return;
+        if (!event.metaKey && !event.ctrlKey) {
+          if (
+            tab !== "layout" || busy || preview || locked || !bounds ||
+            !(target instanceof HTMLElement) ||
+            !target.closest(".promo-artboard, .promo-object-list, .promo-groups, [data-promo-select-group]") ||
+            target.closest(".promo-stage-caption")
+          ) return;
+          const step = event.shiftKey ? 10 : 1;
+          const movement: Record<string, LayoutPatch> = {
+            ArrowLeft: { dx: -step },
+            ArrowRight: { dx: step },
+            ArrowUp: { dy: -step },
+            ArrowDown: { dy: step },
+          };
+          const patch = movement[event.key];
+          if (patch) {
+            event.preventDefault();
+            event.stopPropagation();
+            change(ids, patch);
+          }
+          return;
+        }
         const key = event.key.toLowerCase();
         if (key === "z" || key === "y") {
           event.preventDefault();
@@ -435,6 +541,7 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
         }
       }}
     >
+      <span className="sr-only" role="status">{createdNotice ? notice : ""}</span>
       <header className="promo-topbar">
         <button
           type="button"
@@ -446,169 +553,27 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
           <ArrowLeft size={18} />
         </button>
         <div className="promo-heading">
+          {doc?.name && <strong className="promo-document-title" title={doc.name}>{doc.name}</strong>}
           <h1>{msg("workspace")}</h1>
-          <span>{doc?.name}</span>
         </div>
-        <div className="promo-actions">
-          <span className="promo-save" role="status">
-            {session.saveStatusLabel}
-          </span>
-          {(session.hasSaveError || session.hasSaveConflict) && (
-            <button
-              type="button"
-              onClick={() =>
-                session.hasSaveConflict ? void session.handleSaveCopy() : session.handleRetrySave()
-              }
-            >
-              {t(session.hasSaveConflict ? "canvas.saveCopy" : "canvas.retrySave")}
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={session.handleUndo}
-            disabled={!session.history.past.length || unsupported}
-            aria-label={msg("undo")}
-            title={msg("undo")}
-          >
-            <Undo2 size={16} />
-          </button>
-          <button
-            type="button"
-            onClick={session.handleRedo}
-            disabled={!session.history.future.length || unsupported}
-            aria-label={msg("redo")}
-            title={msg("redo")}
-          >
-            <Redo2 size={16} />
-          </button>
-          {promo && promo.variants.length > 1 && (
-            <button
-              className="promo-series"
-              type="button"
-              disabled={busy}
-              onClick={() => exportPng(true)}
-              title={msg("exportSeries")}
-              aria-label={msg("exportSeries")}
-            >
-              <Layers size={16} />
-              <span>{msg("exportSeries")}</span>
-            </button>
-          )}
-          {promo && !unsupported && (
-            <button
-              type="button"
-              className="promo-primary"
-              disabled={busy}
-              onClick={() => exportPng()}
-              aria-label={msg("export")}
-              title={msg("export")}
-            >
-              <Download size={15} />
-              <span>{msg("export")}</span>
-            </button>
-          )}
-        </div>
-      </header>
-      {unsupported ? (
-        <p role="alert" className="promo-message">
-          {msg("unsupported")}
-        </p>
-      ) : !promo ? (
-        <div className="promo-start">
-          <form
-            className="promo-start-panel"
-            onSubmit={(e) => {
-              e.preventDefault();
-              draft();
-            }}
-          >
-            <LayoutTemplate size={29} strokeWidth={1.35} />
-            <h2>{msg("start")}</h2>
-            <label className="promo-field">
-              {msg("brief")}
-              <textarea
-                autoFocus
-                rows={4}
-                placeholder={msg("briefHint")}
-                maxLength={4000}
-                value={brief}
-                onChange={(e) => setBrief(e.target.value)}
-              />
-            </label>
-            <div className="promo-start-actions">
-              <select
-                aria-label={msg("layout")}
-                value={method}
-                onChange={(e) => setMethod(e.target.value as typeof method)}
-              >
-                <option value="local">{msg("local")}</option>
-                <option value="connected">{msg("connected")}</option>
-              </select>
-              <button
-                type="submit"
-                disabled={busy || (method === "connected" && !brief.trim())}
-                className="promo-primary"
-              >
-                <WandSparkles size={16} />
-                {busy ? msg("busy") : msg("create")}
-              </button>
-            </div>
-            {content.layers.some((layer) => layer.objects.length > 0) && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  try {
-                    const next = useExistingArtwork(historyPresentRef.current, labels, ids);
-                    commit(next);
-                    setIds([next.promo!.variants[0].slotId]);
-                  } catch (e) {
-                    showError(e);
-                  }
-                }}
-              >
-                {msg("useCanvas")}
-              </button>
-            )}
-            <div className="promo-start-sources" role="group" aria-label={msg("startFrom")}>
-              <span>{msg("startFrom")}</span>
-              <div className="promo-inline-tools">
-                {(["photo", "views", "glb"] as const).map((kind, i) => (
-                  <button key={kind} type="button" disabled={busy} onClick={() => draft(kind)}>
-                    {msg(["fromPhoto", "fromViews", "fromGlb"][i])}
-                  </button>
-                ))}
-              </div>
-            </div>
-            {method === "connected" && configureText}
-            {method === "local" && <p className="promo-hint">{msg("templateHint")}</p>}
-            {error && (
-              <p role="alert" className="promo-error">
-                {error}
-              </p>
-            )}
-          </form>
-        </div>
-      ) : (
-        <>
+        {promo && !unsupported && (
           <nav className="promo-nav" aria-label={msg("workspace")}>
             <div className="promo-tabs">
               {(["layout", "model", "generate"] as const).map((key, i) => {
                 const Icon = [LayoutTemplate, Box, ImagePlus][i];
                 return (
-                  <button
+                  <IconButton
+                    icon={Icon}
+                    label={msg(key)}
+                    size={16}
                     key={key}
-                    type="button"
+                    ref={key === tab ? activeTabRef : undefined}
                     aria-pressed={key === tab}
                     onClick={() => selectTab(key)}
-                  >
-                    <Icon size={16} />
-                    {msg(key)}
-                  </button>
+                  />
                 );
               })}
             </div>
-            {tab !== "generate" && configureText}
             <div className="promo-version">
               <select
                 aria-label={msg("versions")}
@@ -635,8 +600,160 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
                 <Plus size={16} />
               </button>
             </div>
+            {tab === "layout" && <IconButton
+                                   icon={PanelRight}
+                                   label={msg("properties")}
+                                   size={16}
+              className="promo-inspector-toggle"
+              aria-controls="promo-properties"
+              aria-expanded={inspectorOpen}
+              onClick={() => setInspectorOpen((open) => !open)}
+                                 />}
           </nav>
-          {(error || notice) && (
+        )}
+        <div className="promo-actions">
+          <span className="promo-save" data-warning={invalidFields > 0 || session.hasSaveError || session.hasSaveConflict || undefined} role="status">
+            {invalidFields > 0 && !session.hasSaveError && !session.hasSaveConflict
+              ? msg("unappliedInput")
+              : session.saveStatusLabel}
+          </span>
+          {(session.hasSaveError || session.hasSaveConflict) && (
+            <IconButton
+              icon={session.hasSaveConflict ? CopyPlus : RotateCw}
+              label={t(session.hasSaveConflict ? "canvas.saveCopy" : "canvas.retrySave")}
+              onClick={() =>
+                session.hasSaveConflict ? void session.handleSaveCopy() : session.handleRetrySave()
+              }
+            />
+          )}
+          <button
+            type="button"
+            onClick={session.handleUndo}
+            disabled={!session.history.past.length || unsupported}
+            aria-label={msg("undo")}
+            title={msg("undo")}
+          >
+            <Undo2 size={16} />
+          </button>
+          <button
+            type="button"
+            onClick={session.handleRedo}
+            disabled={!session.history.future.length || unsupported}
+            aria-label={msg("redo")}
+            title={msg("redo")}
+          >
+            <Redo2 size={16} />
+          </button>
+          {promo && !unsupported && promo.variants.length > 1 && (
+            <IconButton
+              icon={Layers}
+              label={msg("exportSeries")}
+              size={16}
+              className="promo-series"
+              disabled={busy}
+              onClick={() => exportPng(true)}
+            />
+          )}
+          {promo && !unsupported && (
+            <IconButton
+              icon={Download}
+              label={msg("export")}
+              size={15}
+              className="promo-primary"
+              disabled={busy}
+              onClick={() => exportPng()}
+            />
+          )}
+        </div>
+      </header>
+      {exportChoice && (
+        <ExportPreviewDialog
+          series={exportChoice.series}
+          onExport={exportChosenVersion}
+          onClose={() => setExportChoice(null)}
+        />
+      )}
+      {unsupported ? (
+        <p role="alert" className="promo-message">
+          {msg("unsupported")}
+        </p>
+      ) : !promo ? (
+        <div className="promo-start">
+          <form
+            className="promo-start-panel"
+            onSubmit={(e) => {
+              e.preventDefault();
+              draft();
+            }}
+          >
+<div className="promo-start-heading"><LayoutTemplate size={25} strokeWidth={1.5} aria-hidden="true" /><h2>{msg("start")}</h2></div>
+            <label className="promo-field">
+              {msg("brief")}
+              <textarea
+                autoFocus
+                rows={4}
+                placeholder={msg("briefHint")}
+                maxLength={4000}
+                value={brief}
+                onChange={(e) => setBrief(e.target.value)}
+              />
+            </label>
+            <div className="promo-start-actions">
+              <select
+                aria-label={msg("layout")}
+                aria-describedby={method === "local" ? "promo-template-hint" : undefined}
+                value={method}
+                onChange={(e) => setMethod(e.target.value as typeof method)}
+              >
+                <option value="local">{msg("local")}</option>
+                <option value="connected">{msg("connected")}</option>
+              </select>
+              <button
+                type="submit"
+                disabled={busy || (method === "connected" && !brief.trim())}
+                className="promo-primary" title={busy ? msg("busy") : msg("create")} aria-label={busy ? msg("busy") : msg("create")}
+              >{method === "local" ? <LayoutTemplate size={16} /> : <WandSparkles size={16} />}</button>
+            </div>
+            {method === "local" && <p id="promo-template-hint" className="promo-hint">{msg("templateHint")}</p>}
+            {content.layers.some((layer) => layer.objects.length > 0) && (
+              <IconButton
+                icon={PanelsTopLeft}
+                label={msg("useCanvas")}
+                disabled={busy}
+                onClick={() => {
+                  try {
+                    const next = useExistingArtwork(historyPresentRef.current, labels, ids);
+                    commit(next);
+                    setIds([next.promo!.variants[0].slotId]);
+                    focusCreated.current = true;
+                    setNotice(msg("created"));
+                  } catch (e) {
+                    showError(e);
+                  }
+                }}
+              />
+            )}
+            <div className="promo-start-sources" role="group" aria-label={msg("startFrom")}>
+              <span>{msg("startFrom")}</span>
+              <div className="promo-inline-tools">
+                {(["photo", "views", "glb"] as const).map((kind, i) => {
+                  const Icon = [ImagePlus, Images, Box][i];
+                  return <IconButton icon={Icon} label={msg(["fromPhoto", "fromViews", "fromGlb"][i])} key={kind} disabled={busy} onClick={() => draft(kind)} />;
+                })}
+              </div>
+            </div>
+            {method === "connected" && configureText}
+            {error && (
+              <p role="alert" className="promo-error">
+                {error}
+              </p>
+            )}
+          </form>
+        </div>
+      ) : (
+        <>
+
+          {(error || (notice && !createdNotice)) && (
             <p
               className={error ? "promo-error promo-message" : "promo-hint promo-message"}
               role={error ? "alert" : "status"}
@@ -647,24 +764,33 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
           {tab !== "layout" ? (
             <div className="promo-production">
               <Suspense fallback={<p role="status">{msg("busy")}</p>}>
-                <Production session={session} generation={generation} tab={tab} />
+                <Production
+                  session={session}
+                  generation={generation}
+                  tab={tab}
+                  settingsLink={configureText}
+                  onOpenCamera={() => {
+                    selectTab("model");
+                    setCaptureTarget(promo.activeVariantId);
+                  }}
+                  onCapturedSource={tab === "model" && captureTarget === promo.activeVariantId
+                    ? () => selectTab("generate")
+                    : undefined}
+                />
               </Suspense>
             </div>
           ) : (
-            <div className="promo-edit-layout">
-              <div className="promo-artboard">
-                <div className="promo-stage-caption">
-                  <span>{version?.label}</span>
-                  <span>
-                    {content.frame.width} × {content.frame.height}
-                  </span>
-                </div>
+            <div className="promo-edit-layout" data-inspector={inspectorOpen ? "open" : "closed"}>
+              <div className="promo-artboard" ref={editorRef} role="region" aria-label={msg("layout")} tabIndex={-1}>
                 <PromoHtmlPreview
-                  content={preview?.source === content ? preview.result : content}
+                  content={preview?.result ?? content}
+                  versionLabel={version?.label}
+                  pending={!!preview}
                   selection={ids}
                   onSelect={select}
                   onMove={(sel, dx, dy) => change(sel, { dx, dy })}
                   onEditText={(id) => {
+                    setInspectorOpen(true);
                     setIds([id]);
                     requestAnimationFrame(() => {
                       textRef.current?.focus();
@@ -673,7 +799,7 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
                   }}
                 />
               </div>
-              <aside className="promo-inspector" aria-label={msg("properties")}>
+              <aside id="promo-properties" hidden={!inspectorOpen} className="promo-inspector" aria-label={msg("properties")}>
                 <section className="promo-section">
                   <div className="promo-section-heading">
                     <h2>{msg("objects")}</h2>
@@ -734,40 +860,50 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
                       .filter((l) => l.visible)
                       .flatMap((l) => [...l.objects].reverse())
                       .filter((o) => promo.layout.roles[o.id])
-                      .map((o) => (
-                        <button
-                          key={o.id}
-                          aria-pressed={ids.includes(o.id)}
-                          type="button"
-                          onClick={(e) => select(o.id, e.shiftKey || e.metaKey || e.ctrlKey)}
-                        >
-                          <span>{msg(promo.layout.roles[o.id])}</span>
-                          <small>{o.type === "text" ? o.text : ""}</small>
-                          {locks.includes(o.id) && <LockKeyhole size={12} />}
-                        </button>
-                      ))}
+                      .map((o) => {
+                        const name = msg(promo.layout.roles[o.id]);
+                        const caption = o.type === "text" ? o.text : "";
+                        return (
+                          <label key={o.id} className="promo-data-row">
+                            <IconButton
+                              icon={o.type === "text" ? Type : o.type === "image" ? Image : Shapes}
+                              label={[name, caption].filter(Boolean).join(" ")}
+                              aria-pressed={ids.includes(o.id)}
+                              onClick={(event) => {
+                                event.currentTarget.focus({ preventScroll: true });
+                                select(o.id, event.shiftKey || event.metaKey || event.ctrlKey);
+                              }}
+                            />
+                            <span>{name}</span>
+                            <small>{caption}</small>
+                            {locks.includes(o.id) && <LockKeyhole size={12} aria-hidden="true" />}
+                          </label>
+                        );
+                      })}
                   </div>
                   {promo.layout.groups.length > 0 && (
                     <div className="promo-groups">
                       {promo.layout.groups.map((g) => (
-                        <button
-                          type="button"
-                          key={g.id}
-                          aria-pressed={selectedGroup?.id === g.id}
-                          onClick={() => {
-                            setIds(g.objectIds);
-                            setPreview(null);
-                          }}
-                        >
-                          <Group size={14} />
-                          {g.name}
-                        </button>
+                        <label key={g.id} className="promo-data-row">
+                          <IconButton
+                            icon={Group}
+                            label={g.name}
+                            aria-pressed={selectedGroup?.id === g.id}
+                            onClick={(event) => {
+                              event.currentTarget.focus({ preventScroll: true });
+                              setIds(g.objectIds);
+                              setPreview(null);
+                            }}
+                          />
+                          <span>{g.name}</span>
+                        </label>
                       ))}
                     </div>
                   )}
                   {selectedGroup && (
-                    <button
-                      type="button"
+                    <IconButton
+                      icon={Ungroup}
+                      label={msg("ungroup")}
                       disabled={locked}
                       onClick={() => {
                         commit({
@@ -781,13 +917,12 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
                           },
                         });
                       }}
-                    >
-                      {msg("ungroup")}
-                    </button>
+                    />
                   )}
                   {ids.length > 1 && !selectedGroup && (
-                    <button
-                      type="button"
+                    <IconButton
+                      icon={Group}
+                      label={msg("makeGroup")}
                       onClick={() => {
                         try {
                           commit(groupSelection(content, ids, msg("group")));
@@ -795,9 +930,7 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
                           showError(e);
                         }
                       }}
-                    >
-                      {msg("makeGroup")}
-                    </button>
+                    />
                   )}
                 </section>
                 <section className="promo-section">
@@ -825,6 +958,7 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
                         current={current}
                         ids={ids}
                         bounds={bounds}
+                        setInvalidFields={setInvalidFields}
                         busy={busy}
                         locked={locked}
                         textRef={textRef}
@@ -833,10 +967,14 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
                         change={change}
                       />
                       {containingGroup && (
-                        <button type="button" onClick={() => setIds(containingGroup.objectIds)}>
-                          <Group size={14} />
-                          {msg("selectionGroup")}
-                        </button>
+                        <IconButton
+                          icon={Group}
+                          label={msg("selectionGroup")}
+                          size={14} data-promo-select-group onClick={(e) => {
+                          e.currentTarget.focus({ preventScroll: true });
+                          setIds(containingGroup.objectIds);
+                        }}
+                        />
                       )}
                       <label className="promo-field promo-language-field">
                         {msg("editPrompt")}
@@ -850,15 +988,15 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
                           }}
                         />
                       </label>
+                      {configureText}
                       {!preview ? (
-                        <button
-                          type="button"
+                        <IconButton
+                          icon={WandSparkles}
+                          label={msg("preview")}
+                          size={14}
                           disabled={busy || locked || !instruction.trim()}
                           onClick={previewChange}
-                        >
-                          <WandSparkles size={14} />
-                          {msg("preview")}
-                        </button>
+                        />
                       ) : (
                         <div className="promo-patch">
                           <dl>
@@ -887,27 +1025,21 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
                               )),
                             )}
                           </dl>
-                          <button
-                            type="button"
+                          <IconButton
+                            icon={Check}
+                            label={msg("apply")}
+                            size={14}
                             className="promo-primary"
                             onClick={() => {
                               try {
-                                completeIfCurrent(preview.source);
-                                if (preview.ids.join() !== ids.join()) throw Error("stale");
-                                commit(preview.result);
-                                setInstruction("");
+                                applyPreview(preview);
                               } catch (e) {
                                 setPreview(null);
                                 showError(e);
                               }
                             }}
-                          >
-                            <Check size={14} />
-                            {msg("apply")}
-                          </button>
-                          <button type="button" onClick={() => setPreview(null)}>
-                            {msg("discard")}
-                          </button>
+                          />
+                          <IconButton icon={X} label={msg("discard")} onClick={() => setPreview(null)} />
                         </div>
                       )}
                     </>
@@ -915,8 +1047,9 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
                 </section>
                 {version && (
                   <section className="promo-section">
-                    <button
-                      type="button"
+                    <IconButton
+                      icon={CopyPlus}
+                      label={t("canvas.saveCopy")}
                       disabled={busy}
                       onClick={() =>
                         void run(() =>
@@ -925,12 +1058,11 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
                           ),
                         )
                       }
-                    >
-                      {t("canvas.saveCopy")}
-                    </button>
+                    />
                     {promo.variants.length > 1 && (
-                      <button
-                        type="button"
+                      <IconButton
+                        icon={Trash2}
+                        label={msg("removeView")}
                         onClick={() => {
                           const variants = promo.variants.filter((v) => v.id !== version.id);
                           commit({
@@ -938,9 +1070,7 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
                             promo: { ...promo, variants, activeVariantId: variants[0].id },
                           });
                         }}
-                      >
-                        {msg("removeView")}
-                      </button>
+                      />
                     )}
                     <label className="promo-field">
                       {msg("viewName")}

@@ -1,3 +1,4 @@
+import { IconButton } from "../common/IconButton";
 import { AlertCircle, LoaderCircle, RotateCcw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
@@ -16,9 +17,12 @@ export default function CollectionStatus({ loading, error, onRetry, errorTitle }
         <p className="font-medium text-foreground">{errorTitle ?? t("studio.collection.loadError", { defaultValue: "Unable to load this collection" })}</p>
         <p className="mt-1 text-xs text-muted">{t("studio.collection.retryHint", { defaultValue: "Your search is saved. Try loading it again." })}</p>
       </div>
-      <button onClick={onRetry} className="studio-control focus-ring flex h-9 items-center gap-2 rounded-lg px-3 text-sm">
-        <RotateCcw size={14} />{t("studio.collection.retry", { defaultValue: "Try again" })}
-      </button>
+      <IconButton
+        onClick={onRetry}
+        className="studio-control focus-ring flex h-9 items-center gap-2 rounded-lg px-3 text-sm"
+        icon={RotateCcw}
+        label={t("studio.collection.retry", { defaultValue: "Try again" })}
+      />
     </div>
   );
   if (loading) return (

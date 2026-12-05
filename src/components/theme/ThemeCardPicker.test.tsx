@@ -1,26 +1,23 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ThemeCardPicker } from "./ThemeCardPicker";
-import { THEME_CATALOG, getThemeDescription, getThemeName } from "../../lib/themes";
 
 const t = (key: string, options?: { name: string }) =>
-  key === "theme.select" ? `Select ${options?.name} theme` : key;
+  key === "theme.select" ? `Select ${options?.name}` : key;
 
-describe("ThemeCardPicker compact choices", () => {
-  it("keeps all twelve names accessible while moving descriptions into native help", () => {
+describe("appearance choices", () => {
+  it("names both options and marks the active night mode", () => {
     const onSelect = vi.fn();
-    render(<ThemeCardPicker selectedThemeId="pure-light" activeLabel="Active" t={t} compact onSelect={onSelect} />);
-    expect(screen.getAllByRole("button")).toHaveLength(12);
-    for (const theme of THEME_CATALOG) {
-      const name = getThemeName(theme, t);
-      const description = getThemeDescription(theme, t);
-      const choice = screen.getByRole("button", { name: `Select ${name} theme` });
-      expect(choice).toHaveAttribute("title", `${name}\n${description}`);
-      expect(choice).toHaveAttribute("aria-description", description);
-      expect(choice).not.toHaveTextContent(description);
-      expect(choice).toHaveAttribute("aria-pressed", String(theme.id === "pure-light"));
-    }
-    fireEvent.click(screen.getByRole("button", { name: "Select Pure Black theme" }));
-    expect(onSelect).toHaveBeenCalledWith("pure-black", expect.anything());
+    render(<ThemeCardPicker selectedThemeId="pure-black" t={t} onSelect={onSelect} />);
+
+    const choices = within(screen.getByRole("group", { name: "settings.theme" }));
+    expect(choices.getAllByRole("button")).toHaveLength(2);
+    const day = choices.getByRole("button", { name: "Select Day mode", pressed: false });
+    expect(day).toHaveTextContent(/^$/);
+    expect(day).toHaveAttribute("title", "Select Day mode");
+    expect(choices.getByRole("button", { name: "Select Night mode", pressed: true })).toHaveAttribute("title", "Select Night mode");
+
+    fireEvent.click(day);
+    expect(onSelect).toHaveBeenCalledWith("pure-light");
   });
 });

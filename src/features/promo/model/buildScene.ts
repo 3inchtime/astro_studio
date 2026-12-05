@@ -3,25 +3,96 @@ import {
   BoxGeometry,
   BufferGeometry,
   Color,
+  Curve,
   CylinderGeometry,
   ExtrudeGeometry,
   Group,
   LatheGeometry,
+  LineCurve3,
   MathUtils,
   Mesh,
   MeshStandardMaterial,
   Object3D,
+  Path,
+  QuadraticBezierCurve3,
   Shape,
   Texture,
   Vector2,
   Vector3,
 } from "three";
 import type { Material } from "three";
-import { validateParts, type ModelDraft, type ModelPart } from "./types";
+import {
+  DEFAULT_PART_FINISH,
+  TUBE_SIDES,
+  tubeSweepSteps,
+  validateParts,
+  type ModelDraft,
+  type ModelPart,
+} from "./types";
 import { hullGeometry } from "./silhouette";
+// Give each bend the same sampling budget even when it follows a very long straight rail.
+class TubeCenterline extends Curve<Vector3> {
+  constructor(readonly pieces: Curve<Vector3>[]) {
+    super();
+  }
+  private sample(
+    t: number,
+    target: Vector3,
+    method: "getPoint" | "getTangent",
+  ) {
+    const offset = t * this.pieces.length;
+    const index = Math.min(Math.floor(offset), this.pieces.length - 1);
+    return this.pieces[index][method](offset - index, target);
+  }
+  override getPointAt(t: number, target = new Vector3()) {
+    return this.sample(t, target, "getPoint");
+  }
+  override getTangentAt(t: number, target = new Vector3()) {
+    return this.sample(t, target, "getTangent");
+  }
+}
+
+/** Round the centerline corners in draft units, then sweep a circular section along it. */
+function tubeGeometry(
+  tube: NonNullable<ModelPart["tube"]>,
+  dimensions: ModelPart["dimensions"],
+) {
+  const spans = new Vector3(...dimensions);
+  const points = tube.path.map((p) => new Vector3(...p).multiply(spans));
+  const pieces: Curve<Vector3>[] = [];
+  let start = points[0];
+  for (let i = 1; i < points.length - 1; ++i) {
+    const corner = points[i];
+    const incoming = points[i - 1].clone().sub(corner);
+    const outgoing = points[i + 1].clone().sub(corner);
+    const setback = Math.min(
+      incoming.length() * 0.25,
+      outgoing.length() * 0.25,
+      tube.diameter * 1.5,
+    );
+    const before = corner
+      .clone()
+      .addScaledVector(incoming.normalize(), setback);
+    const after = corner.clone().addScaledVector(outgoing.normalize(), setback);
+    pieces.push(new LineCurve3(start, before));
+    pieces.push(new QuadraticBezierCurve3(before, corner, after));
+    start = after;
+  }
+  pieces.push(new LineCurve3(start, points[points.length - 1]));
+  const circle = new Shape();
+  circle.absarc(0, 0, tube.diameter / 2, 0, Math.PI * 2, false);
+  return new ExtrudeGeometry(circle, {
+    extrudePath: new TubeCenterline(pieces),
+    bevelEnabled: false,
+    steps: tubeSweepSteps(points.length),
+    curveSegments: TUBE_SIDES / 2,
+  });
+}
 function primitive(part: ModelPart): BufferGeometry {
   let geometry: BufferGeometry;
   switch (part.kind) {
+    case "tube":
+      return tubeGeometry(part.tube!, part.dimensions);
     case "hull":
       geometry = hullGeometry(part.hull!);
       break;
@@ -33,7 +104,16 @@ function primitive(part: ModelPart): BufferGeometry {
       break;
     case "extrude": {
       const path = new Shape(part.profile.map(([x, y]) => new Vector2(x, y)));
-      geometry = new ExtrudeGeometry(path, { depth: 1, bevelEnabled: false });
+      for (const [x, y, rx, ry] of part.holes ?? []) {
+        const hole = new Path();
+        hole.absellipse(x, y, rx, ry, 0, Math.PI * 2, false, 0);
+        path.holes.push(hole);
+      }
+      geometry = new ExtrudeGeometry(path, {
+        depth: 1,
+        bevelEnabled: false,
+        curveSegments: 12,
+      });
       break;
     }
     case "lathe":
@@ -53,6 +133,15 @@ function primitive(part: ModelPart): BufferGeometry {
   );
   return geometry;
 }
+/** Legacy procedural models retain their original direct lighting. */
+export function usesStudioEnvironment(draft: ModelDraft, content: Object3D) {
+  return draft.source
+    ? content.userData.astroStudioModel?.studioEnvironment !== false
+    : draft.parts.some(
+        (part) => part.metalness !== undefined && part.metalness > 0,
+      );
+}
+
 export function buildGeometry(parts: ModelPart[]) {
   validateParts(parts);
   const root = new Group();
@@ -67,8 +156,8 @@ export function buildGeometry(parts: ModelPart[]) {
     const geometry = primitive(part);
     const material = new MeshStandardMaterial({
       color: new Color(part.color),
-      roughness: 0.66,
-      metalness: 0.08,
+      roughness: part.roughness ?? DEFAULT_PART_FINISH.roughness,
+      metalness: part.metalness ?? DEFAULT_PART_FINISH.metalness,
     });
     for (let i = 0; i < part.repeat; i++) {
       const mesh = new Mesh(geometry, material);

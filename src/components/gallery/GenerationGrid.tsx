@@ -1,6 +1,5 @@
-import { motion } from "framer-motion";
-import { Check, Info } from "lucide-react";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Check, FileImage, Info } from "lucide-react";
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { distributeMasonry } from "./masonryLayout";
 import { useTranslation } from "react-i18next";
 import { toAssetUrl } from "../../lib/api";
@@ -12,6 +11,8 @@ import FavoriteButton from "../favorites/FavoriteButton";
 
 interface GenerationGridProps {
   results: GenerationResult[];
+  inspectedId?: string;
+  showTrashedRecords?: boolean;
   selectedIds?: Set<string>;
   selectionMode?: boolean;
   onToggleSelection?: (id: string) => void;
@@ -28,6 +29,8 @@ interface GenerationGridProps {
 
 export default function GenerationGrid({
   results,
+  inspectedId,
+  showTrashedRecords = false,
   selectedIds,
   selectionMode = false,
   onToggleSelection,
@@ -38,7 +41,7 @@ export default function GenerationGrid({
   onManageFolders,
 }: GenerationGridProps) {
   const { t } = useTranslation();
-  const seenIds = useRef(new Set<string>());
+  const gridId = useId();
   const gridRef = useRef<HTMLDivElement>(null);
   const [gridWidth, setGridWidth] = useState(0);
   useLayoutEffect(() => {
@@ -51,11 +54,30 @@ export default function GenerationGrid({
     observer.observe(element);
     return () => observer.disconnect();
   }, [viewMode]);
-  const columnCount = Math.max(1, Math.floor((gridWidth + 16) / 236));
+  const gap = 16;
+  const minColumnWidth = 232;
+  const columnCount = Math.max(1, Math.floor((gridWidth + gap) / (minColumnWidth + gap)));
   const columns = useMemo(
-    () => distributeMasonry(results, columnCount, (gridWidth - (columnCount - 1) * 16) / columnCount),
+    () => distributeMasonry(results, columnCount, (gridWidth - (columnCount - 1) * gap) / columnCount),
     [results, columnCount, gridWidth],
   );
+  function imageAction(result: GenerationResult) {
+    const selecting = Boolean(selectionMode && onToggleSelection);
+    const label = selecting
+      ? t("studio.collection.selectRecord", { prompt: result.generation.prompt })
+      : `${t("lightbox.preview")} ${result.generation.prompt}`;
+    return {
+      title: label,
+      "aria-pressed": selecting ? selectedIds?.has(result.generation.id) ?? false : undefined,
+      "aria-label": label,
+      onClick: (event: React.MouseEvent<HTMLButtonElement>) => {
+        if (selecting) onToggleSelection?.(result.generation.id);
+        else if (onPreview) onPreview(result, 0, capturePreviewSource(event.currentTarget, result.images[0].id));
+        else onSelect(result);
+      },
+    };
+  }
+
   const selectionControl = (result: GenerationResult, overlay = false) => onToggleSelection && (
     <label className={cn(
       "relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center transition-opacity",
@@ -74,77 +96,81 @@ export default function GenerationGrid({
 
   if (viewMode === "list") {
     return (
-      <div className="space-y-2">
+      <div className="proof-list space-y-2">
         {results.map((result) => {
           const img = result.images[0];
+          if (!img && showTrashedRecords) {
+            return (
+              <article key={result.generation.id} className="proof-list-row proof-file-row" data-inspected={inspectedId === result.generation.id || undefined}>
+                <div className="proof-file-content relative">
+                  <FileImage size={24} aria-hidden="true" />
+                  <span>
+                    <strong>{result.generation.prompt}</strong>
+                    <span className="proof-record-meta">{result.generation.engine}</span>
+                  </span>
+                  <button
+                    type="button"
+                    className="focus-ring grid h-9 w-9 place-items-center rounded-md after:absolute after:inset-0"
+                    aria-label={`${t("gallery.detail")} ${result.generation.prompt}`}
+                    title={t("gallery.detail")}
+                    onClick={() => onSelect(result)}
+                  >
+                    <Info size={16} aria-hidden="true" />
+                  </button>
+                </div>
+              </article>
+            );
+          }
           if (!img) return null;
 
-          const isNew = !seenIds.current.has(img.id);
-          if (isNew) seenIds.current.add(img.id);
-
           return (
-            <motion.article
+            <article
               key={img.id}
-              initial={isNew ? { opacity: 0, y: 6, scale: 0.99 } : false}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              transition={{
-                duration: 0.18,
-                ease: [0.22, 1, 0.36, 1],
-              }}
+              data-inspected={inspectedId === result.generation.id || undefined}
               className={cn(
                 selectedIds?.has(result.generation.id) && "ring-2 ring-primary",
-                "studio-card group grid grid-cols-[104px_minmax(0,1fr)_auto] gap-3 rounded-[8px] p-2.5 hover:studio-card-hover",
+                "proof-list-row group grid grid-cols-[104px_minmax(0,1fr)_auto] gap-3 rounded-[8px] p-2.5 hover:studio-card-hover",
               )}
             >
-              <button
-                type="button"
-                onClick={(event) =>
-                  onPreview
-                    ? onPreview(
-                        result,
-                        0,
-                        capturePreviewSource(event.currentTarget, img.id),
-                      )
-                    : onSelect(result)
-                }
-                aria-label={`${t("lightbox.preview")} ${result.generation.prompt}`}
-                className="focus-ring relative h-[104px] overflow-hidden rounded-[8px] bg-subtle text-left"
-              >
-                <img
-                  data-preview-image-id={img.id}
-                  src={toAssetUrl(img.thumbnail_path || img.file_path)}
-                  alt={result.generation.prompt}
-                  className="h-full w-full object-cover"
-                  decoding="async"
-                  loading="lazy"
-                />
+              <div className="relative h-[104px]">
+                <button
+                  type="button"
+                  {...imageAction(result)}
+                  className="focus-ring block h-full w-full overflow-hidden rounded-[8px] bg-subtle text-left"
+                >
+                  <img
+                    data-preview-image-id={img.id}
+                    src={toAssetUrl(img.thumbnail_path || img.file_path)}
+                    alt={result.generation.prompt}
+                    className="h-full w-full object-cover"
+                    decoding="async"
+                    loading="lazy"
+                  />
+                </button>
                 {result.images.length > 1 && (
-                  <div className="absolute left-2 top-2 rounded-[6px] bg-black/60 px-1.5 py-0.5 text-xs font-medium text-white backdrop-blur-sm">
+                  <div className="pointer-events-none absolute left-2 top-2 rounded-[6px] bg-black/60 px-1.5 py-0.5 text-xs font-medium text-white backdrop-blur-sm">
                     {result.images.length}
                   </div>
                 )}
-              </button>
+              </div>
 
-              <button
-                type="button"
-                onClick={() => onSelect(result)}
-                className="focus-ring min-w-0 rounded-[8px] py-1 text-left"
+              <label
+                htmlFor={`${gridId}-detail-${result.generation.id}`}
+                className="min-w-0 rounded-[8px] py-1 text-left"
               >
-                <p className="line-clamp-2 text-sm font-medium leading-snug text-foreground transition-colors group-hover:text-foreground">
+                <span className="line-clamp-2 text-sm font-medium leading-snug text-foreground transition-colors group-hover:text-foreground">
                   {result.generation.prompt}
-                </p>
-                <div className="mt-3 flex min-w-0 flex-wrap items-center gap-1.5 text-xs text-muted">
-                  <span className="rounded-[6px] bg-subtle px-2 py-0.5">
-                    {result.generation.engine}
+                </span>
+                <span className="proof-record-meta">
+                  <span>{result.generation.engine}</span>
+                  <span>{result.generation.size}</span>
+                  <span>
+                    {showTrashedRecords && result.generation.deleted_at
+                      ? `${t("trash.deletedAt")} ${formatLocalDateTime(result.generation.deleted_at)}`
+                      : formatLocalDateTime(result.generation.created_at)}
                   </span>
-                  <span className="rounded-[6px] bg-subtle px-2 py-0.5">
-                    {result.generation.size}
-                  </span>
-                  <span className="rounded-[6px] bg-subtle px-2 py-0.5">
-                    {formatLocalDateTime(result.generation.created_at)}
-                  </span>
-                </div>
-              </button>
+                </span>
+              </label>
 
               <div className="flex shrink-0 items-start gap-1">
                 {selectionControl(result)}
@@ -166,6 +192,8 @@ export default function GenerationGrid({
                 )}
                 <button
                   type="button"
+                  id={`${gridId}-detail-${result.generation.id}`}
+                  aria-current={inspectedId === result.generation.id || undefined}
                   aria-label={t("gallery.detail")}
                   title={t("gallery.detail")}
                   onClick={() => onSelect(result)}
@@ -174,7 +202,7 @@ export default function GenerationGrid({
                   <Info size={14} />
                 </button>
               </div>
-            </motion.article>
+            </article>
           );
         })}
       </div>
@@ -186,102 +214,92 @@ export default function GenerationGrid({
       {columns.map((column, columnIndex) => (
         <div key={columnIndex} data-gallery-column={columnIndex} className="min-w-0 space-y-4">
           {column.map((result) => {
-        const img = result.images[0];
-        if (!img) return null;
-        const aspectRatio =
-          img.width > 0 && img.height > 0
-            ? `${img.width} / ${img.height}`
-            : "1 / 1";
+            const img = result.images[0];
+            if (!img) return null;
+            const aspectRatio =
+              img.width > 0 && img.height > 0
+                ? `${img.width} / ${img.height}`
+                : "1 / 1";
 
-        const isNew = !seenIds.current.has(img.id);
-        if (isNew) seenIds.current.add(img.id);
-
-        return (
-          <motion.div
-            key={img.id}
-            initial={isNew ? { opacity: 0, y: 6, scale: 0.98 } : false}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-            className={cn(
-              selectedIds?.has(result.generation.id) && "ring-2 ring-primary",
-              "studio-card group overflow-hidden rounded-[12px] hover:studio-card-hover",
-            )}
-          >
-            <div className="relative overflow-hidden">
-              <button
-                type="button"
-                onClick={(event) =>
-                  onPreview
-                    ? onPreview(
-                        result,
-                        0,
-                        capturePreviewSource(event.currentTarget, img.id),
-                      )
-                    : onSelect(result)
-                }
-                aria-label={`${t("lightbox.preview")} ${result.generation.prompt}`}
-                className="focus-ring block h-full w-full cursor-pointer overflow-hidden text-left"
-                style={{ aspectRatio }}
+            return (
+              <article
+                key={img.id}
+                data-inspected={inspectedId === result.generation.id || undefined}
+                className={cn(
+                  selectedIds?.has(result.generation.id) && "ring-2 ring-primary",
+                  "proof-print group",
+                )}
               >
-                <img
-                  data-preview-image-id={img.id}
-                  src={toAssetUrl(img.thumbnail_path || img.file_path)}
-                  alt={result.generation.prompt}
-                  className="h-full w-full object-cover"
-                  decoding="async"
-                  loading="lazy"
-                />
-                {result.images.length > 1 && (
-                  <div className="absolute left-2 top-2 rounded-[6px] bg-black/60 px-1.5 py-0.5 text-xs font-medium text-white backdrop-blur-sm">
-                    {result.images.length}
-                  </div>
-                )}
-              </button>
-              {selectionControl(result, true)}
-              <div className="absolute right-2 top-2 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
-                {favoriteMode !== "hidden" && (
-                  <div
-                    onClick={(e) => e.stopPropagation()}
-                    className={cn(
-                      "focus-ring flex h-8 w-8 items-center justify-center rounded-[8px] bg-black/65 text-white backdrop-blur-sm transition-all hover:bg-black/75 hover:text-white",
-                      favoriteMode === "manage"
-                        ? "opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100"
-                        : "",
-                    )}
+                <div className="relative overflow-hidden">
+                  <button
+                    type="button"
+                    {...imageAction(result)}
+                    className="proof-image focus-ring block h-full w-full cursor-pointer overflow-hidden text-left"
+                    style={{ aspectRatio }}
                   >
-                    <FavoriteButton
-                      imageId={img.id}
-                      size={14}
-                      className="text-white hover:bg-transparent hover:text-white"
-                      onClick={
-                        favoriteMode === "manage"
-                          ? () => onManageFolders?.(img.id)
-                          : undefined
-                      }
+                    <img
+                      data-preview-image-id={img.id}
+                      src={toAssetUrl(img.thumbnail_path || img.file_path)}
+                      alt={result.generation.prompt}
+                      className="h-full w-full object-cover"
+                      decoding="async"
+                      loading="lazy"
                     />
+                  </button>
+                  {result.images.length > 1 && (
+                    <div className="pointer-events-none absolute left-2 top-2 rounded-[6px] bg-black/60 px-1.5 py-0.5 text-xs font-medium text-white backdrop-blur-sm">
+                      {result.images.length}
+                    </div>
+                  )}
+                  {selectionControl(result, true)}
+                  <div className="absolute right-2 top-2 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+                    {favoriteMode !== "hidden" && (
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className={cn(
+                          "focus-ring flex h-8 w-8 items-center justify-center rounded-[8px] bg-black/65 text-white backdrop-blur-sm transition-colors hover:bg-black/75 hover:text-white",
+                          favoriteMode === "manage"
+                            ? "opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100"
+                            : "",
+                        )}
+                      >
+                        <FavoriteButton
+                          imageId={img.id}
+                          size={14}
+                          className="text-white hover:bg-transparent hover:text-white"
+                          onClick={favoriteMode === "manage" ? () => onManageFolders?.(img.id) : undefined}
+                        />
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      id={`${gridId}-detail-${result.generation.id}`}
+                      aria-current={inspectedId === result.generation.id || undefined}
+                      aria-label={t("gallery.detail")}
+                      title={t("gallery.detail")}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onSelect(result);
+                      }}
+                      className="focus-ring flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] bg-black/65 text-white backdrop-blur-sm transition-colors hover:bg-black/75 hover:text-white"
+                    >
+                      <Info size={14} />
+                    </button>
                   </div>
-                )}
-                <button
-                  type="button"
-                  aria-label={t("gallery.detail")}
-                  title={t("gallery.detail")}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onSelect(result);
-                  }}
-                  className="focus-ring flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] bg-black/65 text-white backdrop-blur-sm transition-all hover:bg-black/75 hover:text-white"
-                >
-                  <Info size={14} />
-                </button>
-              </div>
-            </div>
-            <div className="px-3 py-2.5">
-              <p className="line-clamp-1 text-xs leading-snug text-foreground">
-                {result.generation.prompt}
-              </p>
-            </div>
-          </motion.div>
-        );
+                </div>
+                <label htmlFor={`${gridId}-detail-${result.generation.id}`} className="proof-print-caption">
+                  <span className="block truncate text-sm font-medium">{result.generation.prompt}</span>
+                  <span className="proof-print-meta">
+                    <span className="truncate">{result.generation.engine}</span>
+                    <span>
+                      {img.width > 0 && img.height > 0
+                        ? `${img.width} × ${img.height}`
+                        : result.generation.size}
+                    </span>
+                  </span>
+                </label>
+              </article>
+            );
           })}
         </div>
       ))}

@@ -59,6 +59,19 @@ function buildResult(
 }
 
 describe("GenerationGrid", () => {
+  it("opens deleted records without an image while leaving them out of image batch selection", () => {
+    const result = { ...buildResult("failed", 0, 0), images: [] };
+    const inspect = vi.fn();
+    const { rerender } = render(
+      <GenerationGrid results={[result]} onSelect={inspect} viewMode="list" showTrashedRecords selectionMode onToggleSelection={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Prompt failed/ }));
+    expect(inspect).toHaveBeenCalledWith(result);
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    rerender(<GenerationGrid results={[result]} onSelect={inspect} viewMode="list" />);
+    expect(screen.queryByText(result.generation.prompt)).not.toBeInTheDocument();
+  });
+
   it("fills the available width with explicit masonry columns", () => {
     const { container } = render(<GenerationGrid results={Array.from({ length: 6 }, (_, i) => buildResult(String(i), 1024, 1024))} onSelect={vi.fn()} />);
     const grid = container.firstElementChild;
@@ -142,6 +155,20 @@ describe("GenerationGrid", () => {
     expect(onToggleSelection).toHaveBeenCalledWith("generation-wide");
     expect(onSelect).not.toHaveBeenCalled();
     expect(onPreview).not.toHaveBeenCalled();
+  });
+
+  it.each(["list", "masonry"] as const)("toggles a record from its image while selecting in %s view", (viewMode) => {
+    const toggle = vi.fn();
+    const preview = vi.fn();
+    render(<GenerationGrid
+      results={[buildResult("wide", 1536, 1024)]} viewMode={viewMode} selectionMode
+      selectedIds={new Set()} onToggleSelection={toggle} onSelect={vi.fn()} onPreview={preview}
+    />);
+    const imageButton = screen.getByRole("button", { name: "studio.collection.selectRecord" });
+    expect(imageButton).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(imageButton);
+    expect(toggle).toHaveBeenCalledWith("generation-wide");
+    expect(preview).not.toHaveBeenCalled();
   });
 
   it("keeps image controls quiet until interaction while preserving a full keyboard checkbox target", () => {

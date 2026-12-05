@@ -1,3 +1,4 @@
+import { IconButton } from "../components/common/IconButton";
 import { useCollectionPages } from "../features/collections/useCollectionPages";
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { AnimatePresence } from "framer-motion";
@@ -8,7 +9,7 @@ import {
   Image as ImageIcon,
   MessageSquareText,
   Search,
-  Trash2,
+  Trash2, Check, RotateCcw,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
@@ -17,7 +18,7 @@ import {
 } from "../lib/api";
 import { buildEditSource, savePendingEditSources } from "../lib/editSources";
 import { getPromptFolderDisplayName } from "../lib/promptFolders";
-import { cn, formatLocalDateTime } from "../lib/utils";
+import { formatLocalDateTime } from "../lib/utils";
 import { useUIStore, type PreviewSource } from "../lib/store";
 import { useFolders } from "../hooks/useFolders";
 import { usePromptFolders } from "../hooks/usePromptFolders";
@@ -27,6 +28,7 @@ import FolderSelector from "../components/favorites/FolderSelector";
 import PromptFolderSelector from "../components/favorites/PromptFolderSelector";
 import ConfirmDialog from "../components/common/ConfirmDialog";
 import CollectionStatus from "../components/gallery/CollectionStatus";
+import CollectionHeading from "../components/gallery/CollectionHeading";
 import EmptyCollectionState from "../components/gallery/EmptyCollectionState";
 import GenerationDetailPanel from "../components/gallery/GenerationDetailPanel";
 import CollectionSelectionButton from "../components/gallery/CollectionSelectionButton";
@@ -76,6 +78,7 @@ export default function FavoritesPage() {
     null,
   );
   const appliedImageSearch = useRef({ query: "", folderId: "" });
+  const appliedPromptSearch = useRef({ query: "", folderId: "" });
   const promptFavoritesRequestIdRef = useRef(0);
   const {
     lightbox,
@@ -118,10 +121,9 @@ export default function FavoritesPage() {
       setIsLoadingPrompts(true);
       setPromptLoadError(false);
       try {
-        const favorites = await getPromptFavorites(
-          (query ?? promptQuery).trim() || undefined,
-          (folderId ?? selectedPromptFolderId) || undefined,
-        );
+        const search = { query: (query ?? promptQuery).trim(), folderId: folderId ?? selectedPromptFolderId };
+        appliedPromptSearch.current = search;
+        const favorites = await getPromptFavorites(search.query || undefined, search.folderId || undefined);
         if (requestId !== promptFavoritesRequestIdRef.current) return;
         setPromptFavorites(favorites);
       } catch {
@@ -159,6 +161,19 @@ export default function FavoritesPage() {
 
     setSelectedPromptFolderId(folderId);
     loadPromptFavorites(promptQuery, folderId).catch(() => {});
+  }
+
+  function resetSearch() {
+    clearSelection();
+    if (activeKind === "images") {
+      setImageQuery("");
+      setSelectedImageFolderId("");
+      void loadImageFavorites(1, "", "");
+    } else {
+      setPromptQuery("");
+      setSelectedPromptFolderId("");
+      void loadPromptFavorites("", "");
+    }
   }
 
   function handleDeletedImage(id: string) {
@@ -245,6 +260,8 @@ export default function FavoritesPage() {
     activeKind === "images" ? selectedImageFolderId : selectedPromptFolderId;
   const activeFolders = activeKind === "images" ? folders : promptFolders;
   const activeQuery = activeKind === "images" ? imageQuery : promptQuery;
+  const appliedSearch = activeKind === "images" ? appliedImageSearch.current : appliedPromptSearch.current;
+  const filtered = Boolean(appliedSearch.query.trim() || appliedSearch.folderId);
   const hasMoreImages = imageResults.length < imageTotal;
   const loadMoreImagesRef = useInfiniteScroll({
     enabled: activeKind === "images" && !imageLoadError && !lightbox,
@@ -261,131 +278,86 @@ export default function FavoritesPage() {
   });
 
   return (
-    <div className="flex h-full overflow-hidden bg-background">
+    <div className="proof-page flex h-full overflow-hidden">
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="studio-toolbar flex flex-col gap-3 px-6 py-4 xl:flex-row xl:items-center xl:justify-between">
-          <div className="flex min-w-0 flex-wrap items-center gap-3">
-            <h2 className="text-[20px] font-semibold text-foreground tracking-tight">
-              {t("favorites.title")}
-            </h2>
-            {activeTotal > 0 && (
-              <span className="rounded-[6px] bg-subtle px-2 py-0.5 text-xs font-medium text-muted tabular-nums">
-                {activeTotal}
-              </span>
-            )}
-            <div className="studio-control flex rounded-[8px] p-0.5">
-              <button
+        <form className="shrink-0" role="search" aria-label={t("favorites.title")}
+          onSubmit={(event) => { event.preventDefault(); handleSearch(); }}>
+          <CollectionHeading title={t("favorites.title")} total={activeTotal} navigation={
+            <div className="proof-tabs proof-favorite-switch" role="group" aria-label={t("favorites.title")}>
+              <IconButton
+                type="button"
                 aria-pressed={activeKind === "images"}
-                onClick={() => { setSelectedImage(null); setActiveKind("images"); }}
-                className={`focus-ring flex h-7 cursor-pointer items-center gap-1.5 rounded-[6px] px-2.5 text-xs font-medium transition-colors ${
-                  activeKind === "images"
-                    ? "bg-surface text-foreground shadow-sm"
-                    : "text-muted hover:text-foreground"
-                }`}
-              >
-                <ImageIcon size={13} />
-                {t("favorites.imagesTab")}
-              </button>
-              <button
-                aria-pressed={activeKind === "prompts"}
-                onClick={() => { setSelectedImage(null); setActiveKind("prompts"); }}
-                className={`focus-ring flex h-7 cursor-pointer items-center gap-1.5 rounded-[6px] px-2.5 text-xs font-medium transition-colors ${
-                  activeKind === "prompts"
-                    ? "bg-surface text-foreground shadow-sm"
-                    : "text-muted hover:text-foreground"
-                }`}
-              >
-                <MessageSquareText size={13} />
-                {t("favorites.promptsTab")}
-              </button>
-            </div>
-          </div>
-
-          <div className="flex w-full min-w-0 items-center gap-2 xl:w-auto">
-            {activeKind === "images" && <CollectionSelectionButton
-              active={selecting}
-              disabled={!displayedResults.length}
-              onClick={() => selecting ? clearSelection() : setSelectionMode(true)}
-            />}
-            {activeKind === "images" && (
-              <ViewModeToggle
-                value={imageViewMode}
-                onChange={setImageViewMode}
-              />
-            )}
-
-            <div className="relative min-w-0 flex-1 xl:flex-none">
-              <Folder
-                size={13}
-                className={cn(
-                  "pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 transition-colors",
-                  activeFolderId ? "text-primary" : "text-muted",
-                )}
-                strokeWidth={2}
-              />
-              <select
-                value={activeFolderId}
-                onChange={(event) =>
-                  handleFolderFilterChange(event.target.value)
-                }
-                className={cn(
-                  "select-control studio-input focus-ring h-9 w-full rounded-[8px] pl-7 pr-8 text-xs font-medium xl:w-44",
-                  activeFolderId
-                    ? "border-primary/20 bg-surface text-foreground shadow-[0_10px_24px_rgba(79,106,255,0.08)]"
-                    : "border-border-subtle bg-subtle/55 text-muted hover:border-border hover:bg-surface/92 hover:text-foreground",
-                )}
-                title={t("favorites.folderFilter")}
-                aria-label={t("favorites.folderFilter")}
-              >
-                <option value="">
-                  {activeKind === "images"
-                    ? t("favorites.allFolders")
-                    : t("favorites.allPromptFolders")}
-                </option>
-                {activeFolders.map((folder) => (
-                  <option key={folder.id} value={folder.id}>
-                    {activeKind === "prompts"
-                      ? getPromptFolderDisplayName(folder)
-                      : folder.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="relative min-w-0 flex-1 xl:flex-none">
-              <Search
-                size={13}
-                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted"
-                strokeWidth={2}
-              />
-              <input
-                aria-label={activeKind === "images" ? t("favorites.search") : t("favorites.searchPrompts")}
-                value={activeQuery}
-                onChange={(event) =>
-                  activeKind === "images"
-                    ? setImageQuery(event.target.value)
-                    : setPromptQuery(event.target.value)
-                }
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") handleSearch();
+                className="focus-ring"
+                onClick={() => {
+                  setSelectedImage(null);
+                  setActiveKind("images");
                 }}
-                placeholder={
-                  activeKind === "images"
-                    ? t("favorites.search")
-                    : t("favorites.searchPrompts")
-                }
-                className="studio-input focus-ring h-9 w-full rounded-[8px] pl-7 pr-3 text-sm placeholder:text-muted xl:w-52"
+                icon={ImageIcon}
+                label={t("favorites.imagesTab")}
+              />
+              <IconButton
+                type="button"
+                aria-pressed={activeKind === "prompts"}
+                className="focus-ring"
+                onClick={() => {
+                  setSelectedImage(null);
+                  setActiveKind("prompts");
+                }}
+                icon={MessageSquareText}
+                label={t("favorites.promptsTab")}
               />
             </div>
+          } actions={activeKind === "images" && <>
+            <CollectionSelectionButton
+              active={selecting}
+              disabled={!displayedResults.length && !selecting}
+              onClick={() => selecting ? clearSelection() : setSelectionMode(true)}
+            />
+            <ViewModeToggle value={imageViewMode} onChange={setImageViewMode} />
+          </>} />
+          <div className="proof-tools flex flex-wrap items-center">
+            <label className="proof-filter">
+              <Folder size={15} />
+              <select value={activeFolderId} onChange={(event) => handleFolderFilterChange(event.target.value)}
+                className="select-control studio-input focus-ring" aria-label={t("favorites.folderFilter")}>
+                <option value="">{t(activeKind === "images" ? "favorites.allFolders" : "favorites.allPromptFolders")}</option>
+                {activeFolders.map((folder) => <option key={folder.id} value={folder.id}>
+                  {activeKind === "prompts" ? getPromptFolderDisplayName(folder) : folder.name}
+                </option>)}
+              </select>
+            </label>
+            <label className="proof-search">
+              <Search size={15} />
+              <input aria-label={t(activeKind === "images" ? "favorites.search" : "favorites.searchPrompts")}
+                value={activeQuery} onChange={(event) => activeKind === "images" ? setImageQuery(event.target.value) : setPromptQuery(event.target.value)}
+                placeholder={t(activeKind === "images" ? "favorites.search" : "favorites.searchPrompts")}
+                onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); handleSearch(); } }}
+                className="studio-input focus-ring" />
+            </label>
+            <button
+              type="submit"
+              aria-label={t(activeKind === "images" ? "favorites.search" : "favorites.searchPrompts")}
+              title={t(activeKind === "images" ? "favorites.search" : "favorites.searchPrompts")}
+              className="proof-submit studio-control focus-ring"
+            >
+              <Search size={15} />
+            </button>
+            {filtered && <IconButton
+              type="button"
+              className="proof-reset focus-ring"
+              onClick={resetSearch}
+              icon={RotateCcw}
+              label={t("gallery.resetFilters")}
+            />}
           </div>
-        </div>
+        </form>
 
         {activeKind === "images" && <CollectionBatchActions selectionMode={selectionMode} rows={displayedResults} selectedIds={selection.selectedIds} onSelectLoaded={selection.selectLoaded} onClear={clearSelection} onSucceeded={(ids, kind) => {
           selection.remove(ids);
           if (kind === "delete") ids.forEach(handleDeletedImage);
           else void reloadFolders();
         }} />}
-        <div className="flex-1 overflow-y-auto p-5">
+        <div className="proof-scroll">
           {activeKind === "prompts" && promptCopyError && <p role="alert" className="mb-4 text-sm text-error">{promptCopyError}</p>}
           <CollectionStatus
             loading={activeKind === "images" ? isLoadingImages : isLoadingPrompts}
@@ -396,12 +368,14 @@ export default function FavoritesPage() {
             <>
               {displayedResults.length === 0 ? (!isLoadingImages && !imageLoadError && (
                 <EmptyCollectionState
+                  filtered={filtered}
                   title={t("favorites.noImages")}
                   subtitle={t("favorites.emptyHint")}
                 />
               )) : (
                 <GenerationGrid
                   results={displayedResults}
+                  inspectedId={selectedImage?.generation.id}
                   selectedIds={selection.selectedIds}
                   selectionMode={selecting}
                   onToggleSelection={selection.toggle}
@@ -415,6 +389,7 @@ export default function FavoritesPage() {
           ) : (!isLoadingPrompts && !promptLoadError && (
             <PromptFavoritesList
               favorites={promptFavorites}
+              filtered={filtered}
               copiedPromptId={copiedPromptId}
               onCopy={(favorite) => void handleCopyPrompt(favorite)}
               onManageFolders={setPromptFolderSelectorFavoriteId}
@@ -483,6 +458,7 @@ export default function FavoritesPage() {
 
 interface PromptFavoritesListProps {
   favorites: PromptFavorite[];
+  filtered: boolean;
   copiedPromptId: string | null;
   onCopy: (favorite: PromptFavorite) => void;
   onManageFolders: (favoriteId: string) => void;
@@ -491,6 +467,7 @@ interface PromptFavoritesListProps {
 
 function PromptFavoritesList({
   favorites,
+  filtered,
   copiedPromptId,
   onCopy,
   onManageFolders,
@@ -501,6 +478,8 @@ function PromptFavoritesList({
   if (favorites.length === 0) {
     return (
       <EmptyCollectionState
+        icon={MessageSquareText}
+        filtered={filtered}
         title={t("favorites.noPrompts")}
         subtitle={t("favorites.promptEmptyHint")}
       />
@@ -508,35 +487,33 @@ function PromptFavoritesList({
   }
 
   return (
-    <div className="grid gap-3 xl:grid-cols-2">
+    <div className="prompt-ledger">
       {favorites.map((favorite) => (
-        <article key={favorite.id} className="studio-card rounded-[12px] p-5">
-          <p className="max-h-36 overflow-hidden whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
+        <article key={favorite.id} className="prompt-record">
+          <p className="prompt-record-text">
             {favorite.prompt}
           </p>
 
-          <div className="mt-4 flex items-center justify-between gap-3">
+          <div className="prompt-record-tools">
             <span className="min-w-0 truncate text-xs text-muted">
               {formatLocalDateTime(favorite.updated_at)}
             </span>
 
             <div className="flex shrink-0 items-center gap-1">
-              <button
+              <IconButton
                 onClick={() => onCopy(favorite)}
                 className="studio-control-subtle focus-ring flex h-8 items-center gap-1.5 rounded-[8px] px-2 text-xs font-medium hover:bg-subtle hover:text-foreground"
-              >
-                <Copy size={13} />
-                {copiedPromptId === favorite.id
-                  ? t("favorites.copiedPrompt")
-                  : t("favorites.copyPrompt")}
-              </button>
-              <button
+                icon={copiedPromptId === favorite.id ? Check : Copy}
+                label={
+                  copiedPromptId === favorite.id ? t("favorites.copiedPrompt") : t("favorites.copyPrompt")
+                }
+              />
+              <IconButton
                 onClick={() => onManageFolders(favorite.id)}
                 className="studio-control-subtle focus-ring flex h-8 items-center gap-1.5 rounded-[8px] px-2 text-xs font-medium hover:bg-subtle hover:text-foreground"
-              >
-                <Folder size={13} />
-                {t("favorites.manageFolders")}
-              </button>
+                icon={Folder}
+                label={t("favorites.manageFolders")}
+              />
               <button
                 onClick={() => onDelete(favorite.id)}
                 className="studio-control-subtle focus-ring flex h-8 w-8 items-center justify-center rounded-[8px] text-muted transition-colors hover:bg-error/6 hover:text-error"

@@ -130,8 +130,8 @@ describe("ModelSettingsPanel provider profiles", () => {
     expect(screen.getByText("settings.providers")).toBeInTheDocument();
     expect(screen.getByText("settings.imageGenerationConfig")).toBeInTheDocument();
     expect(screen.getAllByText("settings.providerName").length).toBeGreaterThan(0);
-    expect(screen.getByRole("button", { name: "Select OpenAI Official provider" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByRole("button", { name: "Select Company Gateway provider" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "OpenAI Official" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Company Gateway" })).toHaveAttribute("aria-pressed", "false");
     expect(screen.queryByRole("button", { name: "Use Company Gateway provider" })).not.toBeInTheDocument();
     expect(screen.getByDisplayValue("OpenAI Official")).toBeInTheDocument();
     expect(screen.getByDisplayValue("https://api.openai.com/v1")).toBeInTheDocument();
@@ -141,11 +141,11 @@ describe("ModelSettingsPanel provider profiles", () => {
     renderPanel();
 
     expect(screen.getByText("settings.imageGenerationConfig")).toBeInTheDocument();
-    expect(screen.getByText("settings.promptOptimizationConfig")).toBeInTheDocument();
+    expect(screen.getByText("settings.llm.servicesHeading")).toBeInTheDocument();
     expect(screen.queryByText("settings.currentModel")).not.toBeInTheDocument();
     expect(screen.queryByText("settings.providerWorkspace")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "settings.newProvider" })).toBeInTheDocument();
-    expect(screen.getByText("settings.optimizationService")).toBeInTheDocument();
+    expect(screen.getByText("settings.llm.savedServices")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "settings.addOptimizationService" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "settings.cancelEdit" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "settings.saveProvider" })).toBeEnabled();
@@ -159,8 +159,8 @@ describe("ModelSettingsPanel provider profiles", () => {
       expect(screen.getAllByText("Prompt Helper").length).toBeGreaterThan(0);
     });
     expect(screen.getByLabelText("settings.llm.formModel")).toHaveValue("gpt-4o");
-    expect(screen.getByText("settings.llm.disabled")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "settings.llm.activate" })).toBeInTheDocument();
+    expect(screen.getByText("settings.llm.optimizerOff")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "settings.llm.enableOptimizer" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "settings.llm.saveConfig" })).toBeEnabled();
     expect(screen.queryByRole("button", { name: "settings.llm.save" })).not.toBeInTheDocument();
   });
@@ -176,7 +176,7 @@ describe("ModelSettingsPanel provider profiles", () => {
       target: { value: "Prompt Helper Active" },
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "settings.llm.activate" }));
+    fireEvent.click(screen.getByRole("button", { name: "settings.llm.enableOptimizer" }));
     await waitFor(() => {
       expect(apiMocks.saveLlmConfigs).toHaveBeenCalledWith([
         expect.objectContaining({
@@ -196,8 +196,8 @@ describe("ModelSettingsPanel provider profiles", () => {
     });
 
     expect(screen.getByRole("button", { name: "settings.llm.saveConfig" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "settings.llm.deactivate" })).toBeInTheDocument();
-    expect(screen.getByText("settings.llm.enabled")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "settings.llm.disableOptimizer" })).toBeInTheDocument();
+    expect(screen.getByText("settings.llm.optimizerOn")).toBeInTheDocument();
   });
 
   it("routes provider actions through callbacks", () => {

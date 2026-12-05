@@ -58,5 +58,7 @@
   "version": "버전",
   "softness": "브러시 부드러움",
   "previewMask": "누끼 미리보기",
-  "unavailable": "사용할 수 없음"
+  "unavailable": "사용할 수 없음",
+  "choosePhoto": "사진 선택",
+  "openCamera": "카메라 열기"
 }

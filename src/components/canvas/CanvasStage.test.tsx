@@ -1077,7 +1077,9 @@ describe("CanvasStage", () => {
     expect(idle).toHaveAttribute("data-stroke", "rgba(128,128,128,0.5)");
     expect(idle).not.toHaveAttribute("data-dash");
     view.rerender(<CanvasStage {...props} frameEditing />);
-    expect(konvaNodeByName("canvas-generation-frame")).toHaveAttribute("data-stroke", "#4f6aff");
+    const editing = konvaNodeByName("canvas-generation-frame")!;
+    expect(editing).not.toHaveAttribute("data-stroke", "rgba(128,128,128,0.5)");
+    expect(editing).toHaveAttribute("data-dash", "[6,4]");
     expect(callbacks.onViewportChange).not.toHaveBeenCalled();
   });
 

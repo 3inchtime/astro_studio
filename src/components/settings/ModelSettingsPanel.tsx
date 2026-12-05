@@ -1,5 +1,7 @@
+import { Check, Circle, CircleCheck, Eye, EyeOff, Globe, KeyRound, Plus, Route, Save, SquarePen, Trash2, X } from "lucide-react";
+import { IconButton } from "../common/IconButton";
 import { motion } from "framer-motion";
-import { Check, Eye, EyeOff, Plus, Trash2, X } from "lucide-react";
+
 import type { TFunction } from "i18next";
 import type {
   EndpointMode,
@@ -76,6 +78,33 @@ export function ModelSettingsPanel({
   const selectedProvider =
     providerState.profiles.find((provider) => provider.id === selectedProviderId) ??
     providerState.profiles[0];
+  const modelPicker = (
+    <div className="settings-model-picker">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="text-base font-semibold">{t("settings.imageGenerationConfig")}</h3>
+        <IconButton
+          icon={modelSaved ? Check : Save}
+          label={t(modelSaved ? "settings.saved" : "settings.saveModel")}
+          onClick={onSaveModel}
+          className="studio-control focus-ring studio-button"
+        />
+      </div>
+      <div className="settings-model-list" role="group" aria-label={t("settings.imageGenerationConfig")}>
+        {IMAGE_MODEL_CATALOG.map((entry) => (
+          <div key={entry.id} className="settings-model-choice relative" data-selected={imageModel === entry.id}>
+            <span>{entry.label}</span>
+            <IconButton
+              icon={imageModel === entry.id ? CircleCheck : Circle}
+              label={entry.label}
+              aria-pressed={imageModel === entry.id}
+              onClick={() => onSelectImageModel(entry.id)}
+              className="settings-row-action"
+            />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
   if (!selectedProvider) {
     return (
       <motion.div
@@ -99,87 +128,34 @@ export function ModelSettingsPanel({
             animate="visible"
             className="border-b border-border-subtle pb-6"
           >
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <h3 className="text-base font-semibold leading-tight text-foreground">
-                {t("settings.imageGenerationConfig")}
-              </h3>
-              <motion.button
-                type="button"
-                onClick={onSaveModel}
-                    className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-primary/20 bg-surface px-3 text-sm font-medium text-foreground transition-colors hover:border-primary/35 hover:bg-subtle"
-              >
-                {modelSaved ? (
-                  <>
-                    <Check size={13} className="text-success" />
-                    <span className="text-success">{t("settings.saved")}</span>
-                  </>
-                ) : (
-                  t("settings.saveModel")
-                )}
-              </motion.button>
-            </div>
-
-            <div className="grid gap-4">
-              <div className="grid gap-2 sm:grid-cols-3">
-                {IMAGE_MODEL_CATALOG.map((entry) => {
-                  const active = imageModel === entry.id;
-
-                  return (
-                    <button
-                      key={entry.id}
-                      type="button"
-                      aria-pressed={active}
-                      aria-label={`Select ${entry.label} model`}
-                      title={entry.label}
-                      onClick={() => onSelectImageModel(entry.id)}
-                      className={`group flex min-h-9 min-w-0 items-center gap-2 rounded-lg border px-3 py-2 text-left transition-colors ${
-                        active
-                          ? "border-primary bg-surface"
-                          : "border-border-subtle bg-subtle/15 hover:border-border hover:bg-subtle/35"
-                      }`}
-                    >
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-xs font-medium text-foreground">{entry.label}</span>
-                      </span>
-                      <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors ${
-                        active
-                          ? "border-transparent bg-transparent text-primary"
-                          : "border-border-subtle text-transparent group-hover:border-border"
-                      }`}>
-                        <Check size={12} strokeWidth={3} />
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="grid gap-4 xl:grid-cols-[240px_minmax(0,1fr)] xl:items-stretch">
-                <div className="space-y-3 border-border-subtle xl:border-r xl:pr-4">
+            {modelPicker}
+            <div>
+              <div className="settings-provider-layout">
+                <div className="settings-provider-index space-y-3">
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <h4 className="text-sm font-semibold text-foreground">{t("settings.providers")}</h4>
                       <p className="mt-1 text-xs leading-relaxed text-muted">{t("settings.providersDesc")}</p>
                     </div>
-                    <button
-                      type="button"
+                    <IconButton
+                      icon={Plus}
+                      label={t("settings.newProvider")}
                       onClick={onCreateProvider}
-                      aria-label={t("settings.newProvider")}
                       className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border-subtle bg-surface text-muted transition-colors hover:border-border hover:text-foreground"
-                    >
-                      <Plus size={14} />
-                    </button>
+                    />
                   </div>
                 </div>
 
                 <div className="flex min-h-[220px] flex-col items-center justify-center rounded-[12px] border border-dashed border-border-subtle bg-surface text-center">
                   <p className="text-xs text-muted">{t("settings.providersDesc")}</p>
                   <motion.button
+                    aria-label={t("settings.newProvider")}
+                    title={t("settings.newProvider")}
                     type="button"
                     onClick={onCreateProvider}
-                            className="mt-3 flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-primary/20 bg-surface px-4 text-sm disabled:cursor-not-allowed disabled:opacity-50 font-medium text-foreground transition-colors hover:border-primary/35 hover:bg-subtle"
+                    className="mt-3 flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-primary/20 bg-surface px-4 text-sm disabled:cursor-not-allowed disabled:opacity-50 font-medium text-foreground transition-colors hover:border-primary/35 hover:bg-subtle"
                   >
-                    <Plus size={13} />
-                    {t("settings.newProvider")}
+                    <Plus size={17} aria-hidden="true" />
                   </motion.button>
                 </div>
               </div>
@@ -228,75 +204,21 @@ export function ModelSettingsPanel({
           animate="visible"
           className="border-b border-border-subtle pb-6"
         >
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <h3 className="text-base font-semibold leading-tight text-foreground">
-              {t("settings.imageGenerationConfig")}
-            </h3>
-            <motion.button
-              type="button"
-              onClick={onSaveModel}
-                className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-primary/20 bg-surface px-3 text-sm font-medium text-foreground transition-colors hover:border-primary/35 hover:bg-subtle"
-            >
-              {modelSaved ? (
-                <>
-                  <Check size={13} className="text-success" />
-                  <span className="text-success">{t("settings.saved")}</span>
-                </>
-              ) : (
-                t("settings.saveModel")
-              )}
-            </motion.button>
-          </div>
-
-          <div className="grid gap-4">
-            <div className="grid gap-2 sm:grid-cols-3">
-                {IMAGE_MODEL_CATALOG.map((entry) => {
-                  const active = imageModel === entry.id;
-
-                  return (
-                    <button
-                      key={entry.id}
-                      type="button"
-                      aria-pressed={active}
-                      aria-label={`Select ${entry.label} model`}
-                      title={entry.label}
-                      onClick={() => onSelectImageModel(entry.id)}
-                      className={`group flex min-h-9 min-w-0 items-center gap-2 rounded-lg border px-3 py-2 text-left transition-colors ${
-                        active
-                          ? "border-primary bg-surface"
-                          : "border-border-subtle bg-subtle/15 hover:border-border hover:bg-subtle/35"
-                      }`}
-                    >
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-xs font-medium text-foreground">{entry.label}</span>
-                      </span>
-                      <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors ${
-                        active
-                          ? "border-transparent bg-transparent text-primary"
-                          : "border-border-subtle text-transparent group-hover:border-border"
-                      }`}>
-                        <Check size={12} strokeWidth={3} />
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-            <div className="grid gap-4 xl:grid-cols-[240px_minmax(0,1fr)] xl:items-stretch">
-              <div className="space-y-3 border-border-subtle xl:border-r xl:pr-4">
+          {modelPicker}
+          <div>
+            <div className="settings-provider-layout">
+              <div className="settings-provider-index space-y-3">
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <h4 className="text-sm font-semibold text-foreground">{t("settings.providers")}</h4>
                     <p className="mt-1 text-xs leading-relaxed text-muted">{t("settings.providersDesc")}</p>
                   </div>
-                  <button
-                    type="button"
+                  <IconButton
+                    icon={Plus}
+                    label={t("settings.newProvider")}
                     onClick={onCreateProvider}
-                    aria-label={t("settings.newProvider")}
                     className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border-subtle bg-surface text-muted transition-colors hover:border-border hover:text-foreground"
-                  >
-                    <Plus size={14} />
-                  </button>
+                  />
                 </div>
                 <div className="space-y-2">
                   {providerState.profiles.map((provider) => {
@@ -306,18 +228,7 @@ export function ModelSettingsPanel({
                     return (
                       <div
                         key={provider.id}
-                        role="button"
-                        tabIndex={0}
-                        aria-label={`Select ${provider.name} provider`}
-                        aria-pressed={selected}
-                        onClick={() => onSelectProvider(provider.id)}
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter" || event.key === " ") {
-                            event.preventDefault();
-                            onSelectProvider(provider.id);
-                          }
-                        }}
-                        className={`rounded-lg border p-2.5 text-left transition-colors ${
+                        className={`relative rounded-lg border p-2.5 text-left transition-colors ${
                           selected
                             ? "border-primary bg-surface"
                             : "border-border-subtle bg-surface hover:border-border hover:bg-subtle/25"
@@ -331,11 +242,13 @@ export function ModelSettingsPanel({
                             </p>
                           </div>
                           <div className="flex shrink-0 items-center gap-1.5">
-                            {selected && (
-                              <span className="flex h-5 w-5 items-center justify-center rounded-full border border-transparent bg-transparent text-primary">
-                                <Check size={12} strokeWidth={3} />
-                              </span>
-                            )}
+                            <IconButton
+                              icon={selected ? CircleCheck : SquarePen}
+                              label={provider.name}
+                              aria-pressed={selected}
+                              onClick={() => onSelectProvider(provider.id)}
+                              className="settings-row-action"
+                            />
                             {active && (
                               <span className="rounded-[6px] border border-transparent bg-surface px-1.5 py-0.5 text-xs font-medium text-primary">
                                 {t("settings.activeProvider")}
@@ -381,13 +294,24 @@ export function ModelSettingsPanel({
                         onClick={() => onShowKeyChange(!showKey)}
                         title={showKey ? t("settings.hideKey") : t("settings.showKey")}
                         aria-label={showKey ? t("settings.hideKey") : t("settings.showKey")}
-                        className="absolute right-2.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-[6px] text-muted transition-colors hover:bg-subtle hover:text-muted"
+                        className="absolute right-0.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-[6px] text-muted transition-colors hover:bg-subtle hover:text-muted"
                       >
                         {showKey ? <EyeOff size={13} /> : <Eye size={13} />}
                       </button>
                     </div>
                     <span className="text-xs text-muted">{t("credentials.vaultHint")}</span>
-                    {selectedProvider.api_key_configured && <button type="button" onClick={onProviderApiKeyClear} className="justify-self-start text-xs text-error">{t(selectedProvider.credential_update?.action === "clear" ? "credentials.clearPending" : "credentials.clear")}</button>}
+                    {selectedProvider.api_key_configured && (
+                      <IconButton
+                        icon={KeyRound}
+                        label={t(
+                          selectedProvider.credential_update?.action === "clear"
+                            ? "credentials.clearPending"
+                            : "credentials.clear",
+                        )}
+                        onClick={onProviderApiKeyClear}
+                        className="focus-ring min-h-8 justify-self-start text-xs text-error"
+                      />
+                    )}
                   </label>
                 </div>
                 </div>
@@ -403,18 +327,17 @@ export function ModelSettingsPanel({
 
                   <div className="grid gap-2 rounded-lg border border-border-subtle bg-surface p-1 sm:grid-cols-2">
                     {(["base_url", "full_url"] as EndpointMode[]).map((mode) => (
-                      <button
+                      <IconButton
+                        icon={mode === "base_url" ? Globe : Route}
+                        label={t(mode === "base_url" ? "settings.endpointBaseUrlMode" : "settings.endpointFullUrlMode")}
                         key={mode}
-                        type="button"
                         onClick={() => onProviderEndpointModeChange(mode)}
                         className={`h-9 rounded-[8px] px-3 text-xs font-medium transition-colors ${
                           endpointSettings.mode === mode
                             ? "bg-subtle text-foreground "
                             : "text-muted hover:text-foreground"
                         }`}
-                      >
-                        {t(mode === "base_url" ? "settings.endpointBaseUrlMode" : "settings.endpointFullUrlMode")}
-                      </button>
+                      />
                     ))}
                   </div>
 
@@ -478,44 +401,42 @@ export function ModelSettingsPanel({
                   <div className="flex flex-wrap justify-end gap-2">
                     {selectedProvider.id !== providerState.active_provider_id && (
                       <motion.button
+                        aria-label={t("settings.activateProvider")}
+                        title={t("settings.activateProvider")}
                         type="button"
                         onClick={() => onSetActiveProvider(selectedProvider.id)}
-                                    className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-primary/20 bg-surface px-4 text-sm disabled:cursor-not-allowed disabled:opacity-50 font-medium text-foreground transition-colors hover:border-primary/35 hover:bg-subtle lg:min-w-[104px]"
+                        className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-primary/20 bg-surface px-4 text-sm disabled:cursor-not-allowed disabled:opacity-50 font-medium text-foreground transition-colors hover:border-primary/35 hover:bg-subtle lg:min-w-[104px]"
                       >
-                        <Check size={13} />
-                        {t("settings.activateProvider")}
+                        <Check size={17} aria-hidden="true" />
                       </motion.button>
                     )}
                     <motion.button
+                      aria-label={t(providerSaved ? "settings.saved" : "settings.saveProvider")}
+                      title={t(providerSaved ? "settings.saved" : "settings.saveProvider")}
                       type="button"
                       onClick={onSaveProvider}
                       disabled={invalidProvider}
-                                className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-primary/20 bg-surface px-4 text-sm disabled:cursor-not-allowed disabled:opacity-50 font-medium text-foreground transition-colors hover:border-primary/35 hover:bg-subtle lg:min-w-[104px]"
+                      className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-primary/20 bg-surface px-4 text-sm disabled:cursor-not-allowed disabled:opacity-50 font-medium text-foreground transition-colors hover:border-primary/35 hover:bg-subtle lg:min-w-[104px]"
                     >
-                      {providerSaved ? (
-                        <>
-                          <Check size={13} className="text-success" />
-                          <span className="text-success">{t("settings.saved")}</span>
-                        </>
-                      ) : (
-                        t("settings.saveProvider")
-                      )}
+                      {providerSaved ? <Check size={17} aria-hidden="true" /> : <Save size={17} aria-hidden="true" />}
                     </motion.button>
                     <motion.button
+                      aria-label={t("settings.cancelEdit")}
+                      title={t("settings.cancelEdit")}
                       type="button"
                       onClick={onCancelProviderEdit}
-                                className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-4 text-sm font-medium text-muted transition-colors hover:border-border hover:text-foreground lg:min-w-[104px]"
+                      className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-4 text-sm font-medium text-muted transition-colors hover:border-border hover:text-foreground lg:min-w-[104px]"
                     >
-                      <X size={13} />
-                      {t("settings.cancelEdit")}
+                      <X size={17} aria-hidden="true" />
                     </motion.button>
                     <motion.button
+                      aria-label={t("settings.deleteProvider")}
+                      title={t("settings.deleteProvider")}
                       type="button"
                       onClick={() => onDeleteProvider(selectedProvider.id)}
-                                className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-error/20 bg-surface px-4 text-sm font-medium text-error transition-colors hover:border-error/30 hover:bg-subtle"
+                      className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-error/20 bg-surface px-4 text-sm font-medium text-error transition-colors hover:border-error/30 hover:bg-subtle"
                     >
-                      <Trash2 size={13} />
-                      {t("settings.deleteProvider")}
+                      <Trash2 size={17} aria-hidden="true" />
                     </motion.button>
                   </div>
                 </div>

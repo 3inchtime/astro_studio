@@ -58,5 +58,7 @@
   "version": "版本",
   "softness": "笔刷柔边",
   "previewMask": "预览抠图",
-  "unavailable": "已不可用"
+  "unavailable": "已不可用",
+  "choosePhoto": "选择实拍图",
+  "openCamera": "去取景"
 }

@@ -1,3 +1,5 @@
+import { Settings2, Brush, Eraser, Scan } from "lucide-react";
+import { IconButton } from "../common/IconButton";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { pickSourceImages } from "../../lib/api";
@@ -57,8 +59,12 @@ export default function ImageAdvancedControls({
   return (
     <Container className="@container mt-3 border-t border-border-subtle py-3">
       {!embedded && (
-        <summary className="focus-ring cursor-pointer rounded-lg text-xs font-medium text-foreground">
-          {t("generate.advanced.title")}
+        <summary
+          aria-label={t("generate.advanced.title")}
+          title={t("generate.advanced.title")}
+          className="studio-icon-button focus-ring inline-flex cursor-pointer list-none items-center justify-center rounded-lg [&::-webkit-details-marker]:hidden"
+        >
+          <Settings2 size={17} aria-hidden="true" />
         </summary>
       )}
       <div className="grid grid-cols-1 gap-4 @min-[400px]:grid-cols-2 @min-[640px]:grid-cols-3">
@@ -227,32 +233,27 @@ export default function ImageAdvancedControls({
             {t("generate.advanced.overlayHint")}
           </p>
           <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
+            <IconButton
+              icon={Brush}
+              label={t("generate.advanced.markup")}
               className="studio-control rounded-lg px-3 py-1.5 text-xs"
               onClick={() => void chooseOverlay("markupPath")}
-            >
-              {t("generate.advanced.markup")}
-            </button>
+            />
             {format !== "gif" && (
-              <button
-                type="button"
+              <IconButton
+                icon={Scan}
+                label={t("generate.advanced.mask")}
                 className="studio-control rounded-lg px-3 py-1.5 text-xs"
                 onClick={() => void chooseOverlay("maskPath")}
-              >
-                {t("generate.advanced.mask")}
-              </button>
+              />
             )}
             {(value.markupPath || value.maskPath) && (
-              <button
-                type="button"
+              <IconButton
+                icon={Eraser}
+                label={t("generate.advanced.clearOverlay")}
                 className="studio-control rounded-lg px-3 py-1.5 text-xs"
-                onClick={() =>
-                  update({ markupPath: undefined, maskPath: undefined })
-                }
-              >
-                {t("generate.advanced.clearOverlay")}
-              </button>
+                onClick={() => update({ markupPath: undefined, maskPath: undefined })}
+              />
             )}
           </div>
           {(value.markupPath || value.maskPath) && (

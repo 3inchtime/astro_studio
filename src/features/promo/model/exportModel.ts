@@ -2,7 +2,12 @@ import { Scene } from "three";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { invoke } from "@tauri-apps/api/core";
 import { hasTauriRuntime } from "../../../lib/desktop";
-import { buildGeometry, disposeObject, orientedModel } from "./buildScene";
+import {
+  buildGeometry,
+  disposeObject,
+  orientedModel,
+  usesStudioEnvironment,
+} from "./buildScene";
 import { checkEmbeddedGlb } from "./glb";
 import { loadGlb } from "./modelAssets";
 import type { ModelRevision } from "./types";
@@ -36,9 +41,7 @@ export async function exportModelBytes(
       version: 1,
       unit: draft.unit,
       grounded: draft.grounded,
-      studioEnvironment:
-        !!draft.source &&
-        content.userData.astroStudioModel?.studioEnvironment !== false,
+      studioEnvironment: usesStudioEnvironment(draft, content),
     };
     scene.add(object);
     const bytes = await new GLTFExporter().parseAsync(scene, {

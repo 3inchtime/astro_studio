@@ -1,9 +1,13 @@
+import { Check, CircleCheck, Eye, EyeOff, KeyRound, Plus, Save, Sparkles, SquarePen, ToggleLeft, ToggleRight, Trash2, X } from "lucide-react";
+import { IconButton } from "../common/IconButton";
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { useTranslation } from "react-i18next";
-import { Check, Eye, EyeOff, Plus, Sparkles, Trash2, X } from "lucide-react";
+
 import type { LlmConfig } from "../../types";
 import {
+  designLlmSelectionQuery,
   useLlmConfigsQuery,
   useSaveLlmConfigsMutation,
 } from "../../features/llm/queries";
@@ -19,8 +23,11 @@ import { canEnableLlmConfig } from "../../lib/llmConfigRules";
 
 
 
-function protocolLabel(protocol: LlmConfig["protocol"]): string {
-  return llmProtocols[protocol].label;
+function assignedRoleLabel(modeling: boolean, layout: boolean) {
+  if (modeling && layout) return "settings.llm.assignedBoth";
+  if (modeling) return "settings.llm.assignedModeling";
+  if (layout) return "settings.llm.assignedLayout";
+  return null;
 }
 
 // ── Inline edit / create form ──────────────────────────────────────────────────
@@ -118,13 +125,24 @@ function ConfigForm({
                     ? t("settings.llm.hideKey")
                     : t("settings.llm.showKey")
                 }
-                className="absolute right-2.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-[6px] text-muted transition-colors hover:bg-subtle hover:text-muted"
+                className="absolute right-0.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-[6px] text-muted transition-colors hover:bg-subtle hover:text-muted"
               >
                 {showKey ? <EyeOff size={13} /> : <Eye size={13} />}
               </button>
             </div>
             <span className="text-xs text-muted">{t("credentials.vaultHint")}</span>
-            {config.api_key_configured && <button type="button" onClick={() => onChange({ ...config, api_key: "", credential_update: { action: "clear" } })} className="justify-self-start text-xs text-error">{t(config.credential_update?.action === "clear" ? "credentials.clearPending" : "credentials.clear")}</button>}
+            {config.api_key_configured && (
+              <IconButton
+                icon={KeyRound}
+                label={t(
+                  config.credential_update?.action === "clear"
+                    ? "credentials.clearPending"
+                    : "credentials.clear",
+                )}
+                onClick={() => onChange({ ...config, api_key: "", credential_update: { action: "clear" } })}
+                className="focus-ring min-h-8 justify-self-start text-xs text-error"
+              />
+            )}
           </label>
 
           <label className="grid gap-1.5">
@@ -176,6 +194,8 @@ export function LlmConfigSection() {
   const { t } = useTranslation();
   const { data: serverConfigs, isLoading, isError } = useLlmConfigsQuery();
   const saveMutation = useSaveLlmConfigsMutation();
+  const modeling = useQuery(designLlmSelectionQuery("modeling"));
+  const layout = useQuery(designLlmSelectionQuery("layout"));
 
   const [configs, setConfigs] = useState<LlmConfig[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -355,18 +375,15 @@ export function LlmConfigSection() {
     >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-base font-semibold leading-tight text-foreground">
-          {t("settings.promptOptimizationConfig")}
+          {t("settings.llm.servicesHeading")}
         </h3>
-        <button
-          type="button"
+        <IconButton
+          icon={Plus}
+          label={t("settings.addOptimizationService")}
           onClick={handleAdd}
           disabled={saveMutation.isPending}
-          aria-label={t("settings.addOptimizationService")}
           className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-primary/20 bg-surface px-3 text-sm font-medium text-foreground transition-colors hover:border-primary/35 hover:bg-subtle"
-        >
-          <Plus size={13} />
-          {t("settings.addOptimizationService")}
-        </button>
+        />
       </div>
 
       {saveMutation.isPending ? (
@@ -388,15 +405,12 @@ export function LlmConfigSection() {
         aria-busy={saveMutation.isPending}
         className="min-w-0 border-0 p-0"
       >
-        <div className="grid gap-4 xl:grid-cols-[240px_minmax(0,1fr)] xl:items-stretch">
+        <div className="settings-provider-layout">
           <section className="space-y-3 xl:border-r xl:border-border-subtle xl:pr-4">
             <div>
               <h4 className="text-sm font-semibold text-foreground">
-                {t("settings.optimizationService")}
+                {t("settings.llm.savedServices")}
               </h4>
-              <p className="mt-1 text-xs leading-relaxed text-muted">
-                {t("settings.optimizationServiceDesc")}
-              </p>
             </div>
 
             {isLoading && (
@@ -426,44 +440,43 @@ export function LlmConfigSection() {
 
             {configs.map((config) => {
               const selected = config.id === selectedConfig?.id && !showNewForm;
+              const statusId = `llm-service-status-${config.id}`;
+              const nameId = `llm-service-name-${config.id}`;
+              const assigned = assignedRoleLabel(
+                modeling.data === config.id && serverConfigs?.find((c) => c.id === config.id)?.capability === "multimodal",
+                layout.data === config.id,
+              );
 
               return (
-                <button
+                <div
                   key={config.id}
-                  type="button"
-                  disabled={saveMutation.isPending}
-                  aria-label={`Select ${config.name || t("settings.llm.untitled")} optimization service`}
-                  aria-pressed={selected}
-                  onClick={() => handleEdit(config.id)}
-                  className={`focus-ring w-full rounded-lg border p-3 text-left transition-colors disabled:cursor-wait ${
-                    selected
-                      ? "border-primary bg-surface"
-                      : "border-border-subtle bg-surface hover:border-border hover:bg-subtle/25"
+                  className={`relative w-full rounded-lg border p-3 pe-12 text-left transition-colors ${
+                    selected ? "border-primary bg-surface" : "border-border-subtle bg-surface hover:bg-subtle/25"
                   }`}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-semibold text-foreground">
-                        {config.name || t("settings.llm.untitled")}
-                      </p>
-                      <p className="mt-1 truncate text-xs text-muted">
-                        {protocolLabel(config.protocol)} ·{" "}
-                        {config.model || t("settings.llm.noModel")}
-                      </p>
-                    </div>
-                    <span
-                      className={`shrink-0 rounded-[6px] px-1.5 py-0.5 text-xs font-medium ${
-                        config.enabled
-                          ? "bg-surface text-success"
-                          : "bg-subtle text-muted"
-                      }`}
-                    >
-                      {config.enabled
-                        ? t("settings.llm.enabled")
-                        : t("settings.llm.disabled")}
+                  <IconButton
+                    label={config.name || t("settings.llm.untitled")}
+                    icon={selected ? CircleCheck : SquarePen}
+                    disabled={saveMutation.isPending}
+                    aria-labelledby={nameId}
+                    aria-describedby={statusId}
+                    aria-pressed={selected}
+                    onClick={() => handleEdit(config.id)}
+                    className="settings-row-action float-end -me-10"
+                  />
+                  <span id={nameId} className="block truncate text-xs font-semibold text-foreground">
+                    {config.name || t("settings.llm.untitled")}
+                  </span>
+                  <span className="mt-1 block truncate text-xs text-muted">
+                    {t(llmProtocols[config.protocol].i18nKey)} · {config.model || t("settings.llm.noModel")}
+                  </span>
+                  <span id={statusId} className="mt-2 grid gap-1 text-xs">
+                    <span className={config.enabled ? "text-success" : "text-muted"}>
+                      {t(config.enabled ? "settings.llm.optimizerOn" : "settings.llm.optimizerOff")}
                     </span>
-                  </div>
-                </button>
+                    {assigned && <span className="font-medium text-foreground">{t(assigned)}</span>}
+                  </span>
+                </div>
               );
             })}
           </section>
@@ -488,41 +501,56 @@ export function LlmConfigSection() {
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-3">
                   <p className="text-xs text-muted">
                     {selectedConfig.name || t("settings.llm.untitled")} ·{" "}
-                    {protocolLabel(selectedConfig.protocol)}
+                    {t(llmProtocols[selectedConfig.protocol].i18nKey)}
                   </p>
                   <div className="flex flex-wrap justify-end gap-2">
                     <motion.button
+                      aria-label={
+                        selectedConfig.enabled
+                          ? t("settings.llm.disableOptimizer")
+                          : t("settings.llm.enableOptimizer")
+                      }
+                      title={
+                        selectedConfig.enabled
+                          ? t("settings.llm.disableOptimizer")
+                          : t("settings.llm.enableOptimizer")
+                      }
                       type="button"
                       onClick={() => handleToggleEnable(selectedConfig.id)}
-                                className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-accent/20 bg-surface px-4 text-sm font-medium text-foreground transition-colors hover:border-accent/35 hover:bg-subtle lg:min-w-[104px]"
+                      className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-accent/20 bg-surface px-4 text-sm font-medium text-foreground transition-colors hover:border-accent/35 hover:bg-subtle lg:min-w-[104px]"
                     >
-                      <Check size={13} />
-                      {selectedConfig.enabled
-                        ? t("settings.llm.deactivate")
-                        : t("settings.llm.activate")}
+                      {selectedConfig.enabled ? (
+                        <ToggleRight size={17} aria-hidden="true" />
+                      ) : (
+                        <ToggleLeft size={17} aria-hidden="true" />
+                      )}
                     </motion.button>
                     <motion.button
+                      aria-label={t("settings.llm.saveConfig")}
+                      title={t("settings.llm.saveConfig")}
                       type="button"
                       onClick={() => handleSaveEdit(selectedConfig)}
-                                className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-accent/20 bg-surface px-4 text-sm font-medium text-foreground transition-colors hover:border-accent/35 hover:bg-subtle lg:min-w-[104px]"
+                      className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-accent/20 bg-surface px-4 text-sm font-medium text-foreground transition-colors hover:border-accent/35 hover:bg-subtle lg:min-w-[104px]"
                     >
-                      {t("settings.llm.saveConfig")}
+                      <Save size={17} aria-hidden="true" />
                     </motion.button>
                     <motion.button
+                      aria-label={t("settings.cancelEdit")}
+                      title={t("settings.cancelEdit")}
                       type="button"
                       onClick={handleCancelEdit}
-                                className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-4 text-sm font-medium text-muted transition-colors hover:border-border hover:text-foreground lg:min-w-[104px]"
+                      className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-4 text-sm font-medium text-muted transition-colors hover:border-border hover:text-foreground lg:min-w-[104px]"
                     >
-                      <X size={13} />
-                      {t("settings.cancelEdit")}
+                      <X size={17} aria-hidden="true" />
                     </motion.button>
                     <motion.button
+                      aria-label={t("settings.llm.deleteTitle")}
+                      title={t("settings.llm.deleteTitle")}
                       type="button"
                       onClick={() => handleDelete(selectedConfig.id)}
-                                className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-error/20 bg-surface px-4 text-sm font-medium text-error transition-colors hover:border-error/30 hover:bg-subtle"
+                      className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-error/20 bg-surface px-4 text-sm font-medium text-error transition-colors hover:border-error/30 hover:bg-subtle"
                     >
-                      <Trash2 size={13} />
-                      {t("settings.llm.deleteTitle")}
+                      <Trash2 size={17} aria-hidden="true" />
                     </motion.button>
                   </div>
                 </div>
@@ -665,7 +693,7 @@ function NewConfigForm({ onSave, onCancel }: NewConfigFormProps) {
                     ? t("settings.llm.hideKey")
                     : t("settings.llm.showKey")
                 }
-                className="absolute right-2.5 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-[6px] text-muted transition-colors hover:bg-subtle hover:text-muted"
+                className="absolute right-0.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-[6px] text-muted transition-colors hover:bg-subtle hover:text-muted"
               >
                 {showKey ? <EyeOff size={13} /> : <Eye size={13} />}
               </button>
@@ -712,20 +740,22 @@ function NewConfigForm({ onSave, onCancel }: NewConfigFormProps) {
         {/* Actions */}
         <div className="flex items-center justify-end gap-2 mt-3 pt-3 border-t border-border-subtle">
           <motion.button
+            aria-label={t("settings.llm.cancel")}
+            title={t("settings.llm.cancel")}
             type="button"
             onClick={onCancel}
             className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-3 text-sm font-medium text-muted transition-colors hover:border-border hover:text-foreground"
           >
-            <X size={13} />
-            {t("settings.llm.cancel")}
+            <X size={17} aria-hidden="true" />
           </motion.button>
           <motion.button
+            aria-label={t("settings.llm.create")}
+            title={t("settings.llm.create")}
             type="button"
             onClick={() => onSave(config)}
             className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-accent/25 bg-surface px-3 text-sm font-medium text-foreground transition-colors hover:border-accent/40 hover:bg-subtle"
           >
-            <Check size={13} />
-            {t("settings.llm.create")}
+            <Check size={17} aria-hidden="true" />
           </motion.button>
         </div>
       </div>

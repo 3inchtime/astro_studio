@@ -27,12 +27,12 @@ React calls native commands through the feature adapters in `src/features/*/comm
 
 ### Frontend (`src/`)
 
-- **Router**: react-router-dom v7 with routes: `/generate` (default), `/projects`, `/projects/:projectId`, `/projects/:projectId/chat/:conversationId?`, `/gallery`, `/trash`, `/favorites`, `/settings`
-- **Layout**: `AppLayout.tsx` provides a three-column layout — 64px icon sidebar, resizable conversation sidebar, and main content area via `<Outlet />`
+- **Router**: react-router-dom v7 with routes: `/generate` (default), `/extract`, `/canvas`, `/projects`, `/projects/:projectId`, `/projects/:projectId/chat/:conversationId?`, `/gallery`, `/trash`, `/favorites`, `/settings`
+- **Layout**: `AppLayout.tsx` provides the navigation rail, a resizable context sidebar on supported routes, and the workspace via `<Outlet />`. Creation and collection screens own their toolbars and inspectors.
 - **State management**: `@tanstack/react-query` for server state (API data with caching/invalidation), `zustand` for UI-only state (lightbox, folder selector). React Query hooks are in `src/lib/queries/` — each file wraps a domain's API calls with useQuery/useMutation
-- **Styling**: Tailwind CSS v4 with a design system in `src/styles/globals.css` using `@theme` directives. Uses warm stone neutrals with blue-violet primary accent (`#4F6AFF` → `#7C5CFC`). Custom utilities: `glass`, `glass-strong`, `shadow-card`, `gradient-primary`, `shimmer`, `float-in`, `fade-in`, `breathe`
+- **Styling**: Tailwind CSS v4 with semantic tokens in `src/styles/globals.css`. Day and night modes use neutral controls and image inspection surfaces. See `DESIGN.md` for the visual system.
 - **Animation**: Framer Motion for component transitions, CSS keyframe animations for ambient effects
-- **Font**: Geist Sans loaded from CDN (jsdelivr)
+- **Font**: Local system sans and mono stacks with a user-adjustable scale.
 - **Class merging**: `cn()` utility using `clsx` + `tailwind-merge`; `class-variance-authority` for component variants
 - **i18n**: i18next with 8 languages (en, de, es, fr, ja, ko, zh-CN, zh-TW), locale files in `src/locales/`, language utilities in `src/lib/languages.ts`
 - **Types**: Shared TypeScript interfaces in `src/types/index.ts` — `Generation`, `GeneratedImage`, `Conversation`, `Project`, `LlmConfig`, image parameter types, etc.

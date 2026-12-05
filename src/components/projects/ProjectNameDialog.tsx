@@ -1,8 +1,9 @@
+import { IconButton } from "../common/IconButton";
 import { useTranslation } from "react-i18next";
 import { useDialogFocus } from "../../hooks/useDialogFocus";
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { X } from "lucide-react";
+import { X, Check } from "lucide-react";
 
 interface ProjectNameDialogProps {
   open: boolean;
@@ -66,7 +67,7 @@ export default function ProjectNameDialog({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.14 }}
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/45 px-4 backdrop-blur-sm"
+          className="fixed inset-0 z-[60] flex items-center justify-center studio-modal-backdrop px-4"
           onClick={() => { if (!loading) onCancel(); }}
         >
           <motion.div
@@ -75,7 +76,7 @@ export default function ProjectNameDialog({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 4 }}
             transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-            className="w-full max-w-sm rounded-[12px] border border-border-subtle bg-surface p-5 shadow-[0_24px_70px_rgba(0,0,0,0.22)]"
+            className="studio-floating-panel studio-dialog w-full max-w-sm rounded-xl p-5"
             onClick={(event) => event.stopPropagation()}
             tabIndex={-1}
             role="dialog"
@@ -95,6 +96,7 @@ export default function ProjectNameDialog({
                 disabled={loading}
                 className="flex h-7 w-7 items-center justify-center rounded-[8px] text-muted transition-colors hover:bg-subtle hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
                 aria-label={t("studio.closeDialog", { defaultValue: "Close dialog" })}
+                title={t("studio.closeDialog", { defaultValue: "Close dialog" })}
               >
                 <X size={16} />
               </button>
@@ -118,7 +120,7 @@ export default function ProjectNameDialog({
                   }
                 }}
                 disabled={loading}
-                className="mt-2 h-10 w-full rounded-[10px] border border-border-subtle bg-background px-3 text-body-sm text-foreground outline-none transition-colors placeholder:text-muted focus:border-primary/45 disabled:cursor-not-allowed disabled:opacity-60"
+                className="studio-input focus-ring mt-2 h-10 w-full rounded-lg px-3 text-body-sm disabled:cursor-not-allowed disabled:opacity-60"
                 data-autofocus
               />
 
@@ -132,21 +134,21 @@ export default function ProjectNameDialog({
               ) : null}
 
               <div className="mt-5 flex justify-end gap-2">
-                <button
+                <IconButton
                   type="button"
                   onClick={onCancel}
                   disabled={loading}
                   className="rounded-[10px] border border-border-subtle px-4 py-2 text-body-sm font-medium text-foreground transition-colors hover:border-border hover:bg-subtle hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {cancelLabel}
-                </button>
-                <button
+                  icon={X}
+                  label={cancelLabel}
+                />
+                <IconButton
                   type="submit"
                   disabled={loading}
                   className="rounded-[10px] bg-primary px-4 py-2 text-body-sm font-medium text-primary-foreground transition-colors hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {submitLabel}
-                </button>
+                  icon={Check}
+                  label={submitLabel}
+                />
               </div>
             </form>
           </motion.div>

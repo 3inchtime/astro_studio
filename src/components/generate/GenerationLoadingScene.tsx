@@ -6,13 +6,13 @@ export default function GenerationLoadingScene() {
 
   return (
     <div
-      className="flex min-h-36 w-full max-w-md items-start gap-3 rounded-xl border border-border-subtle bg-surface p-5"
+      className="proof-waiting flex min-h-48 w-full items-center justify-center gap-3 border border-border-subtle bg-surface-muted p-5"
       role="status"
       aria-live="polite"
     >
       <Loader2
         size={18}
-        className="mt-0.5 shrink-0 animate-spin text-primary motion-reduce:animate-none"
+        className="shrink-0 animate-spin text-primary motion-reduce:animate-none"
         aria-hidden="true"
       />
       <div>

@@ -1,3 +1,4 @@
+import { IconButton } from "../common/IconButton";
 import { useState } from "react";
 import { motion } from "framer-motion";
 import {
@@ -175,38 +176,36 @@ export default function ProjectConversationPanel({
                 transition={{ duration: 0.14 }}
                 className="group relative"
               >
-                <button
-                  onClick={() =>
-                    navigate(ROUTES.projectChat(projectId, conv.id))
-                  }
-                  className="flex w-full items-center gap-3 rounded-[8px] px-2 py-2.5 text-left transition-colors hover:bg-subtle"
-                >
-                  <div className="flex h-[43px] w-[43px] shrink-0 items-center justify-center overflow-hidden rounded-[8px] border border-border-subtle bg-subtle">
-                    {conv.latest_thumbnail ? (
-                      <img
-                        src={toAssetUrl(conv.latest_thumbnail)}
-                        alt=""
-                        className="h-full w-full object-cover"
-                        loading="lazy"
-                      />
-                    ) : (
-                      <ImageIcon size={15} className="text-muted" />
-                    )}
-                  </div>
+                <div className="relative flex w-full items-center gap-3 rounded-[8px] px-2 py-2.5 text-left transition-colors hover:bg-subtle">
+                  <button
+                    onClick={() => navigate(ROUTES.projectChat(projectId, conv.id))}
+                    aria-label={conv.title}
+                    title={conv.title}
+                    className="focus-ring grid shrink-0 place-items-center rounded-sm after:absolute after:inset-0"
+                  >
+                    <span className="flex h-[43px] w-[43px] shrink-0 items-center justify-center overflow-hidden rounded-[8px] border border-border-subtle bg-subtle">
+                      {conv.latest_thumbnail ? (
+                        <img
+                          src={toAssetUrl(conv.latest_thumbnail)}
+                          alt=""
+                          className="h-full w-full object-cover"
+                          loading="lazy"
+                        />
+                      ) : (
+                        <ImageIcon size={15} className="text-muted" />
+                      )}
+                    </span>
+                  </button>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      {conv.pinned_at && (
-                        <Pin size={9} className="shrink-0 text-primary" />
-                      )}
+                      {conv.pinned_at && <Pin size={9} className="shrink-0 text-primary" />}
                       <p className="truncate text-sm font-medium text-foreground group-hover:text-foreground transition-colors">
                         {conv.title}
                       </p>
                     </div>
                     <div className="mt-0.5 flex items-center gap-1.5">
                       <span className="text-xs text-muted">
-                        {formatConversationTime(
-                          conv.latest_generation_at ?? conv.updated_at,
-                        )}
+                        {formatConversationTime(conv.latest_generation_at ?? conv.updated_at)}
                       </span>
                       {conv.generation_count > 0 && (
                         <span className="rounded-[4px] bg-surface px-1.5 py-px text-xs font-medium text-primary">
@@ -215,54 +214,46 @@ export default function ProjectConversationPanel({
                       )}
                     </div>
                   </div>
-                </button>
+                </div>
 
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
                     setOpenMenuId(openMenuId === conv.id ? null : conv.id);
                   }}
-                  className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-[7px] text-muted opacity-0 transition-all hover:bg-surface hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100"
+                  className="absolute right-1.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-[7px] text-muted opacity-0 transition-opacity hover:bg-surface hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
                   aria-label={t("sidebar.conversationActions")}
+                  title={t("sidebar.conversationActions")}
                 >
                   <MoreHorizontal size={14} />
                 </button>
 
                 {openMenuId === conv.id && (
-                  <div className="absolute right-1 top-9 z-20 w-36 overflow-hidden rounded-[8px] border border-border-subtle bg-surface py-1 shadow-[0_14px_35px_rgba(0,0,0,0.15)]">
-                    <button
+                  <div className="absolute right-1 top-9 z-20 flex w-max gap-1 rounded-[8px] border border-border-subtle bg-surface p-1 shadow-float">
+                    <IconButton
                       onClick={() => {
                         setOpenMenuId(null);
                         setRenameTarget(conv);
                       }}
-                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-foreground hover:bg-subtle hover:text-foreground transition-colors"
-                    >
-                      <Pencil size={13} />
-                      <span>{t("sidebar.rename")}</span>
-                    </button>
-                    <button
+                      className="rounded-md text-foreground hover:bg-subtle hover:text-foreground transition-colors"
+                      icon={Pencil}
+                      label={t("sidebar.rename")}
+                    />
+                    <IconButton
                       onClick={() => handlePin(conv)}
-                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-foreground hover:bg-subtle hover:text-foreground transition-colors"
-                    >
-                      {conv.pinned_at ? (
-                        <PinOff size={13} />
-                      ) : (
-                        <Pin size={13} />
-                      )}
-                      <span>
-                        {conv.pinned_at ? t("sidebar.unpin") : t("sidebar.pin")}
-                      </span>
-                    </button>
-                    <button
+                      className="rounded-md text-foreground hover:bg-subtle hover:text-foreground transition-colors"
+                      icon={conv.pinned_at ? PinOff : Pin}
+                      label={conv.pinned_at ? t("sidebar.unpin") : t("sidebar.pin")}
+                    />
+                    <IconButton
                       onClick={() => {
                         setOpenMenuId(null);
                         setDeleteTarget(conv);
                       }}
-                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-error hover:bg-surface transition-colors"
-                    >
-                      <Trash2 size={13} />
-                      <span>{t("sidebar.delete")}</span>
-                    </button>
+                      className="rounded-md text-error hover:bg-surface transition-colors"
+                      icon={Trash2}
+                      label={t("sidebar.delete")}
+                    />
                   </div>
                 )}
               </motion.div>

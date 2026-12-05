@@ -1,7 +1,8 @@
+import { IconButton } from "../components/common/IconButton";
 import { useCollectionPages } from "../features/collections/useCollectionPages";
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence } from "framer-motion";
-import { Search, Trash2 } from "lucide-react";
+import { Search, Trash2, RotateCcw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   getTrashSettings,
@@ -14,6 +15,7 @@ import CollectionSelectionButton from "../components/gallery/CollectionSelection
 import CollectionBatchActions from "../components/gallery/CollectionBatchActions";
 import { useCollectionSelection } from "../components/gallery/useCollectionSelection";
 import CollectionStatus from "../components/gallery/CollectionStatus";
+import CollectionHeading from "../components/gallery/CollectionHeading";
 import EmptyCollectionState from "../components/gallery/EmptyCollectionState";
 import GenerationDetailPanel from "../components/gallery/GenerationDetailPanel";
 import GenerationGrid from "../components/gallery/GenerationGrid";
@@ -107,62 +109,52 @@ export default function TrashPage() {
   const totalPages = Math.ceil(total / pageSize);
 
   return (
-    <div className="flex h-full overflow-hidden bg-background">
+    <div className="proof-page flex h-full overflow-hidden">
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="studio-toolbar flex flex-col gap-3 px-6 py-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-center gap-3">
-            <h2 className="text-[20px] font-semibold text-foreground tracking-tight">
-              {t("trash.title")}
-            </h2>
-            {total > 0 && (
-              <span className="rounded-[6px] bg-subtle px-2 py-0.5 text-xs font-medium text-muted tabular-nums">
-                {total}
-              </span>
-            )}
+        <CollectionHeading title={t("trash.title")} total={total} subtitle={
+          <div className="proof-retention">
+            <Trash2 size={15} aria-hidden="true" />
+            <span>{t("trash.autoDeleteNotice", { days: retentionDays })}</span>
+            <span>{t("trash.settingsHint")}</span>
           </div>
-
-          <div className="flex items-center gap-2">
-            <CollectionSelectionButton active={selectionMode} disabled={!selectable.length && !selectionMode}
-              onClick={() => selectionMode ? clearSelection() : setSelectionMode(true)} />
-            <div className="relative">
-              <Search
-                size={13}
-                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted"
-                strokeWidth={2}
-              />
-              <input
-                aria-label={t("trash.search")}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && handleSearch()}
-                placeholder={t("trash.search")}
-                className="studio-input focus-ring h-9 w-full sm:w-52 rounded-[8px] pl-7 pr-3 text-sm placeholder:text-muted"
-              />
-            </div>
-          </div>
-        </div>
-        <CollectionBatchActions scope="trash" rows={selectable} selectionMode={selectionMode} selectedIds={selection.selectedIds}
+        } actions={
+          <CollectionSelectionButton active={selectionMode || selection.selectedIds.size > 0} disabled={!selectable.length && !selectionMode}
+            onClick={() => selectionMode || selection.selectedIds.size > 0 ? clearSelection() : setSelectionMode(true)} />
+        } />
+        <form role="search" aria-label={t("trash.title")} className="proof-tools flex flex-wrap items-center"
+          onSubmit={(event) => { event.preventDefault(); handleSearch(); }}>
+          <label className="proof-search">
+            <Search size={15} />
+            <input aria-label={t("trash.search")} value={query} onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); handleSearch(); } }}
+              placeholder={t("trash.search")} className="studio-input focus-ring" />
+          </label>
+          <button
+            type="submit"
+            aria-label={t("trash.search")}
+            title={t("trash.search")}
+            className="proof-submit studio-control focus-ring"
+          >
+            <Search size={15} />
+          </button>
+          {appliedQueryRef.current.trim() && <IconButton
+            type="button"
+            className="proof-reset focus-ring"
+            onClick={() => {
+              clearSelection();
+              setQuery("");
+              void loadTrash(1, "");
+            }}
+            icon={RotateCcw}
+            label={t("gallery.resetFilters")}
+          />}
+        </form>
+        <CollectionBatchActions scope="trash" rows={selectable} selectionMode={selectionMode || selection.selectedIds.size > 0} selectedIds={selection.selectedIds}
           onSelectLoaded={selection.selectLoaded} onClear={clearSelection} onSucceeded={ids => {
             selection.remove(ids);
             if (ids.length) { refreshConversations(); void loadTrash(1, appliedQueryRef.current); }
           }} />
-        <div className="border-b border-border-subtle bg-subtle/20 px-6 py-3">
-          <div className="flex items-start gap-3">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center text-muted">
-              <Trash2 size={14} className="text-muted" />
-            </div>
-            <div>
-              <p className="text-xs font-medium text-foreground">
-                {t("trash.autoDeleteNotice", { days: retentionDays })}
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-muted">
-                {t("trash.settingsHint")}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-5">
+        <div className="proof-scroll">
           <CollectionStatus
             loading={loading}
             error={loadError}
@@ -177,6 +169,8 @@ export default function TrashPage() {
             !loading &&
             !loadError && (
               <EmptyCollectionState
+                filtered={Boolean(appliedQueryRef.current.trim())}
+                icon={Trash2}
                 title={t("trash.emptyTitle")}
                 subtitle={t("trash.emptyHint")}
               />
@@ -184,8 +178,11 @@ export default function TrashPage() {
           ) : (
             <GenerationGrid
               results={results}
+              viewMode="list"
+              showTrashedRecords
+              inspectedId={selected?.generation.id}
               favoriteMode="hidden"
-              selectionMode={selectionMode} selectedIds={selection.selectedIds} onToggleSelection={selection.toggle}
+              selectionMode={selectionMode || selection.selectedIds.size > 0} selectedIds={selection.selectedIds} onToggleSelection={selection.toggle}
               onSelect={setSelected}
             />
           )}

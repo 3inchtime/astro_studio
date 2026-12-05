@@ -1,8 +1,6 @@
-import { useCallback, useEffect, useSyncExternalStore } from "react";
-import type { MouseEvent as ReactMouseEvent } from "react";
+import { useLayoutEffect, useSyncExternalStore } from "react";
 import {
   DEFAULT_THEME_ID,
-  THEME_CATALOG,
   getThemeCatalogEntry,
   resolveThemeId,
   type ThemeId,
@@ -19,17 +17,7 @@ function getStoredThemeId(): ThemeId {
   return resolveThemeId(window.localStorage.getItem(STORAGE_KEY));
 }
 
-function getTransitionOrigin(
-  event: ReactMouseEvent<HTMLElement> | null | undefined,
-): { x: number; y: number } | null {
-  if (!event) {
-    return null;
-  }
-
-  return { x: event.clientX, y: event.clientY };
-}
-
-function applyThemeVariables(themeId: ThemeId) {
+function applyThemeAppearance(themeId: ThemeId) {
   if (typeof document === "undefined") {
     return;
   }
@@ -38,11 +26,8 @@ function applyThemeVariables(themeId: ThemeId) {
   const theme = getThemeCatalogEntry(themeId);
 
   root.dataset.theme = theme.id;
+  root.dataset.scheme = theme.appearance;
   root.classList.toggle("dark", theme.appearance === "dark");
-
-  for (const [name, value] of Object.entries(theme.variables)) {
-    root.style.setProperty(name, value);
-  }
 }
 
 function notifyThemeListeners() {
@@ -61,69 +46,22 @@ function persistTheme(themeId: ThemeId) {
   window.localStorage.setItem(STORAGE_KEY, themeId);
 }
 
-function applyThemeSelection(
-  themeId: ThemeId,
-  origin: { x: number; y: number } | null = null,
-  emit = true,
-) {
-  if (typeof document === "undefined" || typeof window === "undefined") {
-    return;
-  }
+let transitionTimer: number | undefined;
+
+function applyThemeSelection(themeId: ThemeId) {
+  if (typeof document === "undefined" || typeof window === "undefined") return;
 
   const root = document.documentElement;
-
-  root.classList.add("theme-transition");
-
-  const apply = () => {
-    applyThemeVariables(themeId);
-    persistTheme(themeId);
-  };
-
-  if (
-    origin &&
-    !window.matchMedia("(prefers-reduced-motion: reduce)").matches &&
-    "startViewTransition" in document
-  ) {
-    const transitionDocument = document as Document & {
-      startViewTransition: (
-        callback: () => void,
-      ) => { ready: Promise<void> };
-    };
-
-    const transition = transitionDocument.startViewTransition(() => {
-      apply();
-    });
-
-    transition.ready.then(() => {
-      const maxRadius = Math.hypot(
-        Math.max(origin.x, window.innerWidth - origin.x),
-        Math.max(origin.y, window.innerHeight - origin.y),
-      );
-
-      root.animate(
-        {
-          clipPath: [
-            `circle(0px at ${origin.x}px ${origin.y}px)`,
-            `circle(${maxRadius}px at ${origin.x}px ${origin.y}px)`,
-          ],
-        },
-        {
-          duration: 180,
-          easing: "ease-out",
-        },
-      );
-    }).catch(() => {});
+  window.clearTimeout(transitionTimer);
+  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    root.classList.add("theme-transition");
+    transitionTimer = window.setTimeout(() => root.classList.remove("theme-transition"), 180);
   } else {
-    apply();
-  }
-
-  window.setTimeout(() => {
     root.classList.remove("theme-transition");
-  }, 180);
-
-  if (emit) {
-    notifyThemeListeners();
   }
+  applyThemeAppearance(themeId);
+  persistTheme(themeId);
+  notifyThemeListeners();
 }
 
 function subscribe(listener: () => void) {
@@ -154,37 +92,10 @@ export function useTheme() {
     () => DEFAULT_THEME_ID,
   );
 
-  useEffect(() => {
-    applyThemeVariables(theme);
+  useLayoutEffect(() => {
+    applyThemeAppearance(theme);
     persistTheme(theme);
   }, [theme]);
 
-  const setTheme = useCallback((nextTheme: ThemeId) => {
-    applyThemeSelection(nextTheme);
-  }, []);
-
-  const setThemeWithEvent = useCallback(
-    (nextTheme: ThemeId, event?: ReactMouseEvent<HTMLElement>) => {
-      applyThemeSelection(nextTheme, getTransitionOrigin(event));
-    },
-    [],
-  );
-
-  const cycleTheme = useCallback(() => {
-    const currentIndex = THEME_CATALOG.findIndex((entry) => entry.id === theme);
-    const nextIndex = currentIndex === -1
-      ? 0
-      : (currentIndex + 1) % THEME_CATALOG.length;
-
-    applyThemeSelection(THEME_CATALOG[nextIndex].id);
-  }, [theme]);
-
-  return {
-    theme,
-    themeMeta: getThemeCatalogEntry(theme),
-    themes: THEME_CATALOG,
-    setTheme,
-    setThemeWithEvent,
-    cycleTheme,
-  };
+  return { theme, setTheme: applyThemeSelection };
 }

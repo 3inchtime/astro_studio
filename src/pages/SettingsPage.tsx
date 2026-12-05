@@ -1,6 +1,8 @@
-import { useEffect, useState, useCallback, useRef } from "react";
+import { ArrowLeft, Cpu, FileText, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { IconButton } from "../components/common/IconButton";
+import { useEffect, useState, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { MotionConfig } from "framer-motion";
+import "./SettingsPage.css";
 import { useNavigate, useLocation } from "react-router-dom";
 import { IMAGE_MODEL_CATALOG } from "../lib/modelCatalog";
 import { getDesktopVersion } from "../features/updates/commands";
@@ -25,7 +27,7 @@ import {
   deleteModelProviderProfile,
   setActiveModelProvider,
 } from "../lib/api";
-import { Cpu, FileText, SlidersHorizontal } from "lucide-react";
+
 import { useTranslation } from "react-i18next";
 import { useTheme } from "../hooks/useTheme";
 import { useLayoutContext } from "../components/layout/AppLayout";
@@ -67,19 +69,16 @@ const SETTINGS_TABS = [
     id: "general",
     icon: SlidersHorizontal,
     labelKey: "settings.general",
-    descriptionKey: "settings.generalDesc",
   },
   {
     id: "model",
     icon: Cpu,
     labelKey: "settings.modelConfig",
-    descriptionKey: "settings.modelConfigDesc",
   },
   {
     id: "logs",
     icon: FileText,
     labelKey: "log.title",
-    descriptionKey: "log.liveDesc",
   },
 ] as const;
 
@@ -133,10 +132,19 @@ export default function SettingsPage() {
     catch { setSaveError(true); }
     finally { settingsPendingRef.current = false; setSavingSettings(false); }
   }
-  const [activeTab, setActiveTab] = useState<"general" | "model" | "logs">(
-    routeQuery.get("tab") === "model" ? "model" : "general",
-  );
-  const { theme, setThemeWithEvent } = useTheme();
+  const activeTab = SETTINGS_TABS.find(tab => tab.id === routeQuery.get("tab")) ?? SETTINGS_TABS[0];
+  const contentRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (contentRef.current) contentRef.current.scrollTop = 0;
+  }, [activeTab.id]);
+
+  function selectSection(id: typeof activeTab.id) {
+    if (id === activeTab.id) return;
+    const search = new URLSearchParams(location.search);
+    search.set("tab", id);
+    navigate({ pathname: location.pathname, search: search.toString() }, { state: location.state });
+  }
+  const { theme, setTheme } = useTheme();
 
   // General settings state
   const [showKey, setShowKey] = useState(false);
@@ -165,6 +173,10 @@ export default function SettingsPage() {
   // Logs state
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [totalLogs, setTotalLogs] = useState(0);
+  const [logsState, setLogsState] = useState<"loading" | "ready" | "error">("loading");
+  const [logsRevision, setLogsRevision] = useState(0);
+  const logRead = useRef(0);
+  const detailRead = useRef(0);
   const [logPage, setLogPage] = useState(1);
   const [logType, setLogType] = useState("");
   const [logLevel, setLogLevel] = useState("");
@@ -174,6 +186,7 @@ export default function SettingsPage() {
   });
   const [selectedLog, setSelectedLog] = useState<LogEntry | null>(null);
   const [responseContent, setResponseContent] = useState<string | null>(null);
+  const [streamConnected, setStreamConnected] = useState(false);
   const [runtimeLogs, setRuntimeLogs] = useState<RuntimeLogEntry[]>([]);
   const [autoScrollRuntimeLogs, setAutoScrollRuntimeLogs] = useState(true);
   const [copiedLogTarget, setCopiedLogTarget] = useState<
@@ -272,30 +285,29 @@ export default function SettingsPage() {
     setLanguage(normalizeLanguage(i18n.resolvedLanguage ?? i18n.language));
   }, [i18n.language, i18n.resolvedLanguage]);
 
-  const fetchLogs = useCallback(async () => {
-    try {
-      const result = await getLogs(
-        logType || undefined,
-        logLevel || undefined,
-        logPage,
-        pageSize,
-      );
-      setLogs(result.logs);
-      setTotalLogs(result.total);
-    } catch {
-      /* ignore */
-    }
-  }, [logType, logLevel, logPage]);
+  useEffect(() => {
+    if (activeTab.id !== "logs") return;
+    const request = ++logRead.current;
+    setLogsState("loading");
+    getLogs(logType || undefined, logLevel || undefined, logPage, pageSize)
+      .then(result => {
+        if (request !== logRead.current) return;
+        setLogs(result.logs);
+        setTotalLogs(result.total);
+        setLogsState("ready");
+      })
+      .catch(() => {
+        if (request === logRead.current) setLogsState("error");
+      });
+    return () => { logRead.current++; };
+  }, [activeTab.id, logType, logLevel, logPage, logsRevision]);
 
   useEffect(() => {
-    if (activeTab === "logs") fetchLogs();
-  }, [activeTab, fetchLogs]);
-
-  useEffect(() => {
-    if (activeTab !== "logs") return;
+    if (activeTab.id !== "logs") return;
 
     let cancelled = false;
     let unlisten: (() => void) | undefined;
+    setStreamConnected(false);
 
     onRuntimeLog((entry) => {
       if (cancelled) return;
@@ -307,6 +319,7 @@ export default function SettingsPage() {
           return;
         }
         unlisten = dispose;
+        setStreamConnected(true);
       })
       .catch(() => {
         unlisten = undefined;
@@ -328,7 +341,7 @@ export default function SettingsPage() {
   }, [activeTab]);
 
   useEffect(() => {
-    if (!autoScrollRuntimeLogs || activeTab !== "logs") return;
+    if (!autoScrollRuntimeLogs || activeTab.id !== "logs") return;
     const container = runtimeLogsRef.current;
     if (!container) return;
     container.scrollTop = 0;
@@ -480,6 +493,9 @@ export default function SettingsPage() {
     setClearingLogs(true);
     try {
       await clearLogs(0);
+      logRead.current++;
+      detailRead.current++;
+      setLogsState("ready");
       setLogs([]);
       setTotalLogs(0);
       setSelectedLog(null);
@@ -531,12 +547,13 @@ export default function SettingsPage() {
   }
 
   async function handleSelectLog(log: LogEntry) {
+    const request = ++detailRead.current;
     setSelectedLog(log);
     setResponseContent(null);
     if (log.response_file) {
       try {
         const content = await readLogResponseFile(log.response_file);
-        setResponseContent(content);
+        if (request === detailRead.current) setResponseContent(content);
       } catch {
         /* ignore */
       }
@@ -554,36 +571,54 @@ export default function SettingsPage() {
   }
 
   const totalPages = Math.ceil(totalLogs / pageSize);
-  const hasUnsavedChanges = activeTab === "model"
+  const hasUnsavedChanges = activeTab.id === "model"
     ? imageModel !== savedImageModel || JSON.stringify(providerState) !== JSON.stringify(savedProviderState)
-    : activeTab === "general" && trashSettings.retention_days !== savedTrashDays;
+    : activeTab.id === "general" && trashSettings.retention_days !== savedTrashDays;
 
   return (
-    <MotionConfig reducedMotion="user">
-    <div className="h-full min-w-0 overflow-y-auto bg-background">
-      <div className="mx-auto w-full max-w-[1120px] px-6 py-6">
-        <header className="mb-6">
-          <h1 className="text-xl font-semibold tracking-tight text-foreground">{t("settings.title")}</h1>
-          {safeReturnTo && <button type="button" onClick={() => navigate(safeReturnTo)} className="studio-control focus-ring mt-3 min-h-9 rounded-lg px-3 py-2 text-sm">{t("generate.returnToDraft")}</button>}
-        </header>
-        <div className="grid min-w-0 gap-8 md:grid-cols-[160px_minmax(0,1fr)]">
-        <nav aria-label={t("settings.sections", { defaultValue: "Settings sections" })} className="flex flex-wrap content-start gap-1 md:flex-col">
+    <div className="studio-settings">
+      <header className="settings-index">
+        <h1 className="sr-only">{t("settings.title")}</h1>
+          {safeReturnTo && (
+            <IconButton
+              icon={ArrowLeft}
+              label={t("generate.returnToDraft")}
+              onClick={() => navigate(safeReturnTo)}
+              className="studio-control focus-ring min-h-9 rounded-lg px-3 text-body-sm"
+            />
+          )}
+        <nav aria-label={t("settings.sections", { defaultValue: "Settings sections" })} className="settings-sections">
           {SETTINGS_TABS.map(({ id, icon: Icon, labelKey }) => (
-            <button key={id} type="button" aria-label={t(labelKey)} aria-current={activeTab === id ? "page" : undefined} onClick={() => setActiveTab(id)} className={`focus-ring flex min-h-9 items-center gap-2.5 rounded-lg border px-3 py-2 text-left text-sm font-medium transition-colors ${activeTab === id ? "border-border bg-surface text-foreground" : "border-transparent text-muted hover:bg-subtle hover:text-foreground"}`}>
-              <Icon size={16} strokeWidth={1.8} /><span>{t(labelKey)}</span>
-            </button>
+            <IconButton
+              icon={Icon}
+              label={t(labelKey)}
+              key={id}
+              aria-current={activeTab.id === id ? "page" : undefined}
+              onClick={() => selectSection(id)}
+              className="settings-section-link focus-ring"
+            />
           ))}
         </nav>
-        <div className="min-w-0">
+      </header>
+      <div ref={contentRef} className="settings-scroll">
+        <div className="settings-sheet">
+          <h2 className="settings-chapter">{t(activeTab.labelKey)}</h2>
           {!savingSettings && !saveError && hasUnsavedChanges ? <p className="mb-4 text-sm text-muted">{t("studio.settings.unsaved", { defaultValue: "Unsaved changes" })}</p> : null}
           {!savingSettings && !saveError && !hasUnsavedChanges && saveSucceeded ? <p role="status" className="mb-4 text-sm text-success">{t("studio.settings.savedLocally", { defaultValue: "Changes saved." })}</p> : null}
           {savingSettings ? <p role="status" className="mb-4 rounded-lg border border-border-subtle bg-surface px-3 py-2 text-sm text-muted">{t("studio.settings.saving", { defaultValue: "Saving changes…" })}</p> : null}
           {saveError ? <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-error/25 bg-surface px-3 py-2 text-sm text-error">
             <span>{t("studio.settings.saveFailed", { defaultValue: "Could not save changes. Please try again." })}</span>
-            <button type="button" onClick={() => { if (retrySettingsRef.current) void runSettingsAction(retrySettingsRef.current); }} className="focus-ring h-9 shrink-0 rounded-lg px-3 font-medium hover:bg-subtle">{t("studio.settings.retry", { defaultValue: "Retry" })}</button>
+            <IconButton
+              icon={RotateCcw}
+              label={t("studio.settings.retry", { defaultValue: "Retry" })}
+              onClick={() => {
+                if (retrySettingsRef.current) void runSettingsAction(retrySettingsRef.current);
+              }}
+              className="focus-ring h-9 shrink-0 rounded-lg px-3 font-medium hover:bg-subtle"
+            />
           </div> : null}
           <fieldset disabled={savingSettings} aria-busy={savingSettings} className="min-w-0 border-0 p-0">
-          {activeTab === "general" ? (
+          {activeTab.id === "general" ? (
             <GeneralSettingsPanel
               t={t}
               language={language}
@@ -602,15 +637,29 @@ export default function SettingsPage() {
               onFontSizeChange={(nextSize) =>
                 void runSettingsAction(() => handleFontSizeChange(nextSize))
               }
-              onThemeChange={(nextTheme, event) =>
-                setThemeWithEvent(nextTheme, event)
-              }
+              onThemeChange={setTheme}
               onCheckUpdate={() => void handleCheckUpdate()}
               updateChecking={updateChecking}
             />
-          ) : activeTab === "model" ? (
+          ) : activeTab.id === "model" ? (
             <>
-            {vaultUnavailable && <div role="alert" className="mb-3 rounded-lg border border-warning/30 p-3 text-sm">{t("credentials.unavailable")} <button type="button" onClick={() => void getCredentialStatus().then(async status => { setVaultUnavailable(!status.ready); if (status.ready) { const state = await getModelProviderProfiles(imageModel); setProviderState(state); setSavedProviderState(state); await queryClient.invalidateQueries({ queryKey: ["llm-configs"] }); } }).catch(() => setVaultUnavailable(true))}>{t("credentials.retry")}</button></div>}
+            {vaultUnavailable && <div role="alert" className="mb-3 rounded-lg border border-warning/30 p-3 text-sm">{t("credentials.unavailable")} <IconButton
+              icon={RotateCcw}
+              label={t("credentials.retry")}
+              onClick={() =>
+                void getCredentialStatus()
+                  .then(async (status) => {
+                    setVaultUnavailable(!status.ready);
+                    if (status.ready) {
+                      const state = await getModelProviderProfiles(imageModel);
+                      setProviderState(state);
+                      setSavedProviderState(state);
+                      await queryClient.invalidateQueries({ queryKey: ["llm-configs"] });
+                    }
+                  })
+                  .catch(() => setVaultUnavailable(true))
+              }
+            /></div>}
             <ModelSettingsPanel
               t={t}
               imageModel={imageModel}
@@ -690,6 +739,8 @@ export default function SettingsPage() {
             <LogsPanel
               t={t}
               logs={logs}
+              readState={logsState}
+              onRetryLogs={() => setLogsRevision(revision => revision + 1)}
               totalLogs={totalLogs}
               logPage={logPage}
               totalPages={totalPages}
@@ -698,6 +749,7 @@ export default function SettingsPage() {
               logSettings={logSettings}
               selectedLog={selectedLog}
               responseContent={responseContent}
+              streamConnected={streamConnected}
               runtimeLogs={runtimeLogs}
               runtimeLogsRef={runtimeLogsRef}
               autoScrollRuntimeLogs={autoScrollRuntimeLogs}
@@ -722,7 +774,6 @@ export default function SettingsPage() {
           )}
         </fieldset>
         </div>
-        </div>
       </div>
       <ConfirmDialog
         open={clearLogsOpen}
@@ -734,6 +785,5 @@ export default function SettingsPage() {
         loading={clearingLogs}
       />
     </div>
-    </MotionConfig>
   );
 }

@@ -1,17 +1,31 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { THEME_CATALOG } from "./themes";
 import { contrastRatio } from "./themeContrast";
 
+const css = readFileSync("src/styles/globals.css", "utf8");
+
+function colorsIn(selector: string) {
+  const start = css.indexOf(selector);
+  if (start < 0) throw new Error(`Missing palette: ${selector}`);
+  const block = css.slice(start, css.indexOf("}", start));
+  return Object.fromEntries(
+    Array.from(block.matchAll(/--color-([\w-]+):\s*(#[0-9a-f]{6});/gi), match => [match[1], match[2]]),
+  );
+}
+
 describe("workspace theme readability", () => {
-  for (const theme of THEME_CATALOG) {
-    it(`${theme.id} keeps text and controls readable`, () => {
-      const v = theme.variables;
-      for (const surface of ["--color-background", "--color-surface", "--color-subtle", "--color-rail", "--color-canvas"]) {
-        expect(contrastRatio(v["--color-muted"], v[surface])).toBeGreaterThanOrEqual(4.5);
-        expect(contrastRatio(v["--color-primary"], v[surface])).toBeGreaterThanOrEqual(4.5);
-        expect(contrastRatio(v["--color-control-border"], v[surface])).toBeGreaterThanOrEqual(3);
+  for (const [mode, selector] of [["day", "@theme static {"], ["night", ':root[data-scheme="dark"] {']]) {
+    it(`keeps ${mode} surfaces neutral and functional colors legible`, () => {
+      const colors = colorsIn(selector);
+      for (const surface of ["background", "surface", "surface-elevated", "subtle", "rail", "canvas"]) {
+        const background = colors[surface];
+        expect(background, surface).toMatch(/^#([0-9a-f]{2})\1\1$/i);
+        for (const ink of ["foreground", "muted", "primary", "success", "warning", "error"]) {
+          expect(contrastRatio(colors[ink], background), `${ink} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+        }
+        expect(contrastRatio(colors["control-border"], background)).toBeGreaterThanOrEqual(3);
       }
-      expect(contrastRatio(v["--color-primary"], v["--color-primary-foreground"])).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(colors.primary, colors["primary-foreground"])).toBeGreaterThanOrEqual(4.5);
     });
   }
 });

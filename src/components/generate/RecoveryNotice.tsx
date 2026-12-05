@@ -1,6 +1,8 @@
+import { ChevronDown, ChevronUp, ClipboardList, RotateCcw, Save } from "lucide-react";
+import { IconButton } from "../common/IconButton";
 import { useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, RotateCcw } from "lucide-react";
+
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -59,23 +61,17 @@ export default function RecoveryNotice() {
       className="shrink-0 border-b border-border-subtle bg-surface px-5 py-2"
     >
       {entries.length > 0 && (
-        <button
-          type="button"
-          aria-expanded={expanded}
-          aria-controls={detailsId}
-          onClick={() => setExpanded((value) => !value)}
-          className="focus-ring flex min-h-9 w-full items-center gap-2 rounded-lg text-left text-xs font-medium text-foreground"
-        >
-          <RotateCcw size={15} aria-hidden className="shrink-0 text-muted" />
-          <span className="flex-1">
-            {t("recovery.title")} · {entries.length}
-          </span>
-          <ChevronDown
-            size={15}
-            aria-hidden
-            className={`shrink-0 transition-transform motion-reduce:transition-none ${expanded ? "rotate-180" : ""}`}
+        <div className="flex items-center gap-2 text-xs font-medium">
+          <RotateCcw size={15} aria-hidden className="text-muted" />
+          <span className="flex-1">{t("recovery.title")} · {entries.length}</span>
+          <IconButton
+            icon={expanded ? ChevronUp : ChevronDown}
+            label={t("recovery.title") + " · " + entries.length}
+            aria-expanded={expanded}
+            aria-controls={detailsId}
+            onClick={() => setExpanded((value) => !value)}
           />
-        </button>
+        </div>
       )}
       {expanded && entries.length > 0 && (
         <ul
@@ -103,29 +99,30 @@ export default function RecoveryNotice() {
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {entry.can_recover && (
-                  <button
-                    type="button"
-                    className={buttonClass}
-                    disabled={recovery.isPending}
-                    onClick={() => recover(entry.generation_id)}
-                  >
-                    {t(
-                      recovery.isPending &&
-                        recovery.variables === entry.generation_id
+                  <IconButton
+                    icon={Save}
+                    label={t(
+                      recovery.isPending && recovery.variables === entry.generation_id
                         ? "recovery.saving"
                         : "recovery.continue",
                     )}
-                  </button>
+                    className={buttonClass}
+                    disabled={recovery.isPending}
+                    onClick={() => recover(entry.generation_id)}
+                  />
                 )}
                 <Link
+                  aria-label={t("recovery.review")}
+                  title={t("recovery.review")}
                   className={buttonClass}
                   to="/generate"
+                  onClick={() => setExpanded(false)}
                   state={{
                     recipeGenerationId: entry.generation_id,
                     recipeMode: "edit",
                   }}
                 >
-                  {t("recovery.review")}
+                  <ClipboardList size={17} aria-hidden="true" />
                 </Link>
               </div>
             </li>

@@ -1,3 +1,5 @@
+import { IconButton } from "../common/IconButton";
+import { ArchiveRestore, Check, FolderHeart, ListChecks, ListX, RotateCcw, Shredder, Trash2, X } from "lucide-react";
 import ExportSelectionAction from "./ExportSelectionAction";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -6,6 +8,8 @@ import { runGenerationBatch, selectLoadedGenerations, type CollectionAction as A
 import { useDialogFocus } from "../../hooks/useDialogFocus";
 import { emitFavoritesChanged } from "../../features/collections/events";
 import type { Folder, GenerationResult } from "../../types";
+
+const actionIcons = { favorite: FolderHeart, delete: Trash2, restore: ArchiveRestore, purge: Shredder };
 
 interface Props {
   scope?: "active" | "trash";
@@ -83,14 +87,33 @@ export default function CollectionBatchActions({ rows, scope = "active", selecti
   const available: Action[] = scope === "trash" ? ["restore", "purge"] : ["favorite", "delete"];
   const buttonClass = "studio-control focus-ring min-h-9 rounded-lg px-3 text-xs font-medium disabled:opacity-40";
   return <>
-    {(selectionMode || selectedIds.size > 0) && <div className="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b border-border-subtle px-5 py-2">
-      <button type="button" disabled={!rows.length} onClick={onSelectLoaded} className={buttonClass}>{t("studio.collection.selectVisible", { defaultValue: "Select all visible" })}</button>
+    {(selectionMode || selectedIds.size > 0) && <div className="proof-batch flex min-h-12 shrink-0 flex-wrap items-center gap-2 py-2">
+      <IconButton
+        type="button"
+        disabled={!rows.length}
+        onClick={onSelectLoaded}
+        className={buttonClass}
+        icon={ListChecks}
+        label={t("studio.collection.selectVisible", { defaultValue: "Select all visible" })}
+      />
       <span aria-live="polite" className="text-xs text-muted">{t("studio.collection.selectedCount", { count: selectedIds.size, defaultValue: "{{count}} generation record(s) selected" })}</span>
       {selectedIds.size > 0 && <>
         {scope === "active" && <ExportSelectionAction rows={rows} selectedIds={selectedIds} />}
-        {available.map(kind => <button type="button" key={kind} onClick={() => begin(kind)}
-          className={`${buttonClass} ${kind === "delete" || kind === "purge" ? "text-error" : ""}`}>{labels[kind]}</button>)}
-        <button type="button" onClick={onClear} className={buttonClass}>{t("studio.collection.clearSelection", { defaultValue: "Clear selection" })}</button>
+        {available.map(kind => <IconButton
+          type="button"
+          key={kind}
+          onClick={() => begin(kind)}
+          className={`${buttonClass} ${kind === "delete" || kind === "purge" ? "text-error" : ""}`}
+          icon={actionIcons[kind]}
+          label={labels[kind]}
+        />)}
+        <IconButton
+          type="button"
+          onClick={onClear}
+          className={buttonClass}
+          icon={ListX}
+          label={t("studio.collection.clearSelection", { defaultValue: "Clear selection" })}
+        />
       </>}
     </div>}
     {action && <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/45 p-4" onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
@@ -99,15 +122,38 @@ export default function CollectionBatchActions({ rows, scope = "active", selecti
         <p className="mt-2 text-sm text-muted">{descriptions[action]}</p>
         {action === "favorite" && <div className="mt-4 min-h-0 overflow-y-auto">
           {loadingFolders && <p role="status" className="text-sm text-muted">{t("studio.folder.loading", { defaultValue: "Loading folders…" })}</p>}
-          {folderError && <div role="alert"><p className="text-sm text-error">{t("studio.folder.loadFailed", { defaultValue: "Could not load folders. Retry to make changes." })}</p><button className={buttonClass} onClick={() => void loadFolders()}>{t("studio.folder.retry", { defaultValue: "Retry" })}</button></div>}
+          {folderError && <div role="alert"><p className="text-sm text-error">{t("studio.folder.loadFailed", { defaultValue: "Could not load folders. Retry to make changes." })}</p><IconButton
+            className={buttonClass}
+            onClick={() => void loadFolders()}
+            icon={RotateCcw}
+            label={t("studio.folder.retry", { defaultValue: "Retry" })}
+          /></div>}
           {!loadingFolders && !folderError && folders.length === 0 && <p className="text-sm text-muted">{t("studio.collection.createFolderFirst", { defaultValue: "Create a folder in Favorites before adding images." })}</p>}
           {folders.map((folder) => <label key={folder.id} className="flex min-h-9 items-center gap-2 text-sm text-foreground"><input type="checkbox" disabled={busy || failedCount > 0} checked={folderIds.includes(folder.id)} onChange={(event) => setFolderIds((current) => event.target.checked ? [...current, folder.id] : current.filter((id) => id !== folder.id))} className="focus-ring h-4 w-4 accent-primary" />{folder.name}</label>)}
         </div>}
         {failedCount > 0 && <p role="alert" className="mt-4 text-sm text-error">{t("studio.collection.batchFailed", { count: failedCount, defaultValue: "{{count}} generation record(s) failed. Successful changes are saved; retry the remaining records." })}</p>}
         {busy && <p role="status" className="mt-4 text-sm text-muted">{t("studio.collection.batchSaving", { defaultValue: "Saving changes…" })}</p>}
         <div className="mt-5 flex shrink-0 justify-end gap-2">
-          <button className={buttonClass} disabled={busy} onClick={close}>{t("favorites.cancel")}</button>
-          <button className={`${buttonClass} studio-control-primary`} disabled={busy || (action === "favorite" && (!folderIds.length || loadingFolders || folderError))} onClick={() => void confirm()}>{failedCount ? t("studio.collection.retryFailed", { defaultValue: "Retry failed" }) : t("studio.collection.confirmBatch", { defaultValue: "Confirm" })}</button>
+          <IconButton
+            className={buttonClass}
+            disabled={busy}
+            onClick={close}
+            icon={X}
+            label={t("favorites.cancel")}
+          />
+          <IconButton
+            className={`${buttonClass} studio-control-primary`}
+            disabled={
+              busy || (action === "favorite" && (!folderIds.length || loadingFolders || folderError))
+            }
+            onClick={() => void confirm()}
+            icon={failedCount ? RotateCcw : Check}
+            label={
+              failedCount
+                ? t("studio.collection.retryFailed", { defaultValue: "Retry failed" })
+                : t("studio.collection.confirmBatch", { defaultValue: "Confirm" })
+            }
+          />
         </div>
       </div>
     </div>}

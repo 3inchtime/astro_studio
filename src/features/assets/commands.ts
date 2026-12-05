@@ -3,14 +3,22 @@ import { hasTauriRuntime } from "../../lib/desktop";
 import type { EditSourceImage } from "../../types";
 
 export async function pickSourceImages(): Promise<string[]> {
-  if (!hasTauriRuntime()) {
-    return pickBrowserSourceImages();
-  }
-
-  return invoke("pick_source_images");
+  return (await pickNamedSourceImages()).map(({ path }) => path);
 }
 
-async function pickBrowserSourceImages(): Promise<string[]> {
+interface PickedSourceImage {
+  name: string;
+  path: string;
+}
+
+export async function pickNamedSourceImages(): Promise<PickedSourceImage[]> {
+  if (hasTauriRuntime()) {
+    const paths = await invoke<string[]>("pick_source_images");
+    return paths.map((path) => ({
+      path,
+      name: path.split(/[\\/]/).pop() ?? path,
+    }));
+  }
   if (typeof document === "undefined") {
     return [];
   }
@@ -30,7 +38,11 @@ async function pickBrowserSourceImages(): Promise<string[]> {
         const files = Array.from(input.files ?? []);
         const results = await Promise.all(files.map(fileToDataUrl));
         input.remove();
-        resolve(results.filter((value): value is string => Boolean(value)));
+        resolve(
+          results.flatMap((path, i) =>
+            path ? [{ path, name: files[i].name }] : [],
+          ),
+        );
       },
       { once: true },
     );

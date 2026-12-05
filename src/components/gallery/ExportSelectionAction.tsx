@@ -1,3 +1,5 @@
+import { IconButton } from "../common/IconButton";
+import { Download, FolderOpen, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { GenerationResult } from "../../types";
@@ -22,7 +24,7 @@ export default function ExportSelectionAction({
   const ref = useDialogFocus({ open, onClose: close });
   return (
     <>
-      <button
+      <IconButton
         type="button"
         className={button}
         disabled={busy}
@@ -31,9 +33,9 @@ export default function ExportSelectionAction({
           setIncludeRecipe(false);
           setOpen(true);
         }}
-      >
-        {t("export.action", { defaultValue: "Export originals" })}
-      </button>
+        icon={Download}
+        label={t("export.action", { defaultValue: "Export originals" })}
+      />
       {open && (
         <div
           className="fixed inset-0 z-[70] flex items-center justify-center bg-black/45 p-4"
@@ -88,10 +90,14 @@ export default function ExportSelectionAction({
               })}
             </p>
             <div className="mt-5 flex flex-wrap justify-end gap-2">
-              <button type="button" className={button} onClick={close}>
-                {t("export.cancel", { defaultValue: "Cancel" })}
-              </button>
-              <button
+              <IconButton
+                type="button"
+                className={button}
+                onClick={close}
+                icon={X}
+                label={t("export.cancel", { defaultValue: "Cancel" })}
+              />
+              <IconButton
                 type="button"
                 disabled={busy || !targets.length}
                 className={button}
@@ -102,11 +108,11 @@ export default function ExportSelectionAction({
                     includeRecipe,
                   );
                 }}
-              >
-                {t("export.chooseFolder", {
+                icon={FolderOpen}
+                label={t("export.chooseFolder", {
                   defaultValue: "Choose export folder",
                 })}
-              </button>
+              />
             </div>
           </div>
         </div>

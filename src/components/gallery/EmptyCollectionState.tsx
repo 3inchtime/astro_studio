@@ -1,26 +1,27 @@
-import { motion } from "framer-motion";
-import { Image as ImageIcon } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { Image as ImageIcon, Search, type LucideIcon } from "lucide-react";
+import type { ReactNode } from "react";
+import "./collections.css";
 
 interface EmptyCollectionStateProps {
   title: string;
-  subtitle: string;
+  subtitle?: string;
+  icon?: LucideIcon;
+  action?: ReactNode;
+  filtered?: boolean;
 }
 
-export default function EmptyCollectionState({ title, subtitle }: EmptyCollectionStateProps) {
+export default function EmptyCollectionState({ title, subtitle, icon = ImageIcon, action, filtered = false }: EmptyCollectionStateProps) {
+  const { t } = useTranslation();
+  const Icon = filtered ? Search : icon;
   return (
-    <div className="flex min-h-[240px] flex-col items-center justify-center">
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-        className="flex w-full max-w-md flex-col items-center rounded-[12px] px-8 py-8 text-center"
-      >
-        <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-[12px] border border-border-subtle bg-subtle">
-          <ImageIcon size={24} className="text-muted" strokeWidth={1.4} />
-        </div>
-        <p className="text-sm font-medium text-foreground tracking-tight">{title}</p>
-        <p className="mt-1 text-xs text-muted">{subtitle}</p>
-      </motion.div>
+    <div className="proof-empty" role="status">
+      <div className="proof-empty-mark" aria-hidden="true"><Icon size={30} strokeWidth={1.25} /></div>
+      <div>
+        <p className="proof-empty-title">{filtered ? t("sidebar.noResults") : title}</p>
+        {!filtered && subtitle && <p className="proof-empty-note">{subtitle}</p>}
+        {action}
+      </div>
     </div>
   );
 }

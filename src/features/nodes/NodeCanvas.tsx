@@ -1,3 +1,4 @@
+import { IconButton } from "../../components/common/IconButton";
 import {
   Background, BackgroundVariant, Panel, ReactFlow, ReactFlowProvider, useReactFlow,
   type Connection, type Edge, type NodeChange, type Viewport, type XYPosition,
@@ -265,6 +266,7 @@ function Canvas({ viewportRef, inputErrors, graph, onChange, onRun, onPick, onDe
         if (id) disconnect(id);
       }
     }}>
+    <div className="workflow-deck">
     <NodeToolbar onAdd={add} onUndo={undoRemoval} undoAvailable={undoAvailable} undoButton={undoButton} />
     <div className="workflow-viewport" ref={container}>
       <ReactFlow<CardNode> nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={changeNodes}
@@ -288,21 +290,33 @@ function Canvas({ viewportRef, inputErrors, graph, onChange, onRun, onPick, onDe
         }}>
         <Background variant={BackgroundVariant.Dots} gap={20} size={1.2} color="var(--color-control-border)" />
         {selected && <Panel position="bottom-center" className="workflow-toolbar workflow-edge-actions">
-          <button type="button" disabled={busyIds.has(selected.source) || busyIds.has(selected.target)}
-            onClick={() => disconnect(selected.id)}><Unplug size={15} />{t("nodes.disconnect")}</button>
+          <IconButton
+            icon={Unplug}
+            label={t("nodes.disconnect")}
+            size={15} disabled={busyIds.has(selected.source) || busyIds.has(selected.target)}
+            onClick={() => disconnect(selected.id)}
+          />
         </Panel>}
         {graph.nodes.length === 0 && <p className="workflow-empty">{t("nodes.empty")}</p>}
         {message && <div className="workflow-notice" role={notice ? "alert" : "status"}>
           <span>{message}</span>
-          <button className="workflow-icon-button" aria-label={t(pending ? "nodes.cancelConnection" : "nodes.close")}
-            onClick={() => { setPending(null); setNotice(""); }}><X size={14} /></button>
+          <IconButton
+            icon={X}
+            label={t(pending ? "nodes.cancelConnection" : "nodes.close")}
+            size={14} className="workflow-icon-button"
+            onClick={() => { setPending(null); setNotice(""); }}
+          />
         </div>}
       </ReactFlow>
     </div>
-    {preview && createPortal(<div className="workflow-preview-backdrop bg-black/65" onClick={() => setPreview("")}>
+    </div>
+    {preview && createPortal(<div className="workflow-preview-backdrop studio-modal-backdrop" onClick={() => setPreview("")}>
       <div ref={dialog} className="workflow-preview-dialog" role="dialog" aria-modal="true"
         aria-label={t("nodes.result")} onClick={event => event.stopPropagation()}>
-        <button className="workflow-icon-button" aria-label={t("nodes.close")} onClick={() => setPreview("")}><X size={19} /></button>
+        <header className="workflow-preview-heading">
+          <h2>{t("nodes.result")}</h2>
+          <IconButton icon={X} label={t("nodes.close")} size={19} className="workflow-icon-button" onClick={() => setPreview("")} />
+        </header>
         <WorkflowImage key={preview} path={preview} alt={t("nodes.result")} />
       </div>
     </div>, document.body)}

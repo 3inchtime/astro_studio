@@ -7,6 +7,66 @@ import { pickSourceImages } from "../assets/commands";
 import { readImageSize } from "../../lib/canvas/export";
 import type { PromoAsset } from "./types";
 
+function proposalError(error: unknown): Error {
+  const wire =
+    error && typeof error === "object"
+      ? (error as {
+          kind?: string;
+          detail?: { reason?: string; status?: number };
+        })
+      : {};
+  const message = generationErrorMessage(error);
+  let key = "promoLayout.proposalFailed";
+  const status = wire.kind === "Api" ? wire.detail?.status : undefined;
+  if (
+    message &&
+    [
+      "designLlmUnavailable",
+      "designLlmVision",
+      "designLlmAutomaticMissing",
+    ].includes(message)
+  ) {
+    key = "promoLayout." + message;
+  } else if (wire.kind === "CredentialUnavailable") {
+    key = "credentials.unavailable";
+  } else if (wire.kind === "Network") {
+    key =
+      wire.detail?.reason === "Provider request timed out."
+        ? "promoLayout.proposalTimedOut"
+        : wire.detail?.reason === "Invalid provider request configuration."
+          ? "diagnostics.codes.invalid_config"
+          : "diagnostics.codes.connection_failed";
+  } else if (status === 401 || status === 403) {
+    key = "promoLayout.proposalAuth";
+  } else if (status === 429) {
+    key = "diagnostics.codes.rate_limited";
+  } else if (status === 408 || status === 504) {
+    key = "promoLayout.proposalTimedOut";
+  } else if (status === 404) {
+    key = "promoLayout.proposalCheckModel";
+  } else if (typeof status === "number" && status >= 500 && status <= 599) {
+    key = "promoLayout.proposalUnavailable";
+  } else if (
+    (typeof status === "number" && status >= 200 && status < 300) ||
+    [
+      "The provider returned invalid poster JSON",
+      "The provider returned an invalid poster proposal",
+      "Poster proposal exceeds the supported size",
+    ].includes(message ?? "")
+  ) {
+    key = "promoLayout.proposalInvalidResponse";
+  }
+  // Never render an untrusted endpoint, raw response body, or serialized native error.
+  const prefix =
+    typeof status === "number" &&
+    Number.isInteger(status) &&
+    status >= 400 &&
+    status <= 599
+      ? `HTTP ${status} · `
+      : "";
+  return new Error(prefix + i18n.t(key));
+}
+
 export function proposePromo<T>(
   kind: "layout" | "patch" | "model",
   instruction: string,
@@ -17,13 +77,13 @@ export function proposePromo<T>(
     return Promise.reject(
       new Error("AI proposals require a configured desktop provider."),
     );
-  return invoke<T>("propose_promo", { kind, instruction, context, imagePaths }).catch((error: unknown) => {
-    const message = generationErrorMessage(error);
-    if (message && ["designLlmUnavailable", "designLlmVision", "designLlmAutomaticMissing"].includes(message)) {
-      throw new Error(i18n.t("promoLayout." + message));
-    }
-    if (message) throw new Error(message);
-    throw error;
+  return invoke<T>("propose_promo", {
+    kind,
+    instruction,
+    context,
+    imagePaths,
+  }).catch((error: unknown) => {
+    throw proposalError(error);
   });
 }
 
@@ -39,6 +99,8 @@ export async function savePromoImage(
     ? await invoke<{ id: string; file_path: string }>("save_promo_image", {
         documentId,
         pngBase64,
+      }).catch(() => {
+        throw new Error(i18n.t("studio.saveImageFailed"));
       })
     : { id: crypto.randomUUID(), file_path: pngBase64 };
   return {

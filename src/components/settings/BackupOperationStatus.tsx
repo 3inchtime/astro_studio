@@ -1,3 +1,5 @@
+import { X } from "lucide-react";
+import { IconButton } from "../common/IconButton";
 import { useTranslation } from "react-i18next";
 import { cancelLibraryOperation } from "../../features/library/commands";
 import { useBackupState } from "./LibraryBackupPanel";
@@ -26,22 +28,20 @@ export default function BackupOperationStatus() {
         </p>
       )}
       <div className="mt-3 flex justify-end">
-        <button
-          type="button"
+        <IconButton
+          icon={X}
+          label={t("backup.cancel")}
           className="studio-control focus-ring min-h-9 rounded-lg px-3 py-2 text-xs font-medium"
           onClick={() =>
             void cancelLibraryOperation(state.id!).catch(() =>
               useBackupState.setState({
                 error: t("backup.cancelFailed", {
-                  defaultValue:
-                    "Could not cancel yet. Check progress and try again.",
+                  defaultValue: "Could not cancel yet. Check progress and try again.",
                 }),
               }),
             )
           }
-        >
-          {t("backup.cancel")}
-        </button>
+        />
       </div>
     </aside>
   );

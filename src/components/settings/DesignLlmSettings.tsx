@@ -1,11 +1,13 @@
+import { RotateCcw } from "lucide-react";
+import { IconButton } from "../common/IconButton";
 import { useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import {
-  getDesignLlmSelection,
   setDesignLlmSelection,
   type DesignLlmRole,
 } from "../../features/llm/commands";
+import { designLlmSelectionQuery } from "../../features/llm/queries";
 import type { LlmConfig } from "../../types";
 
 interface Props {
@@ -16,11 +18,11 @@ interface Props {
 function ServicePicker({ role, configs, loading }: Props & { role: DesignLlmRole }) {
   const { t } = useTranslation();
   const client = useQueryClient();
-  const key = ["settings", "design-llm", role];
-  const selection = useQuery({ queryKey: key, queryFn: () => getDesignLlmSelection(role) });
+  const query = designLlmSelectionQuery(role);
+  const selection = useQuery(query);
   const save = useMutation({
     mutationFn: (id: string | null) => setDesignLlmSelection(role, id),
-    onSuccess: (_, id) => client.setQueryData(key, id),
+    onSuccess: (_, id) => client.setQueryData(query.queryKey, id),
   });
   const select = useRef<HTMLSelectElement>(null);
   const focused = useRef(false);
@@ -65,13 +67,12 @@ function ServicePicker({ role, configs, loading }: Props & { role: DesignLlmRole
         {t(role === "layout" ? "promoLayout.layoutLlmHint" : "promoLayout.modelingLlmHint")}
       </p>
       {selection.isError && (
-        <button
-          type="button"
-          className="focus-ring justify-self-start text-sm text-primary"
+        <IconButton
+          icon={RotateCcw}
+          label={t("promoLayout.designLlmRetry")}
+          className="focus-ring min-h-8 justify-self-start text-sm text-primary"
           onClick={() => void selection.refetch()}
-        >
-          {t("promoLayout.designLlmRetry")}
-        </button>
+        />
       )}
       {save.isError && (
         <p role="alert" className="text-xs text-error">

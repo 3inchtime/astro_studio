@@ -1,6 +1,9 @@
+import { IconButton } from "../common/IconButton";
+import { ListChecks } from "lucide-react";
 import { useCollectionSelection } from "../gallery/useCollectionSelection";
 import CollectionBatchActions from "../gallery/CollectionBatchActions";
 import { useMemo, useState } from "react";
+import type { PreviewSource } from "../../lib/store";
 import { useTranslation } from "react-i18next";
 import CollectionStatus from "../gallery/CollectionStatus";
 import type { GenerationResult, GenerationSearchFilters } from "../../types";
@@ -12,6 +15,8 @@ import { createGallerySearchConfig } from "../../lib/galleryFilterConfig";
 import { compactFilters, isFilterActive, updateFilterValue } from "../../lib/galleryFilters";
 
 export default function ProjectImagePanel({
+  inspectedId,
+  appliedSearch,
   loading = false,
   error = false,
   results,
@@ -23,6 +28,8 @@ export default function ProjectImagePanel({
   onPreview,
   onManageFolders,
 }: {
+  inspectedId?: string;
+  appliedSearch: { query: string; filters: GenerationSearchFilters };
   loading?: boolean;
   error?: boolean;
   results: GenerationResult[];
@@ -31,7 +38,7 @@ export default function ProjectImagePanel({
   pageSize: number;
   onSearch: (query: string, filters: GenerationSearchFilters, page: number) => Promise<void>;
   onSelect: (result: GenerationResult) => void;
-  onPreview?: (result: GenerationResult, index: number) => void;
+  onPreview?: (result: GenerationResult, index: number, source?: PreviewSource) => void;
   onManageFolders: (imageId: string) => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -58,13 +65,27 @@ export default function ProjectImagePanel({
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="project-image-panel">
         <GallerySearchBar
           headingLevel="section"
+          actions={<IconButton
+            type="button"
+            aria-pressed={selectionMode || selection.selectedIds.size > 0}
+            disabled={!selectable.length && !selectionMode}
+            onClick={() => {
+              if (selectionMode || selection.selectedIds.size) {
+                setSelectionMode(false);
+                selection.clear();
+              } else setSelectionMode(true);
+            }}
+            className="proof-select studio-control focus-ring h-9 rounded-lg px-3 text-xs"
+            icon={ListChecks}
+            label={t("export.select", { defaultValue: "Select images" })}
+          />}
           config={config}
           total={total}
           query={query}
-          hasActiveFilters={isFilterActive(filters, query)}
+          hasActiveFilters={isFilterActive(filters, query) || isFilterActive(appliedSearch.filters, appliedSearch.query)}
           onQueryChange={setQuery}
           onSearch={() => void onSearch(query, compactFilters(filters), 1)}
           onReset={() => {
@@ -74,20 +95,18 @@ export default function ProjectImagePanel({
           }}
         />
 
-      <div className="flex min-h-12 flex-wrap items-center gap-2 border-b border-border-subtle px-6 py-2">
-        <button type="button" aria-pressed={selectionMode} onClick={() => { setSelectionMode(!selectionMode); if (selectionMode) selection.clear(); }} className="studio-control focus-ring min-h-9 rounded-lg px-3 text-xs">{t("export.select", { defaultValue: "Select images" })}</button>
-      </div>
       <CollectionBatchActions rows={selectable} selectedIds={selection.selectedIds} selectionMode={selectionMode}
         onSelectLoaded={selection.selectLoaded} onClear={() => { selection.clear(); setSelectionMode(false); }}
         onSucceeded={(ids, action) => {
           selection.remove(ids);
-          if (ids.length && action === "delete") void onSearch(query, compactFilters(filters), 1);
+          if (ids.length && action === "delete") void onSearch(appliedSearch.query, appliedSearch.filters, 1);
         }} />
       {/* Gallery Grid */}
-      <div className="flex-1 overflow-y-auto p-6">
-        <CollectionStatus loading={loading} error={error} onRetry={() => void onSearch(query, compactFilters(filters), page)} />
+      <div className="proof-scroll">
+        <CollectionStatus loading={loading} error={error} onRetry={() => void onSearch(appliedSearch.query, appliedSearch.filters, page)} />
         {results.length === 0 ? (!loading && !error && (
           <EmptyCollectionState
+            filtered={isFilterActive(appliedSearch.filters, appliedSearch.query)}
             title={t("projects.imagesEmptyTitle")}
             subtitle={t("projects.imagesEmptyHint")}
           />
@@ -95,6 +114,7 @@ export default function ProjectImagePanel({
           <>
             <GenerationGrid
               results={results}
+              inspectedId={inspectedId}
               selectedIds={selection.selectedIds}
               selectionMode={selectionMode || selection.selectedIds.size > 0}
               onToggleSelection={selection.toggle}
@@ -107,7 +127,7 @@ export default function ProjectImagePanel({
               <PaginationControls
                 page={page}
                 totalPages={totalPages}
-                onPageChange={(nextPage) => void onSearch(query, compactFilters(filters), nextPage)}
+                onPageChange={(nextPage) => void onSearch(appliedSearch.query, appliedSearch.filters, nextPage)}
               />
             </div>
           </>

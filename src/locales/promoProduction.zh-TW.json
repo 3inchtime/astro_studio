@@ -58,5 +58,7 @@
   "version": "版本",
   "softness": "筆刷柔邊",
   "previewMask": "預覽去背圖",
-  "unavailable": "已無法使用"
+  "unavailable": "已無法使用",
+  "choosePhoto": "選擇實拍圖",
+  "openCamera": "前往取景"
 }

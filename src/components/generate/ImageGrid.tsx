@@ -1,3 +1,5 @@
+import { Copy, Download, Trash2, Wand2 } from "lucide-react";
+import { IconButton } from "../common/IconButton";
 import { motion } from "framer-motion";
 import { useMemo, useRef, useState } from "react";
 import {
@@ -5,7 +7,7 @@ import {
   copyImageToClipboard,
   saveImageToFile,
 } from "../../lib/api";
-import { Copy, Download, Trash2, Wand2 } from "lucide-react";
+
 import { useTranslation } from "react-i18next";
 import FavoriteButton from "../favorites/FavoriteButton";
 
@@ -95,7 +97,7 @@ function ImageActions({
   }
   return (
     <>
-      <div className="mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-1 border-t border-border-subtle px-2 py-1.5">
+      <div className="proof-image-actions mx-auto flex w-fit max-w-full flex-wrap items-center gap-1 border-t border-border-subtle px-2 py-1">
         <button
           onClick={(event) => {
             event.stopPropagation();
@@ -123,17 +125,15 @@ function ImageActions({
           <Download size={16} />
         </button>
         {onEditImage && (
-          <button
+          <IconButton
+            icon={Wand2}
+            label={t("lightbox.edit")}
             onClick={(event) => {
               event.stopPropagation();
               onEditImage(img);
             }}
-            aria-label={t("lightbox.edit")}
-            title={t("lightbox.edit")}
-            className="focus-ring p-2 rounded-lg text-muted transition-colors hover:bg-subtle hover:text-foreground"
-          >
-            <Wand2 size={16} />
-          </button>
+            className="focus-ring mr-auto inline-flex min-h-8 items-center gap-1.5 rounded px-2 text-xs font-medium text-primary hover:bg-subtle"
+          />
         )}
         <button
           onClick={(event) => {
@@ -191,16 +191,20 @@ export default function ImageGrid({
       transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
       className={
         isMultiImage
-          ? "grid grid-cols-2 gap-3"
+          ? "proof-image-sheet grid w-full grid-cols-2 gap-3"
           : "inline-flex flex-col items-start"
       }
     >
       {images.map((img, i) => (
         <div key={img.path} className={isMultiImage ? "min-w-0" : "w-fit"}>
-          <div className="bg-canvas">
+          <div className="relative overflow-hidden rounded-md border border-border bg-surface">
             <button
               type="button"
               aria-label={t("studio.openImage", {
+                defaultValue: "Open image {{number}}",
+                number: i + 1,
+              })}
+              title={t("studio.openImage", {
                 defaultValue: "Open image {{number}}",
                 number: i + 1,
               })}
@@ -211,7 +215,7 @@ export default function ImageGrid({
               }
               data-preview-image-id={img.imageId}
               onClick={() => onImageClick(images, i)}
-              className={`focus-ring relative flex cursor-pointer items-center justify-center overflow-hidden rounded-lg bg-canvas ${
+              className={`focus-ring relative flex cursor-pointer items-center justify-center overflow-hidden bg-canvas ${
                 isMultiImage
                   ? "h-60 w-full"
                   : "inline-block h-[min(52cqh,520px)] w-fit max-w-full"
@@ -219,6 +223,7 @@ export default function ImageGrid({
             >
               <ImagePreview image={img} isMultiImage={isMultiImage} />
             </button>
+              {isMultiImage && <span aria-hidden className="pointer-events-none absolute left-2 top-2 z-10 bg-surface px-1.5 py-0.5 text-xs font-medium text-foreground">{i + 1}</span>}
             <ImageActions
               img={img}
               onDelete={onDelete}

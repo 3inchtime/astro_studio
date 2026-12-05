@@ -1,3 +1,5 @@
+import { Settings } from "lucide-react";
+import { IconButton } from "../../components/common/IconButton";
 import type { Viewport } from "@xyflow/react";
 import { lazy, Suspense } from "react";
 import { useGenerationMode } from "./useGenerationMode";
@@ -8,12 +10,12 @@ import { ROUTES } from "../../app/routes/contracts";
 import { applyAgentSuggestions, defaultParameters, parametersFromRequest, reconcileParameters, type ComposerParameters } from "./composerParameters";
 import { useConversationFeed } from "./useConversationFeed";
 import { resolveVisualSourcePaths, promptVisionErrorKey } from "../../lib/promptVision";
+import RecipeReviewDialog, { needsSourceRemoval } from "../../components/generate/RecipeReviewDialog";
 import RecoveryNotice from "../../components/generate/RecoveryNotice";
 import {
   getGenerationRecipe,
   getGenerationRecipeForRequest,
   recipeToRequest,
-  listRecipeProviders,
 } from "../../lib/recipeApi";
 import type { GenerationRecipe } from "../../types/recipe";
 import {
@@ -133,35 +135,7 @@ export default function GenerationSession({ scope, activeProjectId, activeConver
     const exact = providerQuery.data?.profiles.find(profile => profile.id === recipeIdentity.providerProfileId);
     if (exact?.api_key_configured) setRecipeWarnings(current => current.includes("provider_missing") ? current.filter(warning => warning !== "provider_missing") : current);
   }, [providerQuery.data, recipeIdentity.providerProfileId]);
-  const [recipeProviders, setRecipeProviders] = useState<
-    { id: string; name: string }[]
-  >([]);
-  const [chosenRecipeProvider, setChosenRecipeProvider] = useState("");
-  const providerNeedsReview = recipeWarnings.some((w) =>
-    [
-      "legacy_incomplete",
-      "provider_missing",
-      "endpoint_changed",
-      "provider_unconfigured",
-    ].includes(w),
-  );
-  useEffect(() => {
-    if (!providerNeedsReview) return;
-    let cancelled = false;
-    setRecipeProviders([]);
-    setChosenRecipeProvider("");
-    listRecipeProviders(imageModel)
-      .then((providers) => {
-        if (!cancelled) {
-          setRecipeProviders(providers);
-          setChosenRecipeProvider(providers[0]?.id ?? "");
-        }
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [providerNeedsReview, imageModel]);
+  const [reviewRestoredDraft, setReviewRestoredDraft] = useState(false);
   const [pendingRecipe, setPendingRecipe] = useState<GenerationRecipe | null>(
     null,
   );
@@ -473,7 +447,10 @@ export default function GenerationSession({ scope, activeProjectId, activeConver
         const profile = saved.profiles.find(profile => profile.id === (request.providerProfileId ?? saved.active_provider_id));
         if (!profile?.api_key_configured) {
           setProviderSetup({model:request.model,providerId:request.providerProfileId});
-          if (request.providerProfileId && !profile) setRecipeWarnings(current => [...new Set([...current, "provider_missing"])]);
+          if (request.providerProfileId && !profile) {
+            setRecipeWarnings(current => [...new Set([...current, "provider_missing"])]);
+            setReviewRestoredDraft(true);
+          }
           submissionPending.current = false;
           return false;
         }
@@ -907,7 +884,7 @@ export default function GenerationSession({ scope, activeProjectId, activeConver
   }
 
   return (
-    <GenerationWorkbench mode={mode} onModeChange={selectMode}>
+    <GenerationWorkbench mode={mode} onModeChange={selectMode} onOpenDesign={() => navigate(ROUTES.canvas + "?promo=layout")}>
       {(parametersTarget, drawerOpen) => mode === "nodes" ? (
         <Suspense fallback={<p role="status" className="p-5 text-sm text-muted">{t("nodes.loading")}</p>}>
           <NodeWorkspace viewportRef={nodeViewport} scope={scope} activeProjectId={activeProjectId} activeConversationId={activeConversationId} />
@@ -922,6 +899,8 @@ export default function GenerationSession({ scope, activeProjectId, activeConver
             className="flex-1 min-h-0 overflow-y-auto"
           >
             <GenerationFeed
+              output={{ model: imageModel, size, aspectRatio, format: outputFormat, count: imageCount }}
+              onFocusPrompt={() => textareaRef.current?.focus()}
               messages={messages}
               chatViewportHeight={chatViewportHeight}
               isPromptFavorited={(message) =>
@@ -958,141 +937,17 @@ export default function GenerationSession({ scope, activeProjectId, activeConver
               {recipeError}
             </p>
           )}
-          {recipeWarnings.length > 0 && (
-            <div
-              role="status"
-              className="border-t border-border-subtle bg-surface px-5 py-3 text-sm"
-            >
-              <p>{t("recipe.reviewRequired")}</p>
-              <ul className="my-2 list-inside list-disc text-muted">
-                {recipeWarnings.map((w) => (
-                  <li key={w}>{t(`recipe.warnings.${w}`)}</li>
-                ))}
-              </ul>
-              <div className="flex flex-wrap gap-2">
-                {providerNeedsReview && (
-                  <div className="grid w-full gap-2 sm:flex sm:items-end">
-                    <label className="grid gap-1 text-xs">
-                      {t("recipe.providerLabel")}
-                      <select
-                        className="studio-control focus-ring min-h-9 rounded-lg px-3"
-                        value={chosenRecipeProvider}
-                        onChange={(event) =>
-                          setChosenRecipeProvider(event.target.value)
-                        }
-                      >
-                        <option value="" disabled>
-                          {t("recipe.providerLabel")}
-                        </option>
-                        {recipeProviders.map((provider) => (
-                          <option key={provider.id} value={provider.id}>
-                            {provider.name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <button
-                      type="button"
-                      disabled={!chosenRecipeProvider}
-                      className="studio-control focus-ring min-h-9 rounded-lg px-3 disabled:opacity-50"
-                      onClick={() => {
-                        setProviderSetup(null);
-                        setRecipeIdentity((current) => ({
-                          ...current,
-                          providerProfileId: chosenRecipeProvider,
-                          providerOverrideConfirmed: true,
-                        }));
-                        setRecipeWarnings((current) =>
-                          current.filter(
-                            (w) =>
-                              ![
-                                "legacy_incomplete",
-                                "provider_missing",
-                                "endpoint_changed",
-                                "provider_unconfigured",
-                              ].includes(w),
-                          ),
-                        );
-                      }}
-                    >
-                      {t("recipe.confirmProvider")}
-                    </button>
-                    {recipeProviders.length === 0 && (
-                      <p className="text-xs text-muted">
-                        {t("recipe.noProviders")}
-                      </p>
-                    )}
-                  </div>
-                )}
-
-                {recipeWarnings.some((w) =>
-                  [
-                    "source_missing",
-                    "sources_require_selection",
-                    "invalid_job",
-                  ].includes(w),
-                ) && (
-                  <button
-                    type="button"
-                    className="studio-control focus-ring min-h-9 rounded-lg px-3"
-                    onClick={() => {
-                      setEditSources([]);
-                      setAdvancedOptions((current) => ({
-                        ...current,
-                        markupPath: undefined,
-                        maskPath: undefined,
-                      }));
-                      setRecipeIdentity((current) => ({
-                        ...current,
-                        sourceGenerationId: undefined,
-                      }));
-                      setRecipeWarnings((current) =>
-                        current.filter(
-                          (w) =>
-                            ![
-                              "source_missing",
-                              "sources_require_selection",
-                              "invalid_job",
-                            ].includes(w),
-                        ),
-                      );
-                    }}
-                  >
-                    {t("recipe.removeSources")}
-                  </button>
-                )}
-                {recipeWarnings.includes("provider_outcome_unknown") && (
-                  <button
-                    type="button"
-                    className="studio-control focus-ring min-h-9 rounded-lg px-3"
-                    onClick={() =>
-                      setRecipeWarnings((current) =>
-                        current.filter((w) => w !== "provider_outcome_unknown"),
-                      )
-                    }
-                  >
-                    {t("recipe.acknowledgeNewCharge")}
-                  </button>
-                )}
-                {recipeWarnings.includes("invalid_parameters") && (
-                  <button
-                    type="button"
-                    className="studio-control focus-ring min-h-9 rounded-lg px-3"
-                    onClick={() => {
-                      applyModelDefaults(imageModel);
-
-                      setRecipeWarnings((current) =>
-                        current.filter((w) => w !== "invalid_parameters"),
-                      );
-                    }}
-                  >
-                    {t("recipe.resetParameters")}
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-          {needsProviderSetup && <div role="status" className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle px-5 py-3 text-sm"><span className="text-muted">{t("generate.providerSetupRequired")}</span><button type="button" disabled={startPromptAgentSessionMutation.isPending || sendPromptAgentMessageMutation.isPending || acceptPromptAgentDraftMutation.isPending} onClick={openProviderSettings} className="studio-control focus-ring min-h-9 rounded-lg px-3 py-2 text-xs font-medium">{t("generate.configureProvider")}</button></div>}
+          {needsProviderSetup && <div role="status" className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle px-5 py-3 text-sm"><span className="text-muted">{t("generate.providerSetupRequired")}</span><IconButton
+            icon={Settings}
+            label={t("generate.configureProvider")}
+            disabled={
+              startPromptAgentSessionMutation.isPending ||
+              sendPromptAgentMessageMutation.isPending ||
+              acceptPromptAgentDraftMutation.isPending
+            }
+            onClick={openProviderSettings}
+            className="studio-control focus-ring min-h-9 rounded-lg px-3 py-2 text-xs font-medium"
+          /></div>}
           <GenerationComposer
             parametersTarget={parametersTarget}
             interactionDisabled={drawerOpen}
@@ -1181,7 +1036,9 @@ export default function GenerationSession({ scope, activeProjectId, activeConver
               startPromptAgentSessionMutation.isPending ||
               sendPromptAgentMessageMutation.isPending || acceptPromptAgentDraftMutation.isPending
             }
-            isGenerating={isGenerating || recipeWarnings.length > 0}
+            providerName={configuredProfile?.name}
+            onReviewRecipe={recipeWarnings.length ? () => setReviewRestoredDraft(true) : undefined}
+            isGenerating={isGenerating}
           />
 
           <AnimatePresence>
@@ -1207,46 +1064,56 @@ export default function GenerationSession({ scope, activeProjectId, activeConver
             />
           )}
 
-          <ConfirmDialog
-            open={pendingRecipe !== null}
-            title={t("recipe.replaceDraft")}
-            description={
-              pendingRecipe?.warnings.length
-                ? pendingRecipe.warnings
-                    .map((w) => t(`recipe.warnings.${w}`))
-                    .join(" · ")
-                : t("recipe.replaceDraftDescription")
-            }
-            confirmLabel={t(
-              pendingRecipe?.warnings.includes("unknown_model")
-                ? "recipe.useCurrentModel"
-                : "recipe.reviewParameters",
-            )}
-            cancelLabel={t("favorites.cancel")}
-            onConfirm={() => {
-              if (pendingRecipe) {
+          {((pendingRecipe && pendingRecipe.warnings.length > 0) || (reviewRestoredDraft && recipeWarnings.length > 0)) && (
+            <RecipeReviewDialog key={pendingRecipe?.generation_id ?? imageModel}
+              warnings={pendingRecipe?.warnings ?? recipeWarnings}
+              model={pendingRecipe && !pendingRecipe.warnings.includes("unknown_model") ? pendingRecipe.model : imageModel}
+              replaceDraft={!!pendingRecipe && hasComposerDraftRef.current}
+              onClose={() => { setPendingRecipe(null); setReviewRestoredDraft(false); }}
+              onStartNew={pendingRecipe ? undefined : () => {
+                markComposerDraftStarted();
+                setPrompt(""); setEditSources([]); setEditingPromptMessageId(null);
+                setRecipeIdentity({}); setRecipeWarnings([]); applyModelDefaults(imageModel);
+                setProviderSetup(null); setReviewRestoredDraft(false); setComposerMode("direct");
+                textareaRef.current?.focus();
+              }}
+              onApply={provider => {
+                const warnings = pendingRecipe?.warnings ?? recipeWarnings;
                 try {
-                  hydrateRecipe(
-                    pendingRecipe.warnings.includes("unknown_model")
-                      ? {
-                          ...pendingRecipe,
-                          model: imageModel,
-                          options: {},
-                          provider_profile_id: undefined,
-                          warnings: pendingRecipe.warnings.filter(
-                            (w) => w !== "unknown_model",
-                          ),
-                        }
-                      : pendingRecipe,
-                  );
+                  if (pendingRecipe) {
+                    hydrateRecipe(warnings.includes("unknown_model")
+                      ? { ...pendingRecipe, model: imageModel, options: {}, provider_profile_id: undefined }
+                      : pendingRecipe);
+                  }
+                  if (warnings.includes("invalid_parameters")) applyModelDefaults(pendingRecipe && !warnings.includes("unknown_model") ? recipeToRequest(pendingRecipe).model : imageModel);
+                  if (needsSourceRemoval(warnings)) {
+                    setEditSources([]);
+                    setAdvancedOptions(current => ({ ...current, markupPath: undefined, maskPath: undefined }));
+                    setRecipeIdentity(current => ({ ...current, sourceGenerationId: undefined }));
+                  }
+                  if (provider) {
+                    setProviderSetup(null);
+                    setRecipeIdentity(current => ({ ...current, providerProfileId: provider, providerOverrideConfirmed: true }));
+                  }
+                  markComposerDraftStarted();
+                  setRecipeWarnings([]);
+                  setReviewRestoredDraft(false);
                 } catch {
                   setRecipeError(t("recipe.loadFailed"));
                   setPendingRecipe(null);
                 }
-              }
+              }} />
+          )}
+          <ConfirmDialog
+            open={!!pendingRecipe && !pendingRecipe.warnings.length}
+            title={t("recipe.replaceDraft")} description={t("recipe.replaceDraftDescription")}
+            confirmLabel={t("recipe.reviewParameters")} cancelLabel={t("favorites.cancel")}
+            onConfirm={() => {
+              if (!pendingRecipe) return;
+              try { hydrateRecipe(pendingRecipe); }
+              catch { setRecipeError(t("recipe.loadFailed")); setPendingRecipe(null); }
             }}
-            onCancel={() => setPendingRecipe(null)}
-          />
+            onCancel={() => setPendingRecipe(null)} />
           <ConfirmDialog
             open={pendingDeleteGenerationId !== null}
             title={t("lightbox.deleteConfirm")}

@@ -1,3 +1,4 @@
+import { IconButton } from "../common/IconButton";
 import { Eye, EyeOff, Layers3, Lock, LockOpen, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { CanvasLayer } from "../../types";
@@ -51,20 +52,19 @@ export default function CanvasLayersPanel({
                   : "border-transparent bg-surface-muted"
               }`}
             >
-              <button
-                type="button"
-                onClick={() => onSelectLayer(layer.id)}
-                className="flex w-full cursor-pointer items-center justify-between gap-2 text-left"
-              >
-                <div>
-                  <div className="text-sm font-medium text-foreground">
-                    {layer.name}
-                  </div>
-                  <div className="mt-1 text-xs text-muted">
-                    {t("canvas.objectCount", { count: layer.objects.length })}
-                  </div>
+              <div className="relative flex items-center gap-2">
+                <IconButton
+                  icon={Layers3}
+                  label={layer.name}
+                  aria-pressed={selected}
+                  onClick={() => onSelectLayer(layer.id)}
+                  className="text-muted after:absolute after:inset-0 hover:text-foreground"
+                />
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-medium">{layer.name}</div>
+                  <div className="text-xs text-muted">{t("canvas.objectCount", { count: layer.objects.length })}</div>
                 </div>
-              </button>
+              </div>
 
               <div className="mt-2 flex items-center gap-2">
                 <button

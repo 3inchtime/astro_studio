@@ -15,13 +15,3 @@ export function contrastRatio(a: string, b: string): number {
   const first = luminance(a), second = luminance(b);
   return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
 }
-
-/** Keep the preset's hue, moving toward ink/paper only as far as required. */
-export function readableColor(color: string, backgrounds: string[], target: string, ratio: number): string {
-  const start = rgb(color), end = rgb(target);
-  for (let step = 0; step <= 100; step++) {
-    const mixed = "#" + start.map((value, index) => Math.round(value + (end[index] - value) * step / 100).toString(16).padStart(2, "0")).join("");
-    if (backgrounds.every((background) => contrastRatio(mixed, background) >= ratio)) return mixed;
-  }
-  return target;
-}

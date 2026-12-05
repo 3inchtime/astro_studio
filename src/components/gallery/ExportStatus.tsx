@@ -1,3 +1,6 @@
+import type { ReactNode } from "react";
+import { IconButton } from "../common/IconButton";
+import { ChevronDown, RotateCcw, Square, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useExportStore } from "../../lib/exportStore";
 export default function ExportStatus() {
@@ -41,13 +44,10 @@ export default function ExportStatus() {
         </p>
       )}
       {!!state.result?.failed.length && (
-        <details className="mt-3 text-xs text-muted">
-          <summary className="focus-ring cursor-pointer">
-            {t("export.failed", {
+        <ExportDetails label={t("export.failed", {
               count: state.result.failed.length,
               defaultValue: "{{count}} image(s) need attention",
-            })}
-          </summary>
+            })}>
           <ul className="mt-2 space-y-2">
             {state.result.failed.map((failure) => (
               <li key={failure.image_id} className="break-all">
@@ -58,16 +58,13 @@ export default function ExportStatus() {
               </li>
             ))}
           </ul>
-        </details>
+        </ExportDetails>
       )}
       {!!state.result?.cancelled_image_ids.length && (
-        <details className="mt-3 text-xs text-muted">
-          <summary className="focus-ring cursor-pointer">
-            {t("export.cancelledItems", {
+        <ExportDetails label={t("export.cancelledItems", {
               count: state.result.cancelled_image_ids.length,
               defaultValue: "{{count}} image(s) cancelled",
-            })}
-          </summary>
+            })}>
           <ul className="mt-2 space-y-2">
             {state.result.cancelled_image_ids.map((id) => (
               <li key={id} className="break-all">
@@ -75,26 +72,53 @@ export default function ExportStatus() {
               </li>
             ))}
           </ul>
-        </details>
+        </ExportDetails>
       )}
       <div className="mt-3 flex flex-wrap justify-end gap-2">
         {state.busy ? (
-          <button className={button} onClick={() => void state.cancel()}>
-            {t("export.stop", { defaultValue: "Stop export" })}
-          </button>
+          <IconButton
+            className={button}
+            onClick={() => void state.cancel()}
+            icon={Square}
+            label={t("export.stop", { defaultValue: "Stop export" })}
+          />
         ) : (
           <>
             {state.result?.retry_token && (
-              <button className={button} onClick={() => void state.retry()}>
-                {t("export.retry", { defaultValue: "Retry remaining images" })}
-              </button>
+              <IconButton
+                className={button}
+                onClick={() => void state.retry()}
+                icon={RotateCcw}
+                label={t("export.retry", { defaultValue: "Retry remaining images" })}
+              />
             )}
-            <button className={button} onClick={state.dismiss}>
-              {t("export.dismiss", { defaultValue: "Dismiss" })}
-            </button>
+            <IconButton
+              className={button}
+              onClick={state.dismiss}
+              icon={X}
+              label={t("export.dismiss", { defaultValue: "Dismiss" })}
+            />
           </>
         )}
       </div>
     </aside>
+  );
+}
+
+function ExportDetails({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <section className="relative mt-3 text-xs text-muted">
+      <p className="flex min-h-8 items-center pe-9">{label}</p>
+      <details className="group">
+        <summary
+          aria-label={label}
+          title={label}
+          className="focus-ring absolute end-0 top-0 grid h-8 w-8 cursor-pointer list-none place-items-center rounded-md hover:bg-subtle [&::-webkit-details-marker]:hidden"
+        >
+          <ChevronDown size={16} aria-hidden="true" className="group-open:rotate-180" />
+        </summary>
+        {children}
+      </details>
+    </section>
   );
 }

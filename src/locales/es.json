@@ -51,6 +51,8 @@
     "newFolder": "Nueva carpeta"
   },
   "log": {
+    "loading": "Cargando registros…",
+    "loadFailed": "No se pudieron cargar los registros.",
     "title": "Registros",
     "filterType": "Tipo",
     "filterLevel": "Nivel",
@@ -105,59 +107,17 @@
     "settings": "Ajustes"
   },
   "theme": {
-    "title": "Temas",
-    "openPicker": "Abrir selector de tema",
+    "title": "Apariencia",
     "active": "Activo",
-    "select": "Seleccionar tema {{name}}"
+    "select": "Elegir {{name}}",
+    "switchTo": "Cambiar a {{name}}"
   },
   "themes": {
     "pure-light": {
-      "name": "Pure Light",
-      "description": "Un espacio blanco brillante con contraste en grises muy contenido."
+      "name": "Modo diurno"
     },
     "pure-black": {
-      "name": "Pure Black",
-      "description": "Un espacio negro casi monocromático con un contraste intenso y definido."
-    },
-    "ocean-depths": {
-      "name": "Ocean Depths",
-      "description": "Azules marinos serenos para reforzar la sensación de confianza y profesionalidad."
-    },
-    "sunset-boulevard": {
-      "name": "Sunset Boulevard",
-      "description": "Naranjas cálidos y contraste de atardecer para una interfaz más expresiva."
-    },
-    "forest-canopy": {
-      "name": "Forest Canopy",
-      "description": "Verdes profundos con capas naturales para una sensación estable y orgánica."
-    },
-    "modern-minimalist": {
-      "name": "Modern Minimalist",
-      "description": "Grises tranquilos para un espacio de trabajo limpio y sobrio."
-    },
-    "golden-hour": {
-      "name": "Golden Hour",
-      "description": "Dorado y terracota para una calidez suave con aire editorial."
-    },
-    "arctic-frost": {
-      "name": "Arctic Frost",
-      "description": "Azul acero frío para transmitir claridad y precisión."
-    },
-    "desert-rose": {
-      "name": "Desert Rose",
-      "description": "Rosa empolvado y arena para una presencia suave y elegante."
-    },
-    "tech-innovation": {
-      "name": "Tech Innovation",
-      "description": "Azul eléctrico y cian neón para potenciar una estética tecnológica."
-    },
-    "botanical-garden": {
-      "name": "Botanical Garden",
-      "description": "Verdes naturales y acentos cálidos para una energía fresca y orgánica."
-    },
-    "midnight-galaxy": {
-      "name": "Midnight Galaxy",
-      "description": "Púrpuras cósmicos y lavanda luminosa para una atmósfera más dramática."
+      "name": "Modo nocturno"
     }
   },
   "gallery": {
@@ -287,7 +247,7 @@
   "generate": {
     "placeholder": "Describe la imagen que quieres generar...",
     "emptyTitle": "¿Qué vas a crear?",
-    "emptySubtitle": "Describe tu idea para crear una imagen. Cmd/Ctrl + Enter envía; Enter inserta una nueva línea.",
+    "emptySubtitle": "Describe la imagen que quieres crear.",
     "generating": "Generando...",
     "generationFailed": "Error al generar",
     "retry": "Reintentar",
@@ -444,9 +404,9 @@
     "saveUrl": "Guardar URL",
     "language": "Idioma",
     "languageDesc": "Elige el idioma de visualización de la interfaz",
-    "theme": "Tema",
-    "themeDesc": "Cambia el estilo visual general de Astro Studio.",
-    "themePreview": "El tema se aplica al instante y se recordará en el próximo inicio.",
+    "theme": "Apariencia",
+    "themeDesc": "Elige el modo diurno o el modo nocturno.",
+    "themePreview": "La selección se conserva al volver a abrir la aplicación.",
     "fontSize": "Tamaño de texto",
     "fontSizeDesc": "Ajusta el texto de la interfaz para leer con más comodidad.",
     "fontSizeSmall": "Pequeño",
@@ -474,6 +434,15 @@
       "protocolAnthropic": "Compatible con Anthropic",
       "capabilityText": "Solo texto",
       "capabilityMultimodal": "Multimodal",
+      "servicesHeading": "Servicios de modelos de lenguaje",
+      "savedServices": "Servicios guardados",
+      "optimizerOn": "Optimización de prompts activada",
+      "optimizerOff": "Optimización de prompts desactivada",
+      "enableOptimizer": "Activar la optimización de prompts",
+      "disableOptimizer": "Desactivar la optimización de prompts",
+      "assignedBoth": "Asignado al modelado 3D y a la maquetación 2D",
+      "assignedModeling": "Asignado al modelado 3D",
+      "assignedLayout": "Asignado a la maquetación 2D",
       "enabled": "Activo",
       "disabled": "Inactivo",
       "cancel": "Cancelar",
@@ -542,6 +511,8 @@
   "extract.usePrompt": "Usar prompt",
   "extract.historyTitle": "Historial",
   "extract.historyHint": "Prompts extraídos recientemente",
+  "extract.historyLoading": "Cargando el historial de extracción…",
+  "extract.historyFailed": "No se pudo cargar el historial de extracción.",
   "extract.historyEmpty": "Aún no hay extracciones.",
   "projects.filter.all": "Todos",
   "projects.filter.pinned": "Fijados",
@@ -769,6 +740,8 @@
   "studio.navigation": "Navegación principal",
   "studio.nextImage": "Imagen siguiente",
   "studio.noVisionModel": "No hay ningún modelo de visión disponible",
+  "studio.compareImages": "Comparar imágenes",
+  "studio.writePrompt": "Escribir un prompt",
   "studio.openImage": "Abrir imagen {{number}}",
   "studio.openSidebar": "Abrir barra lateral",
   "studio.previousImage": "Imagen anterior",
@@ -828,6 +801,9 @@
   "studio.collection.selectVisible": "Seleccionar todos los visibles",
   "studio.collection.doneSelecting": "Listo",
   "recipe": {
+    "retrySettings": "Revisar reintento",
+    "applyToDraft": "Usar estos ajustes",
+    "startFresh": "Empezar de nuevo",
     "useParameters": "Usar parámetros",
     "regenerate": "Generar de nuevo",
     "replaceDraft": "¿Cargar los parámetros guardados?",

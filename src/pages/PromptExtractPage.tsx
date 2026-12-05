@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Copy, Heart, ImagePlus, Sparkles } from "lucide-react";
+import { Check, CircleCheck, Copy, Heart, History, ImagePlus, Loader2, RotateCcw, ScanLine, ScrollText, SendHorizontal, Settings } from "lucide-react";
+import { IconButton } from "../components/common/IconButton";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { createConversation, pickSourceImages, toAssetUrl } from "../lib/api";
@@ -17,16 +19,20 @@ import {
 } from "../features/promptExtraction/queries";
 import { useLlmConfigsQuery } from "../features/llm/queries";
 import { ROUTES } from "../app/routes/contracts";
+import "./PromptExtractPage.css";
 
 export default function PromptExtractPage() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
   const { data: llmConfigs = [] } = useLlmConfigsQuery();
   const { data: promptFavorites = [] } = usePromptFavoritesQuery();
-  const { data: promptExtractions = [] } = usePromptExtractionsQuery(20);
+  const history = usePromptExtractionsQuery(20);
+  const promptExtractions = history.data ?? [];
   const extractMutation = useExtractPromptFromImageMutation();
   const createFavoriteMutation = useCreatePromptFavoriteMutation();
   const deleteFavoriteMutation = useDeletePromptFavoriteMutation();
+  // A completed extraction may enter history after the user has moved to a different draft.
+  const draftRevision = useRef(0);
   const [imagePath, setImagePath] = useState("");
   const [prompt, setPrompt] = useState("");
   const [copied, setCopied] = useState(false);
@@ -64,7 +70,10 @@ export default function PromptExtractPage() {
     setActionError(null);
     try {
       const paths = await pickSourceImages();
-      if (paths.length > 0) setImagePath(paths[0]);
+      if (paths.length > 0) {
+        draftRevision.current += 1;
+        setImagePath(paths[0]);
+      }
     } catch (error) {
       setActionError(error instanceof Error ? error.message : String(error));
     }
@@ -72,6 +81,7 @@ export default function PromptExtractPage() {
 
   const handleExtract = useCallback(async () => {
     if (!imagePath || !selectedConfigId) return;
+    const revision = ++draftRevision.current;
 
     setActionError(null);
     setCopied(false);
@@ -82,9 +92,11 @@ export default function PromptExtractPage() {
         configId: selectedConfigId,
         language,
       });
-      setPrompt(result.prompt);
+      if (revision === draftRevision.current) setPrompt(result.prompt);
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : String(error));
+      if (revision === draftRevision.current) {
+        setActionError(error instanceof Error ? error.message : String(error));
+      }
     }
   }, [extractMutation, imagePath, language, selectedConfigId]);
 
@@ -141,6 +153,7 @@ export default function PromptExtractPage() {
 
   const handleSelectHistory = useCallback(
     (historyItem: { image_path: string; prompt: string }) => {
+      draftRevision.current += 1;
       setImagePath(historyItem.image_path);
       setPrompt(historyItem.prompt);
       setCopied(false);
@@ -152,55 +165,45 @@ export default function PromptExtractPage() {
   );
 
   return (
-    <div className="flex h-full flex-col overflow-auto bg-background px-6 py-6">
-      <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6">
-        <header>
-          <h1 className="text-[20px] font-semibold tracking-tight text-foreground">
+    <div className="extract-workspace h-full overflow-auto bg-background">
+      <div className="extract-sheet">
+        <header className="extract-heading">
+          <h1 className="text-base font-semibold tracking-tight text-foreground">
             {t("extract.title")}
           </h1>
-          <p className="mt-2 max-w-xl text-sm leading-relaxed text-muted">
+          <p className="max-w-xl text-body-sm leading-relaxed text-muted">
             {t("extract.subtitle")}
           </p>
         </header>
 
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-          <section className="studio-panel flex flex-col gap-4 rounded-xl p-5">
+        <div className="extract-layout">
+        <div className="extract-desk">
+          <section className="extract-source flex min-w-0 flex-col gap-3">
             <div>
-              <h2 className="text-sm font-semibold text-foreground">
-                {t("extract.uploadTitle")}
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <ScanLine size={17} aria-hidden />{t("extract.uploadTitle")}
               </h2>
-              <p className="mt-1 text-xs text-muted">
-                {t("extract.uploadHint")}
-              </p>
             </div>
 
             <button
               type="button"
               onClick={handlePickImage}
-              className="focus-ring flex min-h-[240px] cursor-pointer flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border bg-background px-6 py-8 text-center transition-colors hover:border-primary"
+              title={t(imagePath ? "extract.changeImage" : "extract.selectImage")}
+              aria-label={t(imagePath ? "extract.changeImage" : "extract.selectImage")}
+              disabled={extractMutation.isPending}
+              className="extract-source-well focus-ring flex cursor-pointer flex-col items-center justify-center gap-3 px-4 py-5 text-center disabled:cursor-default"
             >
               {imagePath ? (
                 <img
                   src={toAssetUrl(imagePath)}
                   alt=""
-                  className="max-h-[240px] w-full rounded-lg object-contain"
+                  className="h-full min-h-0 w-full object-contain"
                 />
               ) : (
-                <>
-                  <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-border bg-surface text-muted">
-                    <ImagePlus size={24} />
-                  </div>
-                  <div className="space-y-1">
-                    <strong className="block text-sm font-semibold text-foreground">
-                      {t("extract.selectImage")}
-                    </strong>
-                    <p className="text-xs leading-relaxed text-muted">
-                      {t("extract.uploadHint")}
-                    </p>
-                  </div>
-                </>
+                <ImagePlus size={30} aria-hidden="true" />
               )}
             </button>
+            {!imagePath && <p className="text-xs text-muted">{t("extract.uploadHint")}</p>}
 
             <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">
               {t("studio.visionModel", { defaultValue: "Vision model" })}
@@ -227,33 +230,20 @@ export default function PromptExtractPage() {
               </select>
             </label>
 
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="extract-source-submit">
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-foreground">
+                <p title={imagePath || undefined} className="truncate text-xs text-muted">
                   {imagePath || t("extract.noImageSelected")}
                 </p>
               </div>
               <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={handlePickImage}
-                  className="studio-control focus-ring rounded-lg min-h-9 px-4 py-2 text-sm font-medium hover:studio-control-hover"
-                >
-                  {imagePath
-                    ? t("extract.changeImage")
-                    : t("extract.selectImage")}
-                </button>
-                <button
-                  type="button"
+                <IconButton
+                  icon={extractMutation.isPending ? Loader2 : ScanLine}
+                  label={extractMutation.isPending ? t("extract.extracting") : t("extract.extractPrompt")}
                   onClick={handleExtract}
                   disabled={!canExtract}
                   className="studio-control-primary focus-ring inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <Sparkles size={13} />
-                  {extractMutation.isPending
-                    ? t("extract.extracting")
-                    : t("extract.extractPrompt")}
-                </button>
+                />
               </div>
             </div>
 
@@ -266,17 +256,23 @@ export default function PromptExtractPage() {
               </p>
             )}
             {!selectedConfigId && (
-              <div className="rounded-lg border border-warning/20 bg-warning/5 px-3 py-2 text-sm text-foreground">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-warning pl-3 text-xs leading-5 text-foreground">
                 {t("extract.noMultimodalConfig")}
+                <IconButton
+                  icon={Settings}
+                  label={t("nav.settings")}
+                  onClick={() => navigate(ROUTES.settings + "?tab=model")}
+                  className="focus-ring min-h-8 rounded px-1 text-xs font-medium text-primary hover:underline"
+                />
               </div>
             )}
           </section>
 
-          <section className="studio-panel flex min-h-0 flex-col gap-4 rounded-xl p-5">
+          <section className="extract-result flex min-h-0 min-w-0 flex-col gap-3">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <h2 className="text-sm font-semibold text-foreground">
-                  {t("extract.resultTitle")}
+                <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <ScrollText size={17} aria-hidden />{t("extract.resultTitle")}
                 </h2>
                 <p className="mt-1 text-xs text-muted">
                   {t("extract.resultHint")}
@@ -288,13 +284,14 @@ export default function PromptExtractPage() {
               value={prompt}
               aria-label={t("extract.resultTitle")}
               onChange={(event) => {
+                draftRevision.current += 1;
                 setPrompt(event.target.value);
                 setCopied(false);
                 setCopyError(null);
               }}
               placeholder={t("extract.resultPlaceholder")}
               spellCheck={false}
-              className="studio-input focus-ring min-h-[260px] flex-1 w-full resize-y rounded-lg px-4 py-3 text-sm leading-relaxed placeholder:text-muted focus:border-primary"
+              className="extract-transcript focus-ring min-h-44 flex-1 w-full resize-y p-4 text-sm leading-7 placeholder:text-muted"
             />
 
             {copyError && (
@@ -311,48 +308,38 @@ export default function PromptExtractPage() {
               </div>
             )}
 
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
+            <div className="extract-result-actions flex flex-wrap gap-2">
+              <IconButton
+                icon={copied ? Check : Copy}
+                label={copied ? t("extract.copied") : t("extract.copy")}
                 onClick={handleCopy}
                 disabled={!prompt}
                 className="studio-control focus-ring inline-flex items-center gap-2 rounded-lg min-h-9 px-4 py-2 text-sm font-medium hover:studio-control-hover disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Copy size={13} />
-                {copied ? t("extract.copied") : t("extract.copy")}
-              </button>
-              <button
-                type="button"
+              />
+              <IconButton
+                icon={Heart}
+                aria-pressed={Boolean(favoritedPrompt)}
+                label={favoritedPrompt ? t("extract.unfavorite") : t("extract.favorite")}
                 onClick={handleFavorite}
                 disabled={!prompt}
-                className="studio-control focus-ring inline-flex items-center gap-2 rounded-lg min-h-9 px-4 py-2 text-sm font-medium hover:studio-control-hover disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Heart
-                  size={13}
-                  fill={favoritedPrompt ? "currentColor" : "none"}
-                />
-                {favoritedPrompt
-                  ? t("extract.unfavorite")
-                  : t("extract.favorite")}
-              </button>
-              <button
-                type="button"
+                className="aria-pressed:[&>svg]:fill-current studio-control focus-ring inline-flex items-center gap-2 rounded-lg min-h-9 px-4 py-2 text-sm font-medium hover:studio-control-hover disabled:cursor-not-allowed disabled:opacity-50"
+              />
+              <IconButton
+                icon={SendHorizontal}
+                label={t("extract.usePrompt")}
                 onClick={handleUsePrompt}
                 disabled={!prompt}
                 className="studio-control-primary focus-ring inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Sparkles size={13} />
-                {t("extract.usePrompt")}
-              </button>
+              />
             </div>
           </section>
         </div>
 
-        <section className="studio-panel rounded-xl p-5">
+        <section className="extract-history">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <h2 className="text-sm font-semibold text-foreground">
-                {t("extract.historyTitle")}
+              <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <History size={16} aria-hidden />{t("extract.historyTitle")}
               </h2>
               <p className="mt-1 text-xs text-muted">
                 {t("extract.historyHint")}
@@ -360,37 +347,40 @@ export default function PromptExtractPage() {
             </div>
           </div>
 
-          {promptExtractions.length === 0 ? (
-            <div className="mt-4 rounded-xl border border-dashed border-border-subtle px-4 py-6 text-center text-xs text-muted">
+          {history.isError && (
+            <div className="extract-history-feedback" role="alert">
+              <span>{t("extract.historyFailed")}</span>
+              <IconButton
+                icon={RotateCcw}
+                label={t("generate.retry")}
+                className="studio-control focus-ring rounded-lg px-3 py-2"
+                onClick={() => void history.refetch()}
+              />
+            </div>
+          )}
+          {history.isPending ? (
+            <p className="extract-history-feedback" role="status">{t("extract.historyLoading")}</p>
+          ) : promptExtractions.length === 0 && !history.isError ? (
+            <div className="mt-3 border-t border-border-subtle py-3 text-xs text-muted">
               {t("extract.historyEmpty")}
             </div>
           ) : (
-            <div className="mt-4 grid gap-3 md:grid-cols-2">
+            <div className="extract-history-list">
               {promptExtractions.map((historyItem) => {
                 const isActive =
                   historyItem.image_path === imagePath &&
                   historyItem.prompt === prompt;
 
                 return (
-                  <button
-                    key={historyItem.id}
-                    type="button"
-                    aria-label={historyItem.prompt}
-                    onClick={() => handleSelectHistory(historyItem)}
-                    className={`focus-ring flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-3 text-left transition-colors ${
-                      isActive
-                        ? "border-primary/35 bg-primary/6"
-                        : "border-border-subtle bg-surface hover:bg-subtle"
-                    }`}
-                  >
+                  <div key={historyItem.id} className="extract-history-entry relative" data-selected={isActive}>
                     <img
                       src={toAssetUrl(historyItem.image_path)}
                       alt=""
-                      className="h-14 w-14 shrink-0 rounded-lg object-cover"
+                      className="extract-history-image"
                     />
                     <div className="min-w-0 flex-1">
                       <p className="text-xs text-muted">
-                        {formatLocalDateTime(historyItem.updated_at)}
+                        {formatLocalDateTime(historyItem.updated_at || historyItem.created_at)}
                       </p>
                       <p className="mt-1 line-clamp-2 text-sm font-medium leading-relaxed text-foreground">
                         {historyItem.prompt}
@@ -399,12 +389,20 @@ export default function PromptExtractPage() {
                         {historyItem.image_path}
                       </p>
                     </div>
-                  </button>
+                    <IconButton
+                      icon={isActive ? CircleCheck : History}
+                      label={historyItem.prompt}
+                      aria-pressed={isActive}
+                      className="after:absolute after:inset-0"
+                      onClick={() => handleSelectHistory(historyItem)}
+                    />
+                  </div>
                 );
               })}
             </div>
           )}
         </section>
+        </div>
       </div>
     </div>
   );

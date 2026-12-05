@@ -167,7 +167,7 @@ describe("i18n resources", () => {
         const placeholders = (text: unknown) => [...String(text).matchAll(/{{\s*([^{}]+?)\s*}}/g)].map((match) => match[1]).sort();
         expect(placeholders(value), `${locale} ${key} must preserve interpolation`).toEqual(placeholders(english));
       }
-      expect(String(getNestedValue(resources, "generate.emptySubtitle"))).toContain("Ctrl");
+      expect(String(getNestedValue(resources, "studio.submitShortcut"))).toMatch(/⌘.*Ctrl.*Enter/);
     }
   });
 

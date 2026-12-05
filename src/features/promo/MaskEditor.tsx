@@ -1,3 +1,5 @@
+import { IconButton } from "../../components/common/IconButton";
+import { Brush, Eraser, FolderOpen, Save, ScanEye, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { loadImage } from "../../lib/canvas/export";
 import { toAssetUrl } from "../../lib/desktop";
@@ -187,12 +189,8 @@ export function MaskEditor({
         />
       </div>
       <div className="production-actions">
-        <button aria-pressed={!erase} onClick={() => setErase(false)}>
-          {copy.add}
-        </button>
-        <button aria-pressed={erase} onClick={() => setErase(true)}>
-          {copy.erase}
-        </button>
+        <IconButton icon={Brush} label={copy.add} aria-pressed={!erase} onClick={() => setErase(false)} />
+        <IconButton icon={Eraser} label={copy.erase} aria-pressed={erase} onClick={() => setErase(true)} />
         <label>
           {copy.radius}
           <input
@@ -213,7 +211,9 @@ export function MaskEditor({
             onChange={(e) => setSoftness(Number(e.target.value) / 100)}
           />
         </label>
-        <button
+        <IconButton
+          icon={ScanEye}
+          label={copy.previewMask}
           aria-pressed={!!preview}
           disabled={busy}
           onClick={() =>
@@ -223,9 +223,7 @@ export function MaskEditor({
                 setPreview(await extractSubject(source, ref.current));
             })
           }
-        >
-          {copy.previewMask}
-        </button>
+        />
         <select
           aria-label={copy.loadMask}
           value={kind}
@@ -234,7 +232,9 @@ export function MaskEditor({
           <option value="luminance">{copy.grayscale}</option>
           <option value="alpha">{copy.alpha}</option>
         </select>
-        <button
+        <IconButton
+          icon={FolderOpen}
+          label={copy.loadMask}
           disabled={busy}
           onClick={() =>
             void run(async () => {
@@ -245,10 +245,10 @@ export function MaskEditor({
               }
             })
           }
-        >
-          {copy.loadMask}
-        </button>
-        <button
+        />
+        <IconButton
+          icon={Save}
+          label={copy.save}
           disabled={busy}
           onClick={() =>
             void run(async () => {
@@ -276,10 +276,8 @@ export function MaskEditor({
               await onSave(await extractSubject(source, canvas));
             })
           }
-        >
-          {copy.save}
-        </button>
-        <button onClick={onClose}>{copy.cancel}</button>
+        />
+        <IconButton icon={X} label={copy.cancel} onClick={onClose} />
       </div>
       {error && <p role="alert">{error}</p>}
     </section>

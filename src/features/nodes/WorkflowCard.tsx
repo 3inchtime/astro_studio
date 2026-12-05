@@ -1,5 +1,16 @@
+import { IconButton } from "../../components/common/IconButton";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
-import { Aperture, Image as ImageIcon, ImagePlus, GitBranchPlus, LoaderCircle, Play, TextCursorInput, Trash2 } from "lucide-react";
+import {
+  Aperture,
+  GitBranchPlus,
+  Image as ImageIcon,
+  ImagePlus,
+  LoaderCircle,
+  Play,
+  TextCursorInput,
+  Trash2,
+  Unlink,
+} from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toAssetUrl } from "../../lib/desktop";
@@ -80,14 +91,11 @@ export default function WorkflowCard({ data }: NodeProps<CardNode>) {
       {node.kind === "reference" && <>
         <button type="button" className={`workflow-image-box workflow-pick ${path ? "has-image" : ""}`}
           disabled={busy} onClick={() => data.pick(node.id)}
-          aria-label={t(path ? "nodes.changeImage" : "nodes.pickImage")}>
-          {path ? <WorkflowImage key={path} path={path} alt={title} /> : <ImagePlus size={26} strokeWidth={1.5} />}
-          <span className="workflow-pick-label">{t(path ? "nodes.changeImage" : "nodes.pickImage")}</span>
-        </button>
+          aria-label={t(path ? "nodes.changeImage" : "nodes.pickImage")} title={t(path ? "nodes.changeImage" : "nodes.pickImage")}>{path ? <WorkflowImage key={path} path={path} alt={title} /> : <ImagePlus size={26} strokeWidth={1.5} />}</button>
       </>}
       {node.kind === "generate" && <>
         {path ? <button className="workflow-image-box workflow-result" type="button"
-          onClick={() => data.preview(path)} aria-label={t("nodes.result")}>
+          onClick={() => data.preview(path)} aria-label={t("nodes.result")} title={t("nodes.result")}>
           <WorkflowImage key={path} path={path} alt={t("nodes.result")} />
         </button> : <div className="workflow-image-box workflow-empty-preview">
           <ImageIcon size={28} strokeWidth={1.4} aria-hidden="true" />
@@ -101,17 +109,10 @@ export default function WorkflowCard({ data }: NodeProps<CardNode>) {
           </select>
         </label>
         {node.clientRequestId && node.error && data.detach
-          ? <button type="button" className="workflow-secondary" onClick={() => data.detach?.(node.id)}>
-            {t("nodes.detachRequest")}
-          </button>
-          : <button type="button" className="workflow-run" disabled={busy} onClick={() => data.run(node.id)}>
-          {running ? <LoaderCircle size={15} className="animate-spin motion-reduce:animate-none" /> : <Play size={15} />}
-          {t(running ? "nodes.running" : "nodes.run")}
-        </button>}
+          ? <IconButton icon={Unlink} label={t("nodes.detachRequest")} className="workflow-secondary" onClick={() => data.detach?.(node.id)} />
+          : <button type="button" className="workflow-run" disabled={busy} onClick={() => data.run(node.id)} title={t(running ? "nodes.running" : "nodes.run")} aria-label={t(running ? "nodes.running" : "nodes.run")}>{running ? <LoaderCircle size={15} className="animate-spin motion-reduce:animate-none" /> : <Play size={15} />}</button>}
       </>}
-      {path && <button type="button" className="workflow-secondary" disabled={busy} onClick={() => data.variation(node.id)}>
-        <GitBranchPlus size={15} />{t("nodes.variation")}
-      </button>}
+      {path && <IconButton icon={GitBranchPlus} label={t("nodes.variation")} size={15} className="workflow-secondary" disabled={busy} onClick={() => data.variation(node.id)} />}
       {error && <p className="workflow-error nowheel" role="alert">{error}</p>}
     </div>
   </article>;

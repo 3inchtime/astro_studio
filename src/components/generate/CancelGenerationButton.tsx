@@ -1,3 +1,5 @@
+import { Square } from "lucide-react";
+import { IconButton } from "../common/IconButton";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cancelGenerationJob } from "../../lib/api";
@@ -20,8 +22,13 @@ export default function CancelGenerationButton({ jobId }: { jobId: string }) {
   }
 
   return <>
-    <button type="button" className="studio-control focus-ring mt-2 rounded-lg px-3 py-1 text-xs"
-      disabled={pending} onClick={() => void cancel()}>{t("generate.cancelTask")}</button>
+    <IconButton
+      icon={Square}
+      label={t("generate.cancelTask")}
+      className="studio-control focus-ring mt-2 rounded-lg px-3 py-1 text-xs"
+      disabled={pending}
+      onClick={() => void cancel()}
+    />
     {failed && <p role="alert" className="mt-1 text-xs text-error">{t("generate.cancelTaskFailed")}</p>}
   </>;
 }

@@ -1,5 +1,6 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import { getCurrentWindow, type Theme } from "@tauri-apps/api/window";
 
 export function hasTauriRuntime(): boolean {
   if (typeof window === "undefined") {
@@ -13,6 +14,12 @@ export function hasTauriRuntime(): boolean {
       }
     ).__TAURI_INTERNALS__?.invoke,
   );
+}
+
+export async function setDesktopTheme(appearance: Theme): Promise<void> {
+  if (hasTauriRuntime()) {
+    await getCurrentWindow().setTheme(appearance);
+  }
 }
 
 export function toAssetUrl(filePath: string): string {

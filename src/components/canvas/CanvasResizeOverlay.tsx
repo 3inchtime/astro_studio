@@ -1,3 +1,5 @@
+import { IconButton } from "../common/IconButton";
+import { Move } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { CanvasRect } from "../../lib/canvas/bounds";
@@ -150,14 +152,13 @@ export default function CanvasResizeOverlay({
       }}
     >
       {kind === "frame" && (
-        <button
-          type="button"
+        <IconButton
+          icon={Move}
+          label={t("canvas.moveFrame")}
           className="pointer-events-auto absolute -top-7 left-0 cursor-move rounded bg-primary px-2 py-1 text-xs text-primary-foreground"
           onMouseDown={(e) => start(e, "move")}
           onTouchStart={(e) => start(e, "move")}
-        >
-          {t("canvas.moveFrame")}
-        </button>
+        />
       )}
       {HANDLES.map((handle) => (
         <button

@@ -97,7 +97,8 @@ pub(crate) fn save_model_endpoint_settings(
     )
 }
 
-#[tauri::command]
+// Reading the native vault can wait for an OS prompt while the editor is open.
+#[tauri::command(async)]
 pub(crate) fn get_model_provider_profiles(
     db: State<'_, Database>,
     model: String,

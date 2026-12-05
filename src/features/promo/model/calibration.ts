@@ -1,3 +1,4 @@
+import { fixedEvidence, hasConfirmedDirection } from "./types";
 import type {
   ModelDraft,
   ModelPart,
@@ -114,6 +115,27 @@ export function cropFromPoints(
   return rect;
 }
 
+/** Preserve the fitted shape while invalidating measurements tied to the old projection. */
+export function clearViewObservations(
+  draft: ModelDraft,
+  viewId: string,
+): ModelDraft {
+  const next = structuredClone(draft);
+  for (const part of next.parts) {
+    for (const evidence of [
+      part.evidence,
+      ...Object.values(part.parameterEvidence),
+      ...Object.values(part.axisEvidence ?? {}),
+    ]) {
+      if (evidence?.kind !== "observed" || evidence.viewId !== viewId) continue;
+      evidence.kind = "inferred";
+      delete evidence.viewId;
+      delete evidence.point;
+    }
+  }
+  return next;
+}
+
 export function fitPartToDrawing(
   draft: ModelDraft,
   partId: string,
@@ -125,6 +147,7 @@ export function fitPartToDrawing(
   const part = updated.parts.find((p) => p.id === partId);
   if (
     !part ||
+    !hasConfirmedDirection(view) ||
     view.projection === "sketch" ||
     part.parentId ||
     part.rotation.some((n) => n !== 0) ||
@@ -144,7 +167,7 @@ export function fitPartToDrawing(
   const scale =
     absolute ??
     view.modelUnitsPerPixel ??
-    (part.axisEvidence?.[axisY === 1 ? "y" : "z"]
+    (fixedEvidence(part.axisEvidence?.[axisY === 1 ? "y" : "z"])
       ? part.dimensions[axisY] / py
       : part.dimensions[axisX] / px);
   if (absolute && draft.unit === "relative") {
@@ -152,6 +175,7 @@ export function fitPartToDrawing(
     for (const p of updated.parts) {
       for (const key of ["dimensions", "position", "step"] as const)
         p[key] = p[key].map((v) => v * factor) as Vec3;
+      if (p.kind === "tube" && p.tube) p.tube.diameter *= factor;
     }
     updated.unit = "mm";
   }
@@ -184,8 +208,8 @@ export function fitPartToDrawing(
 export function missingOrthographicView(
   views: ReferenceView[],
 ): Direction | undefined {
-  if (!views.length) return;
-  function plane(direction: Direction) {
+  if (!views.length || !views.every(hasConfirmedDirection)) return;
+  function plane(direction: ReferenceView["direction"]) {
     if (direction === "left" || direction === "right") return "side";
     if (direction === "top" || direction === "plan") return "top";
     return "front";
@@ -212,7 +236,7 @@ export function fitDimensionConflicts(
   if (!original || !fitted) return [];
   return coordinateAxes.filter(
     (axis, i) =>
-      original.axisEvidence?.[axis] &&
+      fixedEvidence(original.axisEvidence?.[axis]) &&
       scaleConflicts(original.dimensions[i], fitted.dimensions[i]),
   );
 }

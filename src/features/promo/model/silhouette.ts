@@ -1,3 +1,4 @@
+import { hasConfirmedDirection } from "./types";
 import { BufferGeometry, Float32BufferAttribute } from "three";
 import {
   calibrate,
@@ -113,17 +114,16 @@ export interface AxisConflict {
   readings: { viewId: string; value: number }[];
 }
 
-export function makeHull(
+export function measureSilhouettes(
   samples: HullSample[],
-  name: string,
   sources: AxisSources = {},
 ) {
   if (!samples.length) throw new Error("addReference");
+  if (!samples.every(({ view }) => hasConfirmedDirection(view))) throw new Error("confirmDirections");
   const views = samples.some((s) => s.view.projection === "orthographic")
     ? samples.filter((s) => s.view.projection === "orthographic")
     : [samples[0]];
-  const part = createPart("hull", name),
-    dimensions: Vec3 = [0, 0, 0],
+  const dimensions: Vec3 = [0, 0, 0],
     position: Vec3 = [0, 0, 0];
   const ordered = [...views].sort(
     (a, b) => Number(!!calibrate(b.view)) - Number(!!calibrate(a.view)),
@@ -183,6 +183,30 @@ export function makeHull(
   const maximum = Math.max(...dimensions);
   for (let i = 0; i < 3; i++)
     if (!dimensions[i]) dimensions[i] = maximum * 0.45;
+  return {
+    views,
+    position,
+    dimensions,
+    evidence,
+    unit: physical ? ("mm" as const) : ("relative" as const),
+    conflicts: [...measured].flatMap(([axis, readings]) => {
+      const values = readings.map((r) => r.value);
+      return scaleConflicts(Math.min(...values), Math.max(...values))
+        ? [{ axis, readings }]
+        : [];
+    }),
+    viewScales,
+  };
+}
+
+export function makeHull(
+  samples: HullSample[],
+  name: string,
+  sources: AxisSources = {},
+) {
+  const { views, position, dimensions, evidence, unit, conflicts, viewScales } =
+    measureSilhouettes(samples, sources);
+  const part = createPart("hull", name);
   // An explicitly placed origin registers a drawing to model space. Until it is
   // placed, fit the silhouette bounds so unregistered scans can still be studied.
   const samplingWindows = views.map(({ view, mask }) => {
@@ -248,13 +272,8 @@ export function makeHull(
   part.axisEvidence = evidence;
   return {
     part,
-    unit: physical ? ("mm" as const) : ("relative" as const),
-    conflicts: [...measured].flatMap(([axis, readings]) => {
-      const values = readings.map((r) => r.value);
-      return scaleConflicts(Math.min(...values), Math.max(...values))
-        ? [{ axis, readings }]
-        : [];
-    }),
+    unit,
+    conflicts,
     viewScales,
   };
 }

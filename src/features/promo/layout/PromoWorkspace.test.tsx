@@ -9,6 +9,9 @@ import PromoWorkspace from "../PromoWorkspace";
 import type { useCanvasDocumentSession } from "../../canvas/useCanvasDocumentSession";
 import type { useCanvasGeneration } from "../../canvas/useCanvasGeneration";
 import { proposePromo } from "../commands";
+import { exportDesign } from "./exportSeries";
+
+vi.mock("./exportSeries", () => ({ exportDesign: vi.fn() }));
 
 vi.mock("../commands", () => ({
   proposePromo: vi.fn(),
@@ -17,7 +20,7 @@ vi.mock("../commands", () => ({
 }));
 type Session = ReturnType<typeof useCanvasDocumentSession>;
 
-function Harness() {
+function Harness({ ready = true }: { ready?: boolean }) {
   const [history, setHistory] = useState(() => createHistory(createCanvasDocumentContent()));
   const ref = useRef(history.present);
   const [selection, setSelection] = useState<string[]>([]);
@@ -29,7 +32,8 @@ function Harness() {
     documents: [{ id: "doc", name: "Campaign" }],
     selectedObjectIds: selection,
     setSelectedObjectIds: setSelection,
-    isDocumentReady: () => true,
+    isDocumentReady: () => ready,
+    saveStatusLabel: "Saved",
     updateContent: (next: CanvasDocumentContent) => {
       ref.current = next;
       setHistory((h) => pushHistory(h, next));
@@ -149,7 +153,7 @@ it("inserts new copy, styles it and removes just the selected duplicate", async 
   );
   const edit = screen.getByRole("textbox", { name: "Text", exact: true });
   fireEvent.change(edit, { target: { value: "Limited edition" } });
-  fireEvent.click(screen.getByText("Appearance", { selector: "summary" }));
+  fireEvent.click(screen.getByLabelText("Appearance", { selector: "summary" }));
   fireEvent.click(screen.getByRole("button", { name: "Bold", exact: true }));
   fireEvent.change(screen.getByRole("combobox", { name: "Text alignment" }), {
     target: { value: "right" },
@@ -164,4 +168,153 @@ it("inserts new copy, styles it and removes just the selected duplicate", async 
   expect(document.querySelectorAll(".promo-sheet [aria-label$='Limited edition']")).toHaveLength(1);
   fireEvent.click(screen.getByRole("button", { name: "Undo", exact: true }));
   expect(document.querySelectorAll(".promo-sheet [aria-label$='Limited edition']")).toHaveLength(2);
+});
+
+async function previewDate() {
+  fireEvent.click(document.querySelector("[data-object-id=date]")!, { detail: 0 });
+  fireEvent.change(screen.getByRole("textbox", { name: "Text", exact: true }), {
+    target: { value: "December 18" },
+  });
+  fireEvent.change(screen.getByRole("textbox", { name: "Describe a change" }), {
+    target: { value: "set text to December 25" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Preview change" }));
+  await screen.findByRole("button", { name: "Apply change" });
+}
+
+it.each([false, true])(
+  "exports the chosen date and applies the preview only on request (series=%s)",
+  async (series) => {
+    vi.mocked(exportDesign).mockResolvedValue(true);
+    render(<Harness />);
+    await start();
+    if (series) fireEvent.click(screen.getByRole("button", { name: "Duplicate view" }));
+    await previewDate();
+    expect(screen.getByText("Unapplied preview")).toBeVisible();
+    const openExport = () =>
+      fireEvent.click(screen.getByRole("button", { name: series ? "Export all views (ZIP)" : "Export PNG" }));
+    for (const apply of [false, true]) {
+      openExport();
+      const dialog = screen.getByRole("dialog");
+      await act(async () =>
+        fireEvent.click(
+          within(dialog).getByRole("button", {
+            name: apply ? "Apply change and export" : "Export confirmed version",
+          }),
+        ),
+      );
+      const [snapshot, title, allViews] = vi.mocked(exportDesign).mock.lastCall!;
+      expect(title).toBe("Campaign");
+      expect(allViews).toBe(series);
+      const date = snapshot.layers.flatMap((layer) => layer.objects).find((o) => o.id === "date");
+      const expected = apply ? "December 25" : "December 18";
+      expect(date).toMatchObject({ text: expected });
+      expect(screen.getByRole("textbox", { name: "Text", exact: true })).toHaveValue(expected);
+      expect(!!screen.queryByRole("button", { name: "Apply change" })).toBe(!apply);
+    }
+  },
+);
+
+it("rejects a pending export choice after the document becomes unavailable", async () => {
+  const { rerender } = render(<Harness />);
+  await start();
+  await previewDate();
+  fireEvent.click(screen.getByRole("button", { name: "Export PNG" }));
+  rerender(<Harness ready={false} />);
+  fireEvent.click(
+    within(screen.getByRole("dialog")).getByRole("button", { name: "Apply change and export" }),
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent("document changed");
+  expect(exportDesign).not.toHaveBeenCalled();
+});
+
+it("focuses the created layout and toggles between fitted and actual pixel size", async () => {
+  render(<Harness />);
+  await start();
+  expect(document.querySelector(".promo-artboard")).toHaveFocus();
+  expect(screen.getByText("Layout created")).toBeVisible();
+  const fit = screen.getByRole("button", { name: "Fit to window" });
+  const actual = screen.getByRole("button", { name: "100%" });
+  expect(fit).toHaveAttribute("aria-pressed", "true");
+  fireEvent.click(actual);
+  expect(document.querySelector(".promo-sheet-wrap")).toHaveStyle({ width: "1080px", height: "1440px" });
+  fireEvent.click(fit);
+  expect(actual).toHaveAttribute("aria-pressed", "false");
+  expect(document.querySelector(".promo-sheet-wrap")).not.toHaveStyle({ width: "1080px" });
+});
+
+it("nudges the selected object and leaves input, locked and pending-preview arrow keys alone", async () => {
+  render(<Harness />);
+  await start();
+  const title = document.querySelector<HTMLButtonElement>("[data-object-id=title]")!;
+  fireEvent.click(title, { detail: 0 });
+  const x = () => Number((screen.getByRole("spinbutton", { name: "X" }) as HTMLInputElement).value);
+  const before = x();
+  fireEvent.keyDown(title, { key: "ArrowRight" });
+  expect(x()).toBe(before + 1);
+  fireEvent.keyDown(screen.getByRole("textbox", { name: "Text", exact: true }), { key: "ArrowRight" });
+  fireEvent.keyDown(title, { key: "ArrowRight", metaKey: true });
+  fireEvent.click(screen.getByRole("button", { name: "Lock selection" }));
+  fireEvent.keyDown(title, { key: "ArrowRight" });
+  expect(x()).toBe(before + 1);
+  fireEvent.click(screen.getByRole("button", { name: "Unlock selection" }));
+  await previewDate();
+  const dateX = x();
+  fireEvent.keyDown(document.querySelector("[data-object-id=date]")!, { key: "ArrowLeft" });
+  expect(x()).toBe(dateX);
+  expect(screen.getByRole("button", { name: "Apply change" })).toBeVisible();
+});
+
+it("retains an invalid field on blur and clears its range feedback after correction", async () => {
+  render(<Harness />);
+  await start();
+  const width = screen.getByRole("spinbutton", { name: "Width" });
+  fireEvent.change(width, { target: { value: "-1" } });
+  fireEvent.blur(width);
+  expect(width).toHaveValue(-1);
+  expect(width).toHaveAttribute("aria-invalid", "true");
+  expect(width).toHaveAccessibleDescription(/1.*8192/);
+  expect(screen.queryByText("Saved")).not.toBeInTheDocument();
+  fireEvent.change(width, { target: { value: "640" } });
+  fireEvent.blur(width);
+  expect(screen.getByRole("spinbutton", { name: "Width" })).toHaveValue(640);
+  expect(screen.getByText("Saved")).toBeInTheDocument();
+});
+
+it("returns pointer selection focus from a field to the chosen poster object, list item or group", async () => {
+  render(<Harness />);
+  await start();
+  const object = document.querySelector<HTMLButtonElement>("[data-object-id=title]")!;
+  const listItem = within(document.querySelector<HTMLElement>(".promo-object-list")!).getByRole("button", { name: /Title/ });
+  const group = document.querySelector<HTMLButtonElement>(".promo-groups button")!;
+  for (const target of [object, listItem, group]) {
+    screen.getByRole("spinbutton", { name: "X" }).focus();
+    // WebKit preserves the old text-field focus when a button receives a pointer click.
+    fireEvent.pointerDown(target, { button: 0 });
+    fireEvent.click(target, { detail: 1 });
+    expect(target).toHaveFocus();
+    const x = () => Number((screen.getByRole("spinbutton", { name: "X" }) as HTMLInputElement).value);
+    const before = x();
+    fireEvent.keyDown(document.activeElement!, { key: "ArrowRight" });
+    expect(x()).toBe(before + 1);
+  }
+});
+
+it("explains the local template beside its method picker", () => {
+  render(<Harness />);
+  const method = screen.getByRole("combobox", { name: "Layout" });
+  expect(method).toHaveAccessibleDescription(i18n.t("promoLayout.templateHint"));
+  fireEvent.change(method, { target: { value: "connected" } });
+  expect(method).not.toHaveAccessibleDescription(i18n.t("promoLayout.templateHint"));
+});
+
+it("reopens a collapsed inspector when editing text on the artboard", async () => {
+  render(<Harness />);
+  await start();
+  const toggle = screen.getByRole("button", { name: "Selection", exact: true });
+  fireEvent.click(toggle);
+  expect(screen.queryByRole("complementary", { name: "Selection" })).toBeNull();
+  fireEvent.doubleClick(document.querySelector<HTMLButtonElement>("[data-object-id=title]")!);
+  expect(toggle).toHaveAttribute("aria-expanded", "true");
+  expect(await screen.findByRole("textbox", { name: "Text", exact: true })).toHaveValue("Bench");
 });

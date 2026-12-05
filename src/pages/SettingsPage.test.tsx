@@ -32,7 +32,7 @@ vi.mock("react-i18next", () => ({
       resolvedLanguage: "en",
     },
     t: (key: string, options?: { count?: number; name?: string }) =>
-      key === "theme.select" ? `Select ${options?.name} theme` : options?.count === undefined ? key : `${key} ${options.count}`,
+      key === "theme.select" ? `Select ${options?.name}` : options?.count === undefined ? key : `${key} ${options.count}`,
   }),
 }));
 
@@ -146,7 +146,7 @@ function renderSettingsPageWithUpdatesUnsupported() {
 }
 
 async function clickModelCard(name: string) {
-  const card = await screen.findByRole("button", { name: `Select ${name} model` });
+  const card = await screen.findByRole("button", { name });
   await act(async () => {
     fireEvent.click(card);
   });
@@ -249,7 +249,7 @@ describe("SettingsPage logs", () => {
   it("opens the requested model settings without replacing it with the saved default", async () => {
     renderWithProviders(<SettingsPage/>, "/settings?tab=model&model=nano-banana&returnTo=%2Fgenerate");
     await waitFor(()=>expect(getModelProviderProfiles).toHaveBeenCalledWith("nano-banana"));
-    expect(await screen.findByRole("button",{name:"Select Nano Banana model"})).toHaveAttribute("aria-pressed","true");
+    expect(await screen.findByRole("button",{name:"Nano Banana"})).toHaveAttribute("aria-pressed","true");
     expect(screen.getByRole("button",{name:"generate.returnToDraft"})).toBeInTheDocument();
   });
 
@@ -299,7 +299,7 @@ describe("SettingsPage logs", () => {
     expect(screen.queryByRole("button", { name: "update.check" })).not.toBeInTheDocument();
   });
 
-  it("shows theme presets in general settings and persists the selected theme", async () => {
+  it("limits settings to two appearance modes and persists the chosen mode", async () => {
     localStorage.clear();
 
     renderSettingsPage();
@@ -308,11 +308,14 @@ describe("SettingsPage logs", () => {
       screen.getByRole("heading", { name: "settings.theme" }),
     ).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Select Tech Innovation theme" }));
+    const choices = within(screen.getByRole("group", { name: "settings.theme" }));
+    expect(choices.getAllByRole("button")).toHaveLength(2);
+    expect(choices.getByRole("button", { name: "Select Day mode" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(choices.getByRole("button", { name: "Select Night mode" }));
 
     await waitFor(() => {
-      expect(document.documentElement).toHaveAttribute("data-theme", "tech-innovation");
-      expect(localStorage.getItem("astro-theme")).toBe("tech-innovation");
+      expect(document.documentElement).toHaveAttribute("data-theme", "pure-black");
+      expect(localStorage.getItem("astro-theme")).toBe("pure-black");
     });
   });
 
@@ -360,7 +363,7 @@ describe("SettingsPage logs", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "log.title" }));
 
-    fireEvent.click(await screen.findByText("persisted failure"));
+    fireEvent.click(await screen.findByRole("button", { name: "persisted failure" }));
     fireEvent.click(screen.getByRole("button", { name: "log.copyLog" }));
 
     await waitFor(() => {
@@ -405,7 +408,7 @@ describe("SettingsPage logs", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "log.title" }));
 
-    await screen.findByText("persisted failure");
+    await screen.findByRole("button", { name: "persisted failure" });
     fireEvent.click(screen.getByRole("button", { name: "log.clearLogs" }));
     fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "log.clearLogs" }));
 
@@ -422,13 +425,13 @@ describe("SettingsPage logs", () => {
     fireEvent.click(screen.getByRole("button", { name: "settings.modelConfig" }));
 
     expect(
-      await screen.findByRole("button", { name: "Select Nano Banana model" }),
+      await screen.findByRole("button", { name: "Nano Banana" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Select Nano Banana 2 model" }),
+      screen.getByRole("button", { name: "Nano Banana 2" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Select Nano Banana Pro model" }),
+      screen.getByRole("button", { name: "Nano Banana Pro" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "settings.model" })).not.toBeInTheDocument();
   });
@@ -481,9 +484,9 @@ describe("SettingsPage logs", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "settings.modelConfig" }));
 
-    expect(await screen.findByRole("button", { name: "Select GPT Image 2 model" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "GPT Image 2" })).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Select Catalog Test Model model" }),
+      screen.getByRole("button", { name: "Catalog Test Model" }),
     ).toBeInTheDocument();
 
     vi.doUnmock("../lib/modelCatalog");
@@ -518,10 +521,10 @@ describe("SettingsPage logs", () => {
     fireEvent.click(screen.getByRole("button", { name: "settings.modelConfig" }));
 
     expect(
-      await screen.findByRole("button", { name: "Select OpenAI Official provider" }),
+      await screen.findByRole("button", { name: "OpenAI Official" }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Select Company Gateway provider" }),
+      screen.getByRole("button", { name: "Company Gateway" }),
     ).toBeInTheDocument();
     expect(getModelProviderProfiles).toHaveBeenCalledWith("gpt-image-2");
   });
@@ -675,8 +678,8 @@ describe("SettingsPage logs", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "settings.modelConfig" }));
 
-    await screen.findByRole("button", { name: "Select OpenAI Official provider" });
-    fireEvent.click(screen.getByRole("button", { name: "Select Company Gateway provider" }));
+    await screen.findByRole("button", { name: "OpenAI Official" });
+    fireEvent.click(screen.getByRole("button", { name: "Company Gateway" }));
     fireEvent.change(screen.getByDisplayValue("Company Gateway"), {
       target: { value: "Renamed Gateway" },
     });
@@ -700,22 +703,22 @@ describe("SettingsPage logs", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "settings.modelConfig" }));
 
-    await screen.findByRole("button", { name: "Select OpenAI Official provider" });
+    await screen.findByRole("button", { name: "OpenAI Official" });
     fireEvent.click(screen.getByRole("button", { name: "settings.newProvider" }));
     await waitFor(() => {
       expect(createModelProviderProfile).toHaveBeenCalledWith("gpt-image-2", "New Provider");
       expect(screen.getByDisplayValue("New Provider")).toBeInTheDocument();
     });
-    expect(screen.getByRole("button", { name: "Select OpenAI Official provider" })).toHaveTextContent(
+    expect(screen.getByRole("button", { name: "OpenAI Official" }).parentElement).toHaveTextContent(
       "settings.activeProvider",
     );
-    expect(screen.getByRole("button", { name: "Select New Provider provider" })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "New Provider" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
     expect(screen.getByRole("button", { name: "settings.activateProvider" })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Select Company Gateway provider" }));
+    fireEvent.click(screen.getByRole("button", { name: "Company Gateway" }));
     fireEvent.click(screen.getByRole("button", { name: "settings.activateProvider" }));
     await waitFor(() =>
       expect(setActiveModelProvider).toHaveBeenCalledWith("gpt-image-2", "company-gateway"),
@@ -746,9 +749,9 @@ describe("SettingsPage logs", () => {
       persistedModel.resolve("nano-banana-pro");
     });
 
-    expect(screen.getByRole("button", { name: "Select Nano Banana model" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Nano Banana" })).toHaveAttribute("aria-pressed", "true");
     expect(
-      screen.getByRole("button", { name: "Select Nano Banana Pro model" }),
+      screen.getByRole("button", { name: "Nano Banana Pro" }),
     ).toHaveAttribute("aria-pressed", "false");
     expect(
       screen.getByDisplayValue(
@@ -766,7 +769,7 @@ describe("SettingsPage logs", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "settings.modelConfig" }));
 
-    await screen.findByRole("button", { name: "Select OpenAI Official provider" });
+    await screen.findByRole("button", { name: "OpenAI Official" });
     fireEvent.click(screen.getByRole("button", { name: "settings.showKey" }));
     fireEvent.change(screen.getByDisplayValue("openai-key"), {
       target: { value: "pending-openai-key" },
@@ -776,7 +779,7 @@ describe("SettingsPage logs", () => {
     await clickModelCard("Nano Banana");
 
     await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Select Nano Banana model" })).toHaveAttribute("aria-pressed", "true");
+      expect(screen.getByRole("button", { name: "Nano Banana" })).toHaveAttribute("aria-pressed", "true");
       expect(
         screen.getByDisplayValue(
           "https://generativelanguage.googleapis.com/v1beta/models",

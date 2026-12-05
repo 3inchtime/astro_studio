@@ -2,12 +2,18 @@ import "../../i18n";
 import { useEffect } from "react";
 import { Link, MemoryRouter, Route, Routes } from "react-router-dom";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AppLayout, { useLayoutContext } from "./AppLayout";
 import { ROUTES, ROUTE_PATHS } from "../../app/routes/contracts";
 
 const checkForUpdate = vi.fn();
 const isUpdateSupported = vi.fn();
+
+const setNativeTheme = vi.hoisted(() => vi.fn().mockResolvedValue(undefined));
+
+vi.mock("@tauri-apps/api/window", () => ({
+  getCurrentWindow: () => ({ setTheme: setNativeTheme }),
+}));
 
 vi.mock("react-i18next", async (importOriginal) => {
   const actual = await importOriginal<typeof import("react-i18next")>();
@@ -15,7 +21,7 @@ vi.mock("react-i18next", async (importOriginal) => {
     ...actual,
     useTranslation: () => ({
       t: (key: string, options?: { name?: string }) =>
-        key === "theme.select" ? `Select ${options?.name} theme` :
+        key === "theme.switchTo" ? `Switch to ${options?.name}` :
         ({
           "nav.generate": "Generate",
           "nav.extract": "Image Prompt Extract",
@@ -24,9 +30,6 @@ vi.mock("react-i18next", async (importOriginal) => {
           "nav.gallery": "Gallery",
           "nav.favorites": "Favorites",
           "nav.settings": "Settings",
-          "theme.openPicker": "Open theme picker",
-          "theme.title": "Themes",
-          "theme.select": "Select {{name}} theme",
           "update.title": "App Update",
           "update.available": "New version available",
           "update.close": "Close",
@@ -96,6 +99,7 @@ function CheckUpdateFixture() {
 
 describe("AppLayout", () => {
   beforeEach(() => {
+    setNativeTheme.mockClear();
     checkForUpdate.mockReset();
     checkForUpdate.mockResolvedValue(null);
     isUpdateSupported.mockReset();
@@ -103,7 +107,11 @@ describe("AppLayout", () => {
     vi.useRealTimers();
   });
 
-  it("opens the rail theme picker and applies the selected preset", async () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("switches between day and night directly from the rail", () => {
     localStorage.clear();
 
     const { container } = render(
@@ -119,21 +127,46 @@ describe("AppLayout", () => {
     expect(container.querySelector(".studio-app-shell")).toBeInTheDocument();
     expect(container.querySelector(".studio-nav-rail")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: "Open theme picker" }));
+    const toggle = screen.getByRole("button", { name: "Switch to Night mode" });
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAccessibleName("Switch to Day mode");
+    expect(document.documentElement).toHaveAttribute("data-scheme", "dark");
+    expect(document.documentElement).toHaveClass("dark");
+    expect(localStorage.getItem("astro-theme")).toBe("pure-black");
 
-    expect(screen.getByRole("heading", { name: "Themes" })).toBeInTheDocument();
-    expect(container.querySelector(".studio-floating-panel")).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: /Select .* theme/ })).toHaveLength(12);
-
-    fireEvent.click(screen.getByRole("button", { name: "Select Ocean Depths theme" }));
-
-    await waitFor(() => {
-      expect(document.documentElement).toHaveAttribute("data-theme", "ocean-depths");
-      expect(localStorage.getItem("astro-theme")).toBe("ocean-depths");
-    });
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAccessibleName("Switch to Night mode");
+    expect(document.documentElement).toHaveAttribute("data-scheme", "light");
+    expect(document.documentElement).not.toHaveClass("dark");
+    expect(localStorage.getItem("astro-theme")).toBe("pure-light");
+    expect(setNativeTheme).not.toHaveBeenCalled();
   });
 
-  it("keeps icon-only navigation named and marks the current destination", () => {
+  it("applies the persisted appearance to the native window on startup, changes and reload", () => {
+    vi.stubGlobal("__TAURI_INTERNALS__", { invoke: vi.fn() });
+    localStorage.setItem("astro-theme", "pure-black");
+    const app = (
+      <MemoryRouter initialEntries={[ROUTES.generate]}>
+        <Routes>
+          <Route element={<AppLayout />}>
+            <Route path={ROUTES.generate} element={<div>generate</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+
+    const { unmount } = render(app);
+    expect(setNativeTheme).toHaveBeenCalledExactlyOnceWith("dark");
+    fireEvent.click(screen.getByRole("button", { name: "Switch to Day mode" }));
+    expect(setNativeTheme).toHaveBeenNthCalledWith(2, "light");
+
+    unmount();
+    render(app);
+    expect(setNativeTheme).toHaveBeenNthCalledWith(3, "light");
+    expect(screen.getByRole("button", { name: "Switch to Night mode" })).toBeInTheDocument();
+  });
+
+  it("labels the workspace destinations and marks the current destination", () => {
     render(
       <MemoryRouter initialEntries={[ROUTES.generate]}>
         <Routes>
@@ -145,7 +178,13 @@ describe("AppLayout", () => {
     );
 
     expect(screen.getByTitle("Generate")).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "Generate" })).not.toHaveTextContent("Generate");
+    const rail = screen.getByRole("banner");
+    for (const control of rail.querySelectorAll("a,button")) {
+      expect(control.textContent).toBe("");
+      expect(control).toHaveAccessibleName();
+      expect(control.getAttribute("title")).toBeTruthy();
+      expect(control.querySelector("svg,img")).not.toBeNull();
+    }
     expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute("title", "Settings");
   });
 

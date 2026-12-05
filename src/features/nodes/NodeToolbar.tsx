@@ -1,3 +1,4 @@
+import { IconButton } from "../../components/common/IconButton";
 import { useReactFlow, useViewport } from "@xyflow/react";
 import { Maximize, Minus, Plus, Undo2 } from "lucide-react";
 import type { RefObject } from "react";
@@ -32,20 +33,33 @@ export default function NodeToolbar({ onAdd, onUndo, undoAvailable, undoButton }
   return <div className="workflow-command-bar">
     <div className="workflow-toolbar workflow-palette">
       <div role="group" aria-label={t("nodes.add")}>
-        <span className="workflow-add-label"><Plus size={16} />{t("nodes.add")}</span>
         {kinds.map(kind => {
           const Icon = nodeIcons[kind];
           const label = t(`nodes.types.${kind}`);
-          return <button key={kind} type="button" draggable aria-label={label} title={label}
-            onDragStart={event => { event.dataTransfer.setData(dragFormat, kind); event.dataTransfer.effectAllowed = "copy"; }}
-            onClick={() => onAdd(kind)}><Icon size={16} /><span>{label}</span></button>;
+          return (
+            <IconButton
+              key={kind}
+              icon={Icon}
+              label={label}
+              size={16}
+              draggable
+              onDragStart={(event) => {
+                event.dataTransfer.setData(dragFormat, kind);
+                event.dataTransfer.effectAllowed = "copy";
+              }}
+              onClick={() => onAdd(kind)}
+            />
+          );
         })}
       </div>
     </div>
     <div className="workflow-view-tools">
-      <button type="button" ref={undoButton} className="workflow-icon-button"
-        aria-label={t("nodes.undoRemove")} title={t("nodes.undoRemove")}
-        disabled={!undoAvailable} onClick={onUndo}><Undo2 size={16} /></button>
+      <IconButton
+        icon={Undo2}
+        label={t("nodes.undoRemove")}
+        size={16} ref={undoButton} className="workflow-icon-button workflow-undo"
+        disabled={!undoAvailable} onClick={onUndo}
+      />
       <ZoomControls />
     </div>
   </div>;

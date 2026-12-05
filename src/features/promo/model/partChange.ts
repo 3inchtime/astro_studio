@@ -1,7 +1,8 @@
 import { proposePromo } from "../commands";
-import type { ModelPart, ModelDraft } from "./types";
+import { validateTube, type ModelPart, type ModelDraft } from "./types";
 export type PartChange =
   | { field: "repeat"; value: number }
+  | { field: "diameter"; value: number }
   | {
       field: "position" | "dimensions" | "rotation" | "step";
       axis: 0 | 1 | 2;
@@ -22,6 +23,9 @@ export function applyPartChange(
     )
       throw new Error("complexity");
     result.repeat = change.value;
+  } else if (change.field === "diameter") {
+    if (result.kind !== "tube" || !result.tube) throw new Error("invalidPart");
+    result.tube.diameter = change.value;
   } else {
     if (
       !["position", "dimensions", "rotation", "step"].includes(change.field) ||
@@ -37,6 +41,7 @@ export function applyPartChange(
         ["xyz"[change.axis]]: { kind: "user" },
       };
   }
+  if (result.kind === "tube") validateTube(result.tube, result.dimensions);
   result.parameterEvidence[change.field] = { kind: "user" };
   return result;
 }
@@ -76,28 +81,38 @@ export function simplePartChange(
         axis,
         value: p.position[axis] + value * sign,
       };
-  const axis = /width|wide|宽|寬/i.test(text)
+  const clause =
+    text.split(/[,，;；。]/).find((fragment) => /\d/.test(fragment)) ?? text;
+  const axis = /width|wide|span|宽|寬|跨度/i.test(clause)
     ? 0
-    : /height|tall|高/i.test(text)
+    : /height|tall|高/i.test(clause)
       ? 1
-      : /depth|deep|深|厚/i.test(text)
+      : /depth|deep|深|厚/i.test(clause)
         ? 2
         : undefined;
-  if (axis === undefined) return;
+  const diameter =
+    p.kind === "tube" && /diameter|管径|管徑|直径|直徑/i.test(clause);
+  if ((axis === undefined && !diameter) || (axis !== undefined && diameter))
+    return;
+  const previous = diameter ? p.tube!.diameter : p.dimensions[axis!];
   const decrease = /reduce|decrease|shorter|narrower|减少|減少|缩小|縮小/i.test(
-    text,
+    clause,
   );
+  const absolute = /(?:\bto\s*|到|至|改为|改為)\s*-?(?:\d|\.)/i.test(clause);
   const change =
-    decrease ||
-    /increase|wider|taller|larger|deeper|增加|加大|加宽|加寬|加深|加高/i.test(
-      text,
-    );
+    !absolute &&
+    (decrease ||
+      /increase|wider|taller|larger|deeper|增加|加大|加宽|加寬|加深|加高/i.test(
+        clause,
+      ));
   if (token.startsWith("%"))
     value =
-      p.dimensions[axis] *
+      previous *
       (change ? 1 + ((decrease ? -1 : 1) * value) / 100 : value / 100);
-  else if (change) value = p.dimensions[axis] + (decrease ? -1 : 1) * value;
-  return { field: "dimensions", axis, value };
+  else if (change) value = previous + (decrease ? -1 : 1) * value;
+  return diameter
+    ? { field: "diameter", value }
+    : { field: "dimensions", axis: axis!, value };
 }
 export async function interpretPartChange(
   text: string,
@@ -107,10 +122,13 @@ export async function interpretPartChange(
   const local = simplePartChange(text, part, draft.unit);
   if (local) return local;
   return proposePromo<PartChange>("model", text, {
-    task: "Return one absolute numeric parameter change for the selected part only. Dimensions are XYZ, rotation is degrees. The repeated bay spacing may be read from context.",
+    task: "Return one absolute numeric parameter change for the selected part only. Dimensions are XYZ; tube dimensions are centerline spans and diameter is independently editable in draft units. Rotation is degrees. The repeated bay spacing may be read from context.",
     responseSchema: {
-      field: "position|dimensions|rotation|step|repeat",
-      axis: "0, 1 or 2; omit for repeat",
+      field:
+        part.kind === "tube"
+          ? "position|dimensions|rotation|step|repeat|diameter"
+          : "position|dimensions|rotation|step|repeat",
+      axis: "0, 1 or 2; omit for repeat and diameter",
       value: "number",
     },
     unit: draft.unit,

@@ -3,8 +3,13 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { LoadingManager } from "three";
 import { hasTauriRuntime, toAssetUrl } from "../../../lib/desktop";
 import { importCanvasAsset } from "../../canvas/commands";
-import { pickSourceImages } from "../../assets/commands";
-import { createSubject, type ModelDraft } from "./types";
+import { pickNamedSourceImages } from "../../assets/commands";
+import {
+  createReference,
+  createSubject,
+  type Direction,
+  type ModelDraft,
+} from "./types";
 import { checkEmbeddedGlb, MAX_GLB_BYTES, type PortableModel } from "./glb";
 type ModelSource = NonNullable<ModelDraft["source"]>;
 type FileRecord = {
@@ -121,18 +126,41 @@ export function loadImageSource(path: string): Promise<HTMLImageElement> {
     img.src = toAssetUrl(path);
   });
 }
+const directionNames: Record<Direction, RegExp> = {
+  front:
+    /(?:^|[^a-z])(?:front(?:view)?|frontal|avant|vorne)(?:[^a-z]|$)|正面|正视|正視|前视|前視|主视|主視|正面図|정면/i,
+  right:
+    /(?:^|[^a-z])(?:right(?:view)?|derecha|droite|rechts)(?:[^a-z]|$)|右侧|右側|右视|右視|우측/i,
+  left: /(?:^|[^a-z])(?:left(?:view)?|izquierda|gauche|links)(?:[^a-z]|$)|左侧|左側|左视|左視|좌측/i,
+  rear: /(?:^|[^a-z])(?:rear(?:view)?|back(?:view)?|trasera|hinten)(?:[^a-z]|$)|背面|后视|後視|후면/i,
+  top: /(?:^|[^a-z])(?:top(?:view)?|superior|dessus|oben)(?:[^a-z]|$)|顶视|頂視|俯视|俯視|上面|상면/i,
+  plan: /(?:^|[^a-z])(?:plan|grundriss)(?:[^a-z]|$)|平面|평면/i,
+};
+
+function directionFromName(name: string) {
+  const stem = name.replace(/\.[^.]*$/, "");
+  const matches = (Object.keys(directionNames) as Direction[]).filter((dir) =>
+    directionNames[dir].test(stem),
+  );
+  return matches.length === 1 ? matches[0] : "unassigned";
+}
+
 export async function pickReferenceImages() {
-  const paths = await pickSourceImages();
+  const files = await pickNamedSourceImages();
   return Promise.all(
-    paths.map(async (path) => {
+    files.map(async ({ name, path }) => {
       const asset = hasTauriRuntime()
         ? await importCanvasAsset(path)
         : { id: crypto.randomUUID(), file_path: path };
       const img = await loadImageSource(asset.file_path);
       return {
-        image: { assetId: asset.id, path: asset.file_path },
-        width: img.naturalWidth,
-        height: img.naturalHeight,
+        ...createReference(
+          directionFromName(name),
+          { assetId: asset.id, path: asset.file_path, name },
+          img.naturalWidth,
+          img.naturalHeight,
+        ),
+        directionConfirmed: false,
       };
     }),
   );

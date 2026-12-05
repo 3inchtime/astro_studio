@@ -1,8 +1,9 @@
+import { IconButton } from "../components/common/IconButton";
 import { useCollectionPages } from "../features/collections/useCollectionPages";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
-import { Archive, ArrowRight, MessageSquare, Pencil, Pin, PinOff, Trash2 } from "lucide-react";
+import { Plus, MessageSquare, MoreHorizontal, Pin, RotateCcw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   archiveProject,
@@ -12,10 +13,11 @@ import {
   getConversations,
   pinProject,
   renameProject,
+  toAssetUrl,
   unpinProject,
 } from "../lib/api";
 import { buildEditSource, savePendingEditSources } from "../lib/editSources";
-import { useUIStore } from "../lib/store";
+import { useUIStore, type PreviewSource } from "../lib/store";
 import { generationResultToLightboxImages } from "../lib/lightboxImages";
 import type {
   Conversation,
@@ -24,8 +26,10 @@ import type {
   MessageImage,
   Project,
 } from "../types";
+import CollectionHeading from "../components/gallery/CollectionHeading";
 import CollectionStatus from "../components/gallery/CollectionStatus";
 import ProjectImagePanel from "../components/projects/ProjectImagePanel";
+import ProjectActionsMenu from "../components/projects/ProjectActionsMenu";
 import ProjectContextToggle from "../components/projects/ProjectContextToggle";
 import ProjectNameDialog from "../components/projects/ProjectNameDialog";
 import ConfirmDialog from "../components/common/ConfirmDialog";
@@ -326,8 +330,8 @@ export default function ProjectHomePage() {
   );
 
   const openResultLightbox = useCallback(
-    (result: GenerationResult, index: number) => {
-      openLightbox(generationResultToLightboxImages(result), index);
+    (result: GenerationResult, index: number, source?: PreviewSource) => {
+      openLightbox(generationResultToLightboxImages(result), index, source);
     },
     [openLightbox],
   );
@@ -362,179 +366,129 @@ export default function ProjectHomePage() {
   }
 
   return (
-    <div className="flex h-full min-w-0 overflow-hidden bg-background">
-      <div className="flex min-w-0 flex-1 flex-col">
-        {/* Project Header */}
-        <div className="shrink-0 border-b border-border-subtle bg-surface/40 px-6 py-4">
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              {project.pinned_at && <div className="mb-1 flex items-center gap-2">
-                {project.pinned_at && (
-                  <span className="inline-flex items-center gap-1 rounded-[5px] bg-surface px-1.5 py-px text-xs font-medium text-primary">
-                    <Pin size={9} />
-                    {t("projects.pinned")}
-                  </span>
-                )}
-              </div>}
-              <div className="flex min-w-0 items-center gap-2">
-                <ProjectContextToggle />
-                <h1 className="truncate text-xl font-semibold tracking-tight text-foreground">{project.name}</h1>
-              </div>
-              <p className="mt-1 text-xs text-muted">
-                <span>
-                  {t("projects.imageCountValue", {
-                    count: project.image_count,
-                  })}
-                </span>
-                <span className="mx-2">·</span>
-                {t("studio.project.sessions", {
-                  defaultValue: "{{count}} conversations",
-                  count: project.conversation_count,
-                })}
-              </p>
-            </div>
-
-            <div className="flex shrink-0 items-center gap-2">
+    <div className="proof-page flex h-full min-w-0 overflow-hidden">
+      <div className="project-home flex min-w-0 flex-1 flex-col">
+        <CollectionHeading
+          leading={<ProjectContextToggle />}
+          title={project.name}
+          subtitle={<div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            {project.pinned_at && <span className="inline-flex items-center gap-1 text-primary"><Pin size={13} />{t("projects.pinned")}</span>}
+            <span>{t("projects.imageCountValue", { count: project.image_count })}</span>
+            <span>{t("studio.project.sessions", { defaultValue: "{{count}} conversations", count: project.conversation_count })}</span>
+          </div>}
+          actions={<>
+            <IconButton
+              onClick={() => navigate(ROUTES.projectChat(project.id))}
+              className="studio-control-primary focus-ring flex h-9 items-center gap-2 rounded-lg px-4 text-sm font-medium"
+              icon={Plus}
+              label={t("studio.project.continue", {
+                defaultValue: "Continue creating",
+              })}
+            />
+            <div ref={actionsContainerRef} className="relative">
               <button
-                onClick={() => navigate(ROUTES.projectChat(project.id))}
-                className="studio-control-primary focus-ring flex h-9 items-center gap-2 rounded-lg px-4 text-sm font-medium"
+                ref={actionsTriggerRef}
+                aria-expanded={showActions}
+                onClick={() => setShowActions((c) => !c)}
+                className="focus-ring flex h-8 w-8 items-center justify-center rounded-[8px] text-muted transition-colors hover:bg-subtle hover:text-foreground"
+                aria-label={t("projects.manage")}
+                title={t("projects.manage")}
               >
-                {t("studio.project.continue", {
-                  defaultValue: "Continue creating",
-                })}
-                <ArrowRight size={15} />
+                <MoreHorizontal size={17} />
               </button>
-              <div ref={actionsContainerRef} className="relative">
-                <button
-                  ref={actionsTriggerRef}
-                  aria-expanded={showActions}
-                  onClick={() => setShowActions((c) => !c)}
-                  className="flex h-8 w-8 items-center justify-center rounded-[8px] text-muted transition-all hover:bg-subtle hover:text-foreground"
-                  aria-label={t("projects.manage")}
-                >
-                  <svg
-                    width="15"
-                    height="3"
-                    viewBox="0 0 15 3"
-                    fill="currentColor"
-                  >
-                    <circle cx="1.5" cy="1.5" r="1.5" />
-                    <circle cx="7.5" cy="1.5" r="1.5" />
-                    <circle cx="13.5" cy="1.5" r="1.5" />
-                  </svg>
-                </button>
-
-                {showActions && (
-                  <div className="absolute right-0 top-10 z-20 w-40 overflow-hidden rounded-[8px] border border-border-subtle bg-surface py-1 shadow-[0_14px_35px_rgba(0,0,0,0.15)]">
-                    <button
-                      onClick={() => {
-                        setShowActions(false);
-                        setRenameError(null);
-                        setRenameDialogOpen(true);
-                      }}
-                      disabled={projectActionPending}
-                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-foreground hover:bg-subtle hover:text-foreground transition-colors disabled:opacity-50"
-                    >
-                      <Pencil size={13} />
-                      <span>{t("sidebar.rename")}</span>
-                    </button>
-                    {project.pinned_at ? (
-                      <button
-                        onClick={() => void handleUnpinProject()}
-                        disabled={projectActionPending}
-                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-foreground hover:bg-subtle hover:text-foreground transition-colors disabled:opacity-50"
-                      >
-                        <PinOff size={13} />
-                        <span>{t("projects.unpin")}</span>
-                      </button>
-                    ) : (
-                      <button
-                        onClick={() => void handlePinProject()}
-                        disabled={projectActionPending}
-                        className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-foreground hover:bg-subtle hover:text-foreground transition-colors disabled:opacity-50"
-                      >
-                        <Pin size={13} />
-                        <span>{t("projects.pin")}</span>
-                      </button>
-                    )}
-                    <button
-                      onClick={() => void handleArchiveProject()}
-                      disabled={projectActionPending}
-                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-foreground hover:bg-subtle hover:text-foreground transition-colors disabled:opacity-50"
-                    >
-                      <Archive size={13} />
-                      <span>{t("sidebar.archive")}</span>
-                    </button>
-                    <button
-                      onClick={() => {
-                        setShowActions(false);
-                        setDeleteError(null);
-                        setDeleteDialogOpen(true);
-                      }}
-                      disabled={projectActionPending}
-                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-error hover:bg-surface transition-colors disabled:opacity-50"
-                    >
-                      <Trash2 size={13} />
-                      <span>{t("sidebar.delete")}</span>
-                    </button>
-                  </div>
-                )}
-              </div>
+              <ProjectActionsMenu
+                open={showActions}
+                pinned={Boolean(project.pinned_at)}
+                disabled={projectActionPending}
+                onRename={() => { setShowActions(false); setRenameError(null); setRenameDialogOpen(true); }}
+                onPin={() => void handlePinProject()}
+                onUnpin={() => void handleUnpinProject()}
+                onArchive={() => void handleArchiveProject()}
+                onDelete={() => { setShowActions(false); setDeleteError(null); setDeleteDialogOpen(true); }}
+              />
             </div>
+          </>}
+        />
+
+        {projectActionError ? (
+          <div
+            role="alert"
+            className="mt-3 rounded-[8px] border border-error/15 bg-surface px-3 py-2 text-xs text-error"
+          >
+            {projectActionError}
           </div>
-
-          {projectActionError ? (
-            <div
-              role="alert"
-              className="mt-3 rounded-[8px] border border-error/15 bg-surface px-3 py-2 text-xs text-error"
-            >
-              {projectActionError}
-            </div>
-          ) : null}
-        </div>
-
-        <section aria-label={t("studio.project.recentConversations", { defaultValue: "Recent conversations" })} className="shrink-0 border-b border-border-subtle px-6 py-4">
-          <h2 className="mb-3 text-sm font-semibold text-foreground">{t("studio.project.recentConversations", { defaultValue: "Recent conversations" })}</h2>
-          {conversationsLoading ? (
-            <div role="status" aria-label={t("studio.project.loadingConversations", { defaultValue: "Loading conversations…" })} className="grid grid-cols-3 gap-3">
-              {[0, 1, 2].map((key) => <div key={key} className="h-16 rounded-lg bg-subtle" />)}
-            </div>
-          ) : conversationsError ? (
-            <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-error">
-              <span>{t("studio.project.conversationsFailed", { defaultValue: "Could not load recent conversations." })}</span>
-              <button type="button" onClick={() => void loadConversations()} className="studio-control focus-ring min-h-9 rounded-lg px-3 text-foreground">{t("studio.project.retryConversations", { defaultValue: "Retry conversations" })}</button>
-            </div>
-          ) : conversations.length === 0 ? (
-            <p className="text-sm text-muted">{t("projects.emptyConversations")}</p>
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-3">
-              {conversations.map((conversation) => (
-                <button key={conversation.id} type="button" onClick={() => navigate(ROUTES.projectChat(project.id, conversation.id))} className="studio-control focus-ring flex min-w-0 items-center gap-3 rounded-lg p-3 text-left hover:studio-control-hover">
-                  <MessageSquare size={16} className="shrink-0 text-muted" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium text-foreground">{conversation.title}</span>
-                    <time dateTime={conversation.updated_at} className="mt-1 block text-xs text-muted">{new Date(conversation.updated_at).toLocaleDateString(i18n.resolvedLanguage ?? i18n.language)}</time>
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {/* Image Gallery */}
-        <div className="flex-1 min-h-0 overflow-y-auto">
-          <ProjectImagePanel
-            results={results}
-            total={total}
-            page={page}
-            pageSize={pageSize}
-            loading={imagesLoading}
-            error={imagesError}
-            onSearch={loadImages}
-            onSelect={setSelectedImage}
-            onPreview={openResultLightbox}
-            onManageFolders={openFolderSelector}
-          />
+        ) : null}
+        <div className="project-home-body">
+          {/* Image Gallery */}
+          <div className="project-home-images">
+            <ProjectImagePanel
+              inspectedId={selectedImage?.generation.id}
+              appliedSearch={activeSearch.current}
+              results={results}
+              total={total}
+              page={page}
+              pageSize={pageSize}
+              loading={imagesLoading}
+              error={imagesError}
+              onSearch={loadImages}
+              onSelect={setSelectedImage}
+              onPreview={openResultLightbox}
+              onManageFolders={openFolderSelector}
+            />
+          </div>
+          <section aria-label={t("studio.project.recentConversations", { defaultValue: "Recent conversations" })} className="project-recent">
+            <h2 className="mb-3 text-sm font-semibold text-foreground">{t("studio.project.recentConversations", { defaultValue: "Recent conversations" })}</h2>
+            {conversationsLoading ? (
+              <div role="status" aria-label={t("studio.project.loadingConversations", { defaultValue: "Loading conversations…" })} className="grid grid-cols-3 gap-3">
+                {[0, 1, 2].map((key) => <div key={key} className="h-16 rounded-lg bg-subtle" />)}
+              </div>
+            ) : conversationsError ? (
+              <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-error">
+                <span>{t("studio.project.conversationsFailed", { defaultValue: "Could not load recent conversations." })}</span>
+                <IconButton
+                  type="button"
+                  onClick={() => void loadConversations()}
+                  className="studio-control focus-ring min-h-9 rounded-lg px-3 text-foreground"
+                  icon={RotateCcw}
+                  label={t("studio.project.retryConversations", { defaultValue: "Retry conversations" })}
+                />
+              </div>
+            ) : conversations.length === 0 ? (
+              <p className="text-sm text-muted">{t("projects.emptyConversations")}</p>
+            ) : (
+              <div className="project-recent-list">
+                {conversations.map((conversation) => (
+                  <div key={conversation.id} className="project-session relative">
+                    <button
+                      type="button"
+                      onClick={() => navigate(ROUTES.projectChat(project.id, conversation.id))}
+                      aria-label={conversation.title}
+                      title={conversation.title}
+                      className="focus-ring grid shrink-0 place-items-center rounded-sm after:absolute after:inset-0"
+                    >
+                      <span className="project-session-thumb">
+                        {conversation.latest_thumbnail ? (
+                          <img src={toAssetUrl(conversation.latest_thumbnail)} alt="" loading="lazy" />
+                        ) : (
+                          <MessageSquare size={16} />
+                        )}
+                      </span>
+                    </button>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium text-foreground">
+                        {conversation.title}
+                      </span>
+                      <time dateTime={conversation.updated_at} className="mt-1 block text-xs text-muted">
+                        {new Date(conversation.updated_at).toLocaleDateString(
+                          i18n.resolvedLanguage ?? i18n.language,
+                        )}
+                      </time>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
         </div>
       </div>
 
@@ -547,8 +501,8 @@ export default function ProjectHomePage() {
             onClose={() => setSelectedImage(null)}
             onDelete={(id) => void handleDeleteImage(id)}
             onEditImage={handleEditImage}
-            onPreview={(imageIndex) =>
-              openResultLightbox(selectedImage, imageIndex)
+            onPreview={(imageIndex, source) =>
+              openResultLightbox(selectedImage, imageIndex, source)
             }
             onManageFolders={openFolderSelector}
           />
@@ -559,6 +513,7 @@ export default function ProjectHomePage() {
       <AnimatePresence>
         {lightbox && (
           <Lightbox
+            source={lightbox.source}
             images={lightbox.images}
             initialIndex={lightbox.index}
             onClose={closeLightbox}

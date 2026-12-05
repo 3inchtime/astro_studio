@@ -1,5 +1,12 @@
-import { Fragment, useState } from "react";
+import { IconButton } from "../common/IconButton";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
+  Ban,
+  Settings2,
+  ChevronDown,
+  Focus,
+  RotateCcw,
+  Scan,
   Brush,
   Circle,
   Eraser,
@@ -58,12 +65,42 @@ interface CanvasToolbarProps extends CanvasActionProps {
 }
 
 const TOOL_BUTTON_CLASS =
-  "focus-ring inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border-0 bg-transparent text-muted transition-colors duration-[var(--motion-feedback)] hover:bg-subtle hover:text-foreground disabled:pointer-events-none disabled:opacity-30";
+  "focus-ring inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-0 bg-transparent text-muted transition-colors duration-[var(--motion-feedback)] hover:bg-subtle hover:text-foreground disabled:cursor-not-allowed disabled:bg-subtle disabled:text-muted disabled:opacity-45";
 export default function CanvasToolbar(props: CanvasToolbarProps) {
   const { t } = useTranslation();
-  const [actions, setActions] = useState(false);
-  const [properties, setProperties] = useState(false);
-  const [zoomMenu, setZoomMenu] = useState(false);
+  type Palette = "actions" | "properties" | "zoom";
+  const [palette, setPalette] = useState<Palette | null>(null);
+  const popupRef = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const openPalette = (next: Palette, trigger: HTMLButtonElement) => {
+    opener.current = trigger;
+    setPalette((current) => current === next ? null : next);
+  };
+  useEffect(() => {
+    if (!palette || palette === "actions") return;
+    popupRef.current?.querySelector<HTMLElement>("input, button")?.focus();
+    function dismiss(event: Event) {
+      const target = event.target;
+      if (target instanceof Node && !popupRef.current?.contains(target) && !opener.current?.contains(target)) {
+        setPalette(null);
+      }
+    }
+    function escape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.isComposing) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setPalette(null);
+      opener.current?.focus();
+    }
+    document.addEventListener("pointerdown", dismiss);
+    document.addEventListener("focusin", dismiss);
+    document.addEventListener("keydown", escape, true);
+    return () => {
+      document.removeEventListener("pointerdown", dismiss);
+      document.removeEventListener("focusin", dismiss);
+      document.removeEventListener("keydown", escape, true);
+    };
+  }, [palette]);
   const tools: Array<[CanvasTool, typeof MousePointer2, string]> = [
     ["select", MousePointer2, "V"],
     ["pan", Hand, "H / Space"],
@@ -95,8 +132,8 @@ export default function CanvasToolbar(props: CanvasToolbarProps) {
   );
   return (
     <div className="pointer-events-none absolute inset-0">
-      {properties && (
-        <div className="pointer-events-auto absolute left-[76px] top-3 z-30 flex w-56 max-w-[calc(100%-88px)] flex-col items-stretch gap-3 rounded-xl bg-surface px-3 py-3 shadow-float">
+      {palette === "properties" && (
+        <div ref={popupRef} id="canvas-brush-properties" role="group" aria-label={t("canvas.properties")} className="pointer-events-auto absolute left-[68px] top-3 z-30 flex w-56 max-w-[calc(100%-88px)] flex-col items-stretch gap-3 rounded-lg border border-border bg-surface px-3 py-3 shadow-float">
           <label className="flex items-center gap-2 text-xs text-muted">
             {t("canvas.strokeWidth")}
             <input
@@ -124,13 +161,12 @@ export default function CanvasToolbar(props: CanvasToolbarProps) {
                 onChange={(e) => props.onFillColorChange?.(e.target.value)}
                 className="h-6 w-6 border-0 bg-transparent"
               />
-              <button
-                type="button"
+              <IconButton
+                icon={Ban}
+                label={t("canvas.noFill")}
                 onClick={() => props.onFillColorChange?.("transparent")}
                 className="text-xs hover:text-primary"
-              >
-                {t("canvas.noFill")}
-              </button>
+              />
             </label>
           )}
           {props.onOpacityChange && (
@@ -168,7 +204,7 @@ export default function CanvasToolbar(props: CanvasToolbarProps) {
           )}
         </div>
       )}
-      <div role="toolbar" aria-orientation="vertical" aria-label={t("studio.canvas.drawingTools", { defaultValue: "Drawing tools" })} className="pointer-events-auto absolute left-3 top-3 flex max-h-[calc(100%-92px)] w-[52px] flex-col items-center gap-1 overflow-y-auto rounded-xl bg-surface p-1.5 shadow-[0_6px_20px_rgba(0,0,0,0.08)]">
+      <div role="toolbar" aria-orientation="vertical" aria-label={t("studio.canvas.drawingTools", { defaultValue: "Drawing tools" })} className="canvas-tool-rail">
         <div className="flex flex-col items-center gap-0.5">
           {tools.map(([tool, Icon, shortcut]) => (
             <Fragment key={tool}>
@@ -177,10 +213,10 @@ export default function CanvasToolbar(props: CanvasToolbarProps) {
               type="button"
               key={tool}
               aria-label={t(`canvas.tool.${tool}`)}
-              title={`${t(`canvas.tool.${tool}`)} · ${shortcut}`}
+              title={`${t(`canvas.tool.${tool}`)} (${shortcut})`}
               aria-pressed={!props.frameEditing && props.activeTool === tool}
               onClick={() => props.onToolChange(tool)}
-              className={`${TOOL_BUTTON_CLASS} aria-pressed:bg-primary/10 aria-pressed:text-primary`}
+              className={`${TOOL_BUTTON_CLASS} aria-pressed:bg-primary aria-pressed:text-primary-foreground`}
             >
               <Icon size={17} strokeWidth={1.7} />
             </button>
@@ -194,7 +230,7 @@ export default function CanvasToolbar(props: CanvasToolbarProps) {
               title={t("canvas.editFrame")}
               aria-pressed={props.frameEditing}
               onClick={props.onEditFrame}
-              className={`${TOOL_BUTTON_CLASS} aria-pressed:bg-primary/10 aria-pressed:text-primary`}
+              className={`${TOOL_BUTTON_CLASS} aria-pressed:bg-primary aria-pressed:text-primary-foreground`}
             >
               <Frame size={17} />
             </button>
@@ -210,70 +246,85 @@ export default function CanvasToolbar(props: CanvasToolbarProps) {
           onChange={(e) => props.onColorChange(e.target.value)}
           className="h-9 w-9 shrink-0 cursor-pointer rounded-lg border-0 bg-transparent p-2"
         />
+        <span className="text-xs tabular-nums text-muted">{props.strokeSize}px</span>
+        <IconButton
+          icon={Settings2}
+          label={t("canvas.properties")}
+          aria-controls="canvas-brush-properties"
+          aria-expanded={palette === "properties"}
+          onClick={(event) => openPalette("properties", event.currentTarget)}
+          className={`${TOOL_BUTTON_CLASS} text-xs tabular-nums`}
+        />
         <button
           type="button"
-          aria-label={t("canvas.properties")}
-          title={t("canvas.properties")}
-          aria-expanded={properties}
-          onClick={() => setProperties(!properties)}
-          className={`${TOOL_BUTTON_CLASS} text-xs tabular-nums`}
-        >
-          {props.strokeSize}px
-        </button>
-        {button("canvas.actions", () => setActions(!actions), MoreHorizontal)}
+          aria-label={t("canvas.actions")}
+          title={t("canvas.actions")}
+          aria-haspopup="menu"
+          aria-expanded={palette === "actions"}
+          onClick={(event) => openPalette("actions", event.currentTarget)}
+          className={TOOL_BUTTON_CLASS}
+        ><MoreHorizontal size={16} /></button>
       </div>
-      {actions && (
+      {palette === "actions" && (
         <CanvasActionMenu
           {...props}
           hasSelection={props.selectedObjectCount > 0}
           selectionCount={props.selectedObjectCount}
-          onClose={() => setActions(false)}
+          trigger={opener.current}
+          onClose={() => setPalette(null)}
           style={{ bottom: 80, left: 76, pointerEvents: "auto" }}
         />
       )}
-      <div role="toolbar" aria-label={t("studio.canvas.viewControls", { defaultValue: "History and view" })} className="pointer-events-auto absolute bottom-3 left-1/2 flex max-w-[calc(100%-24px)] -translate-x-1/2 items-center gap-0.5 rounded-xl bg-surface px-1.5 py-1 shadow-[0_4px_16px_rgba(0,0,0,0.08)]">
+      <div role="toolbar" aria-label={t("studio.canvas.viewControls", { defaultValue: "History and view" })} className="canvas-viewbar">
         {button("canvas.tool.undo", props.onUndo, Undo2, !props.canUndo)}
         {button("canvas.tool.redo", props.onRedo, Redo2, !props.canRedo)}
         <span className="mx-1 h-4 w-px bg-border-subtle" />
         {button("canvas.tool.zoomOut", props.onZoomOut, Minus)}
-        <div className="relative">
-          <button
-            type="button"
-            aria-label={t("canvas.zoomOptions")}
-            aria-expanded={zoomMenu}
-            onClick={() => setZoomMenu(!zoomMenu)}
-            className="focus-ring inline-flex h-9 min-w-14 items-center justify-center rounded-lg px-1 text-xs tabular-nums text-muted"
-          >
-            {props.zoomPercent}%
-          </button>
-          {zoomMenu && (
+        <div className="relative flex items-center">
+          <span className="tabular-nums text-xs text-muted">{props.zoomPercent}%</span>
+          <IconButton
+            icon={ChevronDown}
+            label={t("canvas.zoomOptions")}
+            aria-haspopup="menu"
+            aria-expanded={palette === "zoom"}
+            onClick={(event) => openPalette("zoom", event.currentTarget)}
+            className="focus-ring inline-flex h-9 w-8 items-center justify-center rounded-lg px-1 text-xs tabular-nums text-muted"
+          />
+          {palette === "zoom" && (
             <div
+              ref={popupRef}
               role="menu"
-              className="absolute bottom-11 left-1/2 z-40 min-w-36 -translate-x-1/2 rounded-xl border border-border-subtle bg-surface p-1.5 shadow-float"
+              aria-label={t("canvas.zoomOptions")}
+              onKeyDown={(event) => {
+                const items = [...event.currentTarget.querySelectorAll<HTMLButtonElement>("button")];
+                const index = items.indexOf(document.activeElement as HTMLButtonElement);
+                if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+                event.preventDefault();
+                event.stopPropagation();
+                items[(index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
+              }}
+              className="absolute bottom-11 left-1/2 z-40 grid w-max grid-cols-2 gap-1 -translate-x-1/2 rounded-xl border border-border-subtle bg-surface p-1.5 shadow-float"
             >
-              {[
-                ["canvas.fitFrame", props.onFitFrame],
-                [
-                  "canvas.fitSelection",
-                  props.selectedObjectCount ? props.onFitSelection : undefined,
-                ],
-                ["canvas.fitAll", props.onFitAll],
-                ["canvas.resetZoom", props.onResetZoom],
-              ].map(
-                ([label, action]) =>
+              {([
+                ["canvas.fitFrame", Maximize2, props.onFitFrame],
+                ["canvas.fitSelection", Focus, props.selectedObjectCount ? props.onFitSelection : undefined],
+                ["canvas.fitAll", Scan, props.onFitAll],
+                ["canvas.resetZoom", RotateCcw, props.onResetZoom],
+              ] as const).map(
+                ([label, Icon, action]) =>
                   action && (
-                    <button
-                      key={label as string}
-                      type="button"
+                    <IconButton
+                      icon={Icon}
+                      label={t(label)}
+                      key={label}
                       role="menuitem"
                       onClick={() => {
-                        (action as () => void)();
-                        setZoomMenu(false);
+                        action();
+                        setPalette(null);
+                        opener.current?.focus();
                       }}
-                      className="block w-full rounded-lg px-3 py-2 text-left text-xs hover:bg-subtle"
-                    >
-                      {t(label as string)}
-                    </button>
+                      className="size-9 hover:bg-subtle"
+                    />
                   ),
               )}
             </div>
@@ -281,16 +332,13 @@ export default function CanvasToolbar(props: CanvasToolbarProps) {
         </div>
         {button("canvas.tool.zoomIn", props.onZoomIn, Plus)}
         <span className="mx-1 h-4 w-px bg-border-subtle" />
-        <button
-          type="button"
-          aria-label={t("canvas.fitFrame")}
-          title={t("canvas.fitFrame")}
+        <IconButton
+          icon={Maximize2}
+          label={t("canvas.fitFrame")}
+          size={15}
           onClick={props.onFitFrame}
           className="focus-ring inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg px-2 text-xs font-medium text-foreground transition-colors duration-[var(--motion-feedback)] hover:bg-subtle"
-        >
-          <Maximize2 size={15} strokeWidth={1.7} />
-          <span className="hidden min-[600px]:inline">{t("canvas.fitFrame")}</span>
-        </button>
+        />
         <span className="mx-2 hidden shrink-0 whitespace-nowrap text-xs text-muted min-[1440px]:inline">
           {t("canvas.selectionCount", { count: props.selectedObjectCount })}
         </span>

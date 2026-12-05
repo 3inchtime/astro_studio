@@ -58,5 +58,7 @@
   "version": "Version",
   "softness": "Brush softness",
   "previewMask": "Preview cutout",
-  "unavailable": "Unavailable"
+  "unavailable": "Unavailable",
+  "choosePhoto": "Choose a photo",
+  "openCamera": "Open camera"
 }

@@ -42,3 +42,23 @@ it("validates an unknown document without throwing and rejects dangling or nonfi
   ])
     expect(validStoredModel(bad)).toBe(false);
 });
+
+it("persists a verified armrest comparison in its revision and rejects a corrupted measurement", () => {
+  const s = createSubject();
+  s.draft.armrestReview = {
+    viewId: "front",
+    partIds: ["rail"],
+    band: [35, 68],
+    targetSource: "manufacturer",
+    sourceWidthMm: 563,
+    targetWidthMm: 560,
+    beforeMm: 470,
+    afterMm: 560,
+    method: "measured",
+  };
+  const confirmed = confirmDraft(s);
+  expect(validStoredModel(JSON.parse(JSON.stringify(confirmed)))).toBe(true);
+  s.draft.armrestReview.afterMm = NaN;
+  expect(confirmed.revisions[0].draft.armrestReview?.afterMm).toBe(560);
+  expect(validStoredModel(s)).toBe(false);
+});

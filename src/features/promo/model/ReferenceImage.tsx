@@ -29,6 +29,8 @@ export function ReferenceImage({
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     let active = true;
+    const canvas = ref.current;
+    canvas?.getContext("2d")?.clearRect(0, 0, canvas.width, canvas.height);
     referenceCanvas(view)
       .then((texture) => {
         if (!active || !ref.current) return;

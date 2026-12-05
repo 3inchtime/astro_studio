@@ -51,6 +51,8 @@
     "newFolder": "Neuer Ordner"
   },
   "log": {
+    "loading": "Protokolle werden geladen…",
+    "loadFailed": "Protokolle konnten nicht geladen werden.",
     "title": "Protokolle",
     "filterType": "Typ",
     "filterLevel": "Stufe",
@@ -105,59 +107,17 @@
     "settings": "Einstellungen"
   },
   "theme": {
-    "title": "Themen",
-    "openPicker": "Theme-Auswahl öffnen",
+    "title": "Darstellung",
     "active": "Aktiv",
-    "select": "Design {{name}} auswählen"
+    "select": "{{name}} auswählen",
+    "switchTo": "Zum {{name}} wechseln"
   },
   "themes": {
     "pure-light": {
-      "name": "Pure Light",
-      "description": "Ein heller weißer Arbeitsraum mit zurückhaltendem Graukontrast."
+      "name": "Tagmodus"
     },
     "pure-black": {
-      "name": "Pure Black",
-      "description": "Ein fast monochrom schwarzer Arbeitsraum mit scharfem Hochkontrast."
-    },
-    "ocean-depths": {
-      "name": "Ocean Depths",
-      "description": "Ruhige Meeresblautöne für mehr Professionalität und Vertrauen."
-    },
-    "sunset-boulevard": {
-      "name": "Sunset Boulevard",
-      "description": "Warme Orangetöne und Abendkontrast für einen lebendigeren Auftritt."
-    },
-    "forest-canopy": {
-      "name": "Forest Canopy",
-      "description": "Tiefe Grüntöne mit natürlicher Ruhe und spürbarer Tiefe."
-    },
-    "modern-minimalist": {
-      "name": "Modern Minimalist",
-      "description": "Zurückhaltende Graustufen für eine saubere Studio-Atmosphäre."
-    },
-    "golden-hour": {
-      "name": "Golden Hour",
-      "description": "Gold und Terrakotta für eine warme, redaktionelle Stimmung."
-    },
-    "arctic-frost": {
-      "name": "Arctic Frost",
-      "description": "Kühles Stahlblau für Klarheit und Präzision."
-    },
-    "desert-rose": {
-      "name": "Desert Rose",
-      "description": "Gedämpftes Rosé und Sandtöne für eine weiche, elegante Wirkung."
-    },
-    "tech-innovation": {
-      "name": "Tech Innovation",
-      "description": "Elektrisches Blau und Neon-Cyan für eine stärkere Tech-Ästhetik."
-    },
-    "botanical-garden": {
-      "name": "Botanical Garden",
-      "description": "Natürliche Grüntöne und warme Akzente für organische Frische."
-    },
-    "midnight-galaxy": {
-      "name": "Midnight Galaxy",
-      "description": "Kosmische Violetttöne und leuchtendes Lavendel für mehr Dramatik."
+      "name": "Nachtmodus"
     }
   },
   "gallery": {
@@ -287,7 +247,7 @@
   "generate": {
     "placeholder": "Beschreibe das Bild, das du generieren möchtest...",
     "emptyTitle": "Was möchtest du erschaffen?",
-    "emptySubtitle": "Beschreibe deine Idee, um ein Bild zu erstellen. Cmd/Ctrl + Enter sendet; Enter fügt eine neue Zeile ein.",
+    "emptySubtitle": "Beschreibe das Bild, das du erstellen möchtest.",
     "generating": "Generieren...",
     "generationFailed": "Generierung fehlgeschlagen",
     "retry": "Erneut versuchen",
@@ -444,9 +404,9 @@
     "saveUrl": "URL speichern",
     "language": "Sprache",
     "languageDesc": "Wähle die Anzeigesprache der Oberfläche",
-    "theme": "Theme",
-    "themeDesc": "Wechselt den visuellen Gesamtstil von Astro Studio.",
-    "themePreview": "Das Theme wird sofort angewendet und beim nächsten Start beibehalten.",
+    "theme": "Darstellung",
+    "themeDesc": "Tagmodus oder Nachtmodus wählen.",
+    "themePreview": "Die Auswahl gilt auch beim nächsten Start.",
     "fontSize": "Textgröße",
     "fontSizeDesc": "Skaliere den Interface-Text für komfortableres Lesen.",
     "fontSizeSmall": "Klein",
@@ -474,6 +434,15 @@
       "protocolAnthropic": "Anthropic-kompatibel",
       "capabilityText": "Nur Text",
       "capabilityMultimodal": "Multimodal",
+      "servicesHeading": "Sprachmodelldienste",
+      "savedServices": "Gespeicherte Dienste",
+      "optimizerOn": "Prompt-Optimierung aktiv",
+      "optimizerOff": "Prompt-Optimierung aus",
+      "enableOptimizer": "Prompt-Optimierung aktivieren",
+      "disableOptimizer": "Prompt-Optimierung deaktivieren",
+      "assignedBoth": "Für 3D-Modellierung und 2D-Layout zugewiesen",
+      "assignedModeling": "Für 3D-Modellierung zugewiesen",
+      "assignedLayout": "Für 2D-Layout zugewiesen",
       "enabled": "Aktiviert",
       "disabled": "Deaktiviert",
       "cancel": "Abbrechen",
@@ -542,6 +511,8 @@
   "extract.usePrompt": "Prompt verwenden",
   "extract.historyTitle": "Verlauf",
   "extract.historyHint": "Zuletzt extrahierte Prompts",
+  "extract.historyLoading": "Extraktionsverlauf wird geladen…",
+  "extract.historyFailed": "Der Extraktionsverlauf konnte nicht geladen werden.",
   "extract.historyEmpty": "Noch keine Extraktionen.",
   "projects.filter.all": "Alle",
   "projects.filter.pinned": "Angeheftet",
@@ -769,6 +740,8 @@
   "studio.navigation": "Hauptnavigation",
   "studio.nextImage": "Nächstes Bild",
   "studio.noVisionModel": "Kein Bildanalysemodell verfügbar",
+  "studio.compareImages": "Bilder vergleichen",
+  "studio.writePrompt": "Prompt schreiben",
   "studio.openImage": "Bild {{number}} öffnen",
   "studio.openSidebar": "Seitenleiste öffnen",
   "studio.previousImage": "Vorheriges Bild",
@@ -828,6 +801,9 @@
   "studio.collection.selectVisible": "Alle sichtbaren auswählen",
   "studio.collection.doneSelecting": "Fertig",
   "recipe": {
+    "retrySettings": "Wiederholung prüfen",
+    "applyToDraft": "Einstellungen übernehmen",
+    "startFresh": "Neu beginnen",
     "useParameters": "Parameter übernehmen",
     "regenerate": "Erneut generieren",
     "replaceDraft": "Gespeicherte Parameter laden?",

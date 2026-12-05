@@ -51,6 +51,8 @@
     "newFolder": "새 폴더"
   },
   "log": {
+    "loading": "로그를 불러오는 중…",
+    "loadFailed": "로그를 불러올 수 없습니다.",
     "title": "로그",
     "filterType": "유형",
     "filterLevel": "레벨",
@@ -105,59 +107,17 @@
     "settings": "설정"
   },
   "theme": {
-    "title": "테마",
-    "openPicker": "테마 선택기 열기",
+    "title": "화면 모드",
     "active": "사용 중",
-    "select": "{{name}} 테마 선택"
+    "select": "{{name}} 선택",
+    "switchTo": "{{name}}로 전환"
   },
   "themes": {
     "pure-light": {
-      "name": "퓨어 라이트",
-      "description": "밝은 화이트 기반에 절제된 회색 대비를 더한 작업 공간입니다."
+      "name": "라이트 모드"
     },
     "pure-black": {
-      "name": "퓨어 블랙",
-      "description": "거의 단색에 가까운 블랙 기반으로, 날카로운 고대비를 가진 작업 공간입니다."
-    },
-    "ocean-depths": {
-      "name": "오션 뎁스",
-      "description": "차분한 해양 블루로 전문성과 신뢰감을 강조합니다."
-    },
-    "sunset-boulevard": {
-      "name": "선셋 불러바드",
-      "description": "따뜻한 오렌지와 영화 같은 황혼 대비로 더 생동감 있게 보입니다."
-    },
-    "forest-canopy": {
-      "name": "포레스트 캐노피",
-      "description": "짙은 숲의 녹색으로 자연스러운 깊이와 안정감을 만듭니다."
-    },
-    "modern-minimalist": {
-      "name": "모던 미니멀리스트",
-      "description": "잔잔한 회색조로 깔끔한 작업 공간 분위기를 만듭니다."
-    },
-    "golden-hour": {
-      "name": "골든 아워",
-      "description": "금빛과 테라코타 톤으로 부드럽고 에디토리얼한 온도를 더합니다."
-    },
-    "arctic-frost": {
-      "name": "아틱 프로스트",
-      "description": "차가운 스틸 블루로 선명함과 정밀한 인상을 줍니다."
-    },
-    "desert-rose": {
-      "name": "데저트 로즈",
-      "description": "톤 다운된 로즈와 샌드 컬러로 부드럽고 세련된 분위기를 만듭니다."
-    },
-    "tech-innovation": {
-      "name": "테크 이노베이션",
-      "description": "전기 블루와 네온 시안의 강한 대비로 기술적인 느낌을 높입니다."
-    },
-    "botanical-garden": {
-      "name": "보태니컬 가든",
-      "description": "자연스러운 그린과 따뜻한 포인트 컬러로 산뜻한 생동감을 줍니다."
-    },
-    "midnight-galaxy": {
-      "name": "미드나이트 갤럭시",
-      "description": "우주적인 퍼플과 라벤더로 더 극적인 분위기를 연출합니다."
+      "name": "다크 모드"
     }
   },
   "gallery": {
@@ -287,7 +247,7 @@
   "generate": {
     "placeholder": "생성하고 싶은 이미지를 설명하세요...",
     "emptyTitle": "무엇을 만들까요?",
-    "emptySubtitle": "아이디어를 입력하여 이미지를 만들어 보세요. Cmd/Ctrl + Enter로 보내고 Enter로 줄을 바꿉니다.",
+    "emptySubtitle": "만들고 싶은 이미지를 설명하세요.",
     "generating": "생성 중...",
     "generationFailed": "생성 실패",
     "retry": "다시 시도",
@@ -444,9 +404,9 @@
     "saveUrl": "URL 저장",
     "language": "언어",
     "languageDesc": "인터페이스 표시 언어를 선택하세요",
-    "theme": "테마",
-    "themeDesc": "Astro Studio 전체 시각 스타일을 전환합니다.",
-    "themePreview": "테마는 즉시 적용되며 다음 실행 때도 유지됩니다.",
+    "theme": "화면 모드",
+    "themeDesc": "라이트 모드 또는 다크 모드를 선택하세요.",
+    "themePreview": "다음에 실행해도 선택한 모드가 적용됩니다.",
     "fontSize": "글자 크기",
     "fontSizeDesc": "더 편하게 읽을 수 있도록 인터페이스 글자 크기를 조정합니다.",
     "fontSizeSmall": "작게",
@@ -474,6 +434,15 @@
       "protocolAnthropic": "Anthropic 호환",
       "capabilityText": "텍스트 전용",
       "capabilityMultimodal": "멀티모달",
+      "servicesHeading": "언어 모델 서비스",
+      "savedServices": "저장된 서비스",
+      "optimizerOn": "프롬프트 최적화 켜짐",
+      "optimizerOff": "프롬프트 최적화 꺼짐",
+      "enableOptimizer": "프롬프트 최적화 켜기",
+      "disableOptimizer": "프롬프트 최적화 끄기",
+      "assignedBoth": "3D 모델링 및 2D 레이아웃에 사용",
+      "assignedModeling": "3D 모델링에 사용",
+      "assignedLayout": "2D 레이아웃에 사용",
       "enabled": "활성",
       "disabled": "비활성",
       "cancel": "취소",
@@ -542,6 +511,8 @@
   "extract.usePrompt": "프롬프트 사용",
   "extract.historyTitle": "기록",
   "extract.historyHint": "최근 추출한 프롬프트",
+  "extract.historyLoading": "추출 기록을 불러오는 중…",
+  "extract.historyFailed": "추출 기록을 불러올 수 없습니다.",
   "extract.historyEmpty": "아직 추출 기록이 없습니다.",
   "projects.filter.all": "전체",
   "projects.filter.pinned": "고정됨",
@@ -769,6 +740,8 @@
   "studio.navigation": "기본 탐색",
   "studio.nextImage": "다음 이미지",
   "studio.noVisionModel": "사용 가능한 비전 모델이 없습니다",
+  "studio.compareImages": "이미지 비교",
+  "studio.writePrompt": "프롬프트 작성",
   "studio.openImage": "이미지 {{number}} 열기",
   "studio.openSidebar": "사이드바 열기",
   "studio.previousImage": "이전 이미지",
@@ -828,6 +801,9 @@
   "studio.collection.selectVisible": "표시된 항목 모두 선택",
   "studio.collection.doneSelecting": "완료",
   "recipe": {
+    "retrySettings": "재시도 설정 확인",
+    "applyToDraft": "이 설정 사용",
+    "startFresh": "새로 시작",
     "useParameters": "매개변수 재사용",
     "regenerate": "같은 설정으로 다시 생성",
     "replaceDraft": "저장된 매개변수를 불러올까요?",

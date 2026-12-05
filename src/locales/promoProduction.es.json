@@ -58,5 +58,7 @@
   "version": "Versión",
   "softness": "Suavidad del pincel",
   "previewMask": "Ver recorte",
-  "unavailable": "No disponible"
+  "unavailable": "No disponible",
+  "choosePhoto": "Elegir una foto",
+  "openCamera": "Abrir cámara"
 }

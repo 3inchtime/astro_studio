@@ -7,7 +7,8 @@ use crate::{
 };
 use tauri::State;
 
-#[tauri::command]
+// Reading the native vault can wait for an OS prompt while the editor is open.
+#[tauri::command(async)]
 pub(crate) fn get_llm_configs(db: State<'_, Database>) -> Result<Vec<LlmConfigDto>, AppError> {
     let _library_operation = crate::storage::write_operation::<AppError>()?;
     config::get_llm_configs(db.inner())
@@ -92,7 +93,8 @@ pub(crate) async fn propose_promo(
             crate::llm::images::load_registered_images(&app, &db, &selected_images, &paths)?;
         (config, images)
     };
-    let client = crate::llm::images::create_multimodal_llm_client(&config)?;
+    let client =
+        crate::llm::create_client_with_timeout(&config, kind.timeout_secs(!images.is_empty()))?;
     crate::llm::promo::propose(client.as_ref(), kind, &instruction, &context, &images).await
 }
 

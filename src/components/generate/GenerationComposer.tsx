@@ -1,13 +1,7 @@
+import { ArrowUp, BrainCircuit, ImagePlus, ListX, Loader2, RotateCcw, SendHorizontal, Sparkles, Undo2, Wand2, X } from "lucide-react";
+import { IconButton } from "../common/IconButton";
 import { motion, AnimatePresence } from "framer-motion";
-import {
-  ArrowUp,
-  ChevronDown,
-  ImagePlus,
-  Loader2,
-  Sparkles,
-  Wand2,
-  X,
-} from "lucide-react";
+
 import type { RefObject } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -83,6 +77,8 @@ export interface GenerationComposerProps {
   onAgentTextOnlyChange?: (enabled: boolean) => void;
   promptAgentError?: string | null;
   onRetryPromptAgent?: () => void;
+  onReviewRecipe?: () => void;
+  providerName?: string;
   isGenerating?: boolean;
 }
 
@@ -135,9 +131,12 @@ export default function GenerationComposer({
   onAgentTextOnlyChange,
   promptAgentError,
   onRetryPromptAgent,
+  onReviewRecipe,
+  providerName,
   isGenerating = false,
 }: GenerationComposerProps) {
   const { t } = useTranslation();
+  const configSelectRef = useRef<HTMLSelectElement>(null);
 
   // ── Optimize state ──────────────────────────────────────────────────────────
   const [optimizeError, setOptimizeError] = useState<string | null>(null);
@@ -147,7 +146,6 @@ export default function GenerationComposer({
   const [selectedConfigId, setSelectedConfigId] = useState<string>("");
   const [selectedMultimodalConfigId, setSelectedMultimodalConfigId] =
     useState<string>("");
-  const [showConfigDropdown, setShowConfigDropdown] = useState(false);
 
   const { data: llmConfigs = [], isSuccess: configsLoaded } = useLlmConfigsQuery();
 
@@ -200,32 +198,6 @@ export default function GenerationComposer({
   useEffect(() => {
     setOptimizeError(null);
   }, [prompt]);
-
-  // Close config dropdown on click outside
-  const configDropdownRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!showConfigDropdown) return;
-    const handleClick = (e: MouseEvent) => {
-      if (
-        configDropdownRef.current &&
-        !configDropdownRef.current.contains(e.target as Node)
-      ) {
-        setShowConfigDropdown(false);
-      }
-    };
-    const handleKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setShowConfigDropdown(false);
-        configDropdownRef.current?.querySelector("button")?.focus();
-      }
-    };
-    document.addEventListener("mousedown", handleClick);
-    document.addEventListener("keydown", handleKey);
-    return () => {
-      document.removeEventListener("mousedown", handleClick);
-      document.removeEventListener("keydown", handleKey);
-    };
-  }, [showConfigDropdown]);
 
   const hasEditSources = editSources.length > 0;
   const isVisualThinking = composerMode === "deep-thinking" && hasEditSources;
@@ -283,7 +255,7 @@ export default function GenerationComposer({
     }
     if (!effectiveOptimizeConfigId) {
       setOptimizeError(t("generate.llm.selectConfigFirst"));
-      setShowConfigDropdown(true);
+      configSelectRef.current?.focus();
       return;
     }
 
@@ -345,17 +317,19 @@ export default function GenerationComposer({
   const showSourceEditing = modelCatalogEntry.supportsEdit;
   const cannotSubmit =
     interactionDisabled ||
-    !!validationError ||
-    !prompt.trim() ||
+    (!onReviewRecipe && !!validationError) ||
+    (!onReviewRecipe && !prompt.trim()) ||
     isGenerating ||
     optimizeMutation.isPending ||
     isPromptAgentRunning ||
-    (isVisualThinking && !agentTextOnly && (selectedVisualPaths.length === 0 || selectedVisualPaths.length > 3));
+    (!onReviewRecipe && isVisualThinking && !agentTextOnly && (selectedVisualPaths.length === 0 || selectedVisualPaths.length > 3));
   const submit =
-    composerMode === "deep-thinking" ? onDeepThinkingSend : onGenerate;
+    onReviewRecipe ?? (composerMode === "deep-thinking" ? onDeepThinkingSend : onGenerate);
+  const submitLabel = t(onReviewRecipe ? "recipe.retrySettings" : "generate.submit");
 
   const parameters = (
     <GenerationParameters
+      providerName={providerName}
       advancedOptions={advancedOptions}
       onAdvancedOptionsChange={onAdvancedOptionsChange}
       outputCompression={outputCompression}
@@ -392,79 +366,60 @@ export default function GenerationComposer({
 
             {promptAgentError && <div role="alert" className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border-subtle bg-surface px-5 py-3 text-body-sm">
               <p className="min-w-0 flex-1 text-error">{promptAgentError}</p>
-              <button type="button" disabled={isPromptAgentRunning || isGenerating || interactionDisabled} onClick={onRetryPromptAgent} className="focus-ring rounded-lg border border-control-border px-3 py-2 text-foreground disabled:opacity-50">{t("promptVision.retry")}</button>
+              <IconButton
+                icon={RotateCcw}
+                label={t("promptVision.retry")}
+                disabled={isPromptAgentRunning || isGenerating || interactionDisabled}
+                onClick={onRetryPromptAgent}
+                className="focus-ring rounded-lg border border-control-border px-3 py-2 text-foreground disabled:opacity-50"
+              />
             </div>}
 
-      <div className="generation-composer shrink-0 border-t border-border-subtle bg-surface px-5 py-4">
+      <div className="generation-composer proof-composer shrink-0 border-t border-border bg-surface px-5 py-3">
         <div className="mx-auto w-full max-w-[980px]">
           <div
             data-testid="generation-command-surface"
             className="relative flex w-full min-h-0 flex-col gap-2"
           >
-                    <div className="generation-composer-scroll min-h-0 overflow-y-auto">
+            <div className="generation-composer-scroll min-h-0 overflow-y-auto">
               {editingPromptMessageId && (
                 <div className="mb-3 flex items-center justify-between gap-3 rounded-[12px] border border-primary/12 bg-primary/6 px-3 py-2">
                   <div className="text-xs font-medium text-foreground">
                     {t("generate.editingPrompt")}
                   </div>
-                  <button
+                  <IconButton
+                    icon={Undo2}
+                    label={t("generate.cancelEditPrompt")}
                     onClick={onCancelPromptEdit}
                     className="focus-ring rounded-[8px] px-2 py-1 text-xs font-medium text-primary transition-colors hover:bg-primary/8 hover:text-primary"
-                  >
-                    {t("generate.cancelEditPrompt")}
-                  </button>
+                  />
                 </div>
               )}
 
-              <div className="flex shrink-0 items-center justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-2">
-                  <div className="flex rounded-lg bg-subtle p-0.5">
-                    <button
-                      type="button"
-                      aria-pressed={composerMode === "direct"}
-                      className={`focus-ring inline-flex min-h-8 items-center rounded-md px-3 text-xs font-medium transition-colors ${
-                        composerMode === "direct"
-                          ? "bg-surface text-primary shadow-button"
-                          : "text-muted hover:text-foreground"
-                      }`}
-                      onClick={() => onComposerModeChange("direct")}
-                    >
-                      {t("generate.mode.direct")}
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={composerMode === "deep-thinking"}
-                      className={`focus-ring inline-flex min-h-8 items-center rounded-md px-3 text-xs font-medium transition-colors ${
-                        composerMode === "deep-thinking"
-                          ? "bg-surface text-primary shadow-button"
-                          : "text-muted hover:text-foreground"
-                      }`}
-                      onClick={() => onComposerModeChange("deep-thinking")}
-                    >
-                      {t("generate.mode.deepThinking")}
-                    </button>
-                  </div>
-                  {showSourceEditing && (
-                    <button
-                      onClick={onAddUploadedSources}
-                      className="studio-control focus-ring inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium hover:studio-control-hover"
-                    >
-                      <ImagePlus size={14} />
-                      {t("generate.uploadSource")}
-                    </button>
-                  )}
-                </div>
-
-                {editSources.length > 0 && (
-                  <button
-                    onClick={onClearEditSources}
-                    className="studio-control-subtle focus-ring rounded-lg px-2.5 py-1 text-xs font-medium hover:bg-subtle hover:text-foreground"
-                  >
-                    {t("generate.clearSources")}
-                  </button>
-                )}
-              </div>
-
+              <textarea
+                ref={textareaRef}
+                value={prompt}
+                onChange={(e) => onPromptChange(e.target.value)}
+                placeholder={
+                  editSources.length > 0
+                    ? t("generate.editPlaceholder")
+                    : t("generate.placeholder")
+                }
+                aria-label={t("studio.prompt", { defaultValue: "Prompt" })}
+                onKeyDown={(event) => {
+                  if (
+                    event.key !== "Enter" ||
+                    !(event.metaKey || event.ctrlKey) ||
+                    event.nativeEvent.isComposing ||
+                    event.keyCode === 229
+                  )
+                    return;
+                  event.preventDefault();
+                  if (!cannotSubmit) submit();
+                }}
+                rows={2}
+                className="focus-ring studio-input generation-prompt block min-h-10 w-full resize-none rounded-lg bg-background px-3 py-2 text-sm leading-relaxed text-foreground placeholder:text-muted focus:border-primary"
+              />
               {editSources.length > 0 && (
                 <div className="min-h-0 overflow-y-auto">
                   {isVisualThinking && <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-body-sm">
@@ -514,167 +469,116 @@ export default function GenerationComposer({
               )}
 
               {isVisualThinking && <p className="my-2 text-body-sm leading-5 text-muted">{t(agentTextOnly ? "promptVision.textOnlyHint" : "promptVision.editReferencesKept")}</p>}
-              <textarea
-                ref={textareaRef}
-                value={prompt}
-                onChange={(e) => onPromptChange(e.target.value)}
-                placeholder={
-                  editSources.length > 0
-                    ? t("generate.editPlaceholder")
-                    : t("generate.placeholder")
-                }
-                aria-label={t("studio.prompt", { defaultValue: "Prompt" })}
-                onKeyDown={(event) => {
-                  if (
-                    event.key !== "Enter" ||
-                    !(event.metaKey || event.ctrlKey) ||
-                    event.nativeEvent.isComposing ||
-                    event.keyCode === 229
-                  )
-                    return;
-                  event.preventDefault();
-                  if (!cannotSubmit) submit();
-                }}
-                rows={2}
-                className="studio-input generation-prompt block min-h-10 w-full resize-none rounded-lg bg-background px-3 py-2 text-sm leading-relaxed text-foreground placeholder:text-muted focus:border-primary focus:outline-none"
-              />
             </div>
-            <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-              <span className="mr-auto text-xs text-muted">
-                {t("studio.submitShortcut", {
-                  defaultValue: "⌘ / Ctrl + Enter to send",
-                })}
-              </span>
-              {/* Config selector — visible only when multiple enabled configs of the active type */}
-              {requiresVisionConfig
-                ? enabledMultimodalConfigs.length > 1 && (
-                    <div className="relative" ref={configDropdownRef}>
-                      <button
-                        type="button"
-                        aria-expanded={showConfigDropdown}
-                        onClick={() =>
-                          setShowConfigDropdown(!showConfigDropdown)
-                        }
-                        className="studio-control focus-ring flex h-[34px] items-center gap-1 rounded-lg px-2 text-xs font-medium hover:studio-control-hover"
-                      >
-                        <span className="max-w-[90px] truncate">
-                          {displayedMultimodalConfigId
-                            ? (enabledMultimodalConfigs.find(
-                                (c) => c.id === displayedMultimodalConfigId,
-                              )?.name ?? t("generate.llm.selectLlm"))
-                            : t("generate.llm.selectLlm")}
-                        </span>
-                        <ChevronDown size={11} className="text-muted" />
-                      </button>
-                      {showConfigDropdown && (
-                        <div className="absolute bottom-full right-0 z-10 mb-1 min-w-[140px] overflow-hidden rounded-[10px] border border-border-subtle bg-surface shadow-float">
-                          {enabledMultimodalConfigs.map((config) => (
-                            <button
-                              key={config.id}
-                              type="button"
-                              onClick={() => {
-                                setSelectedMultimodalConfigId(config.id);
-                                if (composerMode === "deep-thinking") onPromptAgentConfigChange?.(config.id, true);
-                                setShowConfigDropdown(false);
-                              }}
-                              className={`w-full px-3 py-2 text-left text-xs font-medium transition-colors hover:bg-subtle ${
-                                displayedMultimodalConfigId === config.id
-                                  ? "text-primary"
-                                  : "text-foreground"
-                              }`}
-                            >
-                              {config.name || t("generate.llm.untitled")}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )
-                : enabledPromptConfigs.length > 1 && (
-                    <div className="relative" ref={configDropdownRef}>
-                      <button
-                        type="button"
-                        aria-expanded={showConfigDropdown}
-                        onClick={() =>
-                          setShowConfigDropdown(!showConfigDropdown)
-                        }
-                        className="studio-control focus-ring flex h-[34px] items-center gap-1 rounded-lg px-2 text-xs font-medium hover:studio-control-hover"
-                      >
-                        <span className="max-w-[90px] truncate">
-                          {displayedTextConfigId
-                            ? (enabledPromptConfigs.find(
-                                (c) => c.id === displayedTextConfigId,
-                              )?.name ?? t("generate.llm.selectLlm"))
-                            : t("generate.llm.selectLlm")}
-                        </span>
-                        <ChevronDown size={11} className="text-muted" />
-                      </button>
-                      {showConfigDropdown && (
-                        <div className="absolute bottom-full right-0 z-10 mb-1 min-w-[140px] overflow-hidden rounded-[10px] border border-border-subtle bg-surface shadow-float">
-                          {enabledPromptConfigs.map((config) => (
-                            <button
-                              key={config.id}
-                              type="button"
-                              onClick={() => {
-                                setSelectedConfigId(config.id);
-                                if (composerMode === "deep-thinking") onPromptAgentConfigChange?.(config.id, true);
-                                setShowConfigDropdown(false);
-                              }}
-                              className={`w-full px-3 py-2 text-left text-xs font-medium transition-colors hover:bg-subtle ${
-                                displayedTextConfigId === config.id
-                                  ? "text-primary"
-                                  : "text-foreground"
-                              }`}
-                            >
-                              {config.name || t("generate.llm.untitled")}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
+            <div className="proof-composer-footer">
+              <div className="proof-composer-tools flex shrink-0 flex-wrap items-center justify-between gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <div className="proof-composer-modes flex items-center gap-1">
+                    <IconButton
+                      icon={SendHorizontal}
+                      label={t("generate.mode.direct")}
+                      aria-pressed={composerMode === "direct"}
+                      className={`focus-ring inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors ${
+                        composerMode === "direct"
+                          ? "bg-surface text-primary shadow-button"
+                          : "text-muted hover:text-foreground"
+                      }`}
+                      onClick={() => onComposerModeChange("direct")}
+                    />
+                    <IconButton
+                      icon={BrainCircuit}
+                      label={t("generate.mode.deepThinking")}
+                      aria-pressed={composerMode === "deep-thinking"}
+                      className={`focus-ring inline-flex min-h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors ${
+                        composerMode === "deep-thinking"
+                          ? "bg-surface text-primary shadow-button"
+                          : "text-muted hover:text-foreground"
+                      }`}
+                      onClick={() => onComposerModeChange("deep-thinking")}
+                    />
+                  </div>
+                  {showSourceEditing && (
+                    <IconButton
+                      icon={ImagePlus}
+                      label={t("generate.uploadSource")}
+                      onClick={onAddUploadedSources}
+                      className="studio-control focus-ring inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium hover:studio-control-hover"
+                    />
                   )}
+                </div>
 
-              {/* Optimize button */}
-              <motion.button
-                type="button"
-                onClick={handleOptimize}
-                aria-busy={optimizeMutation.isPending}
-                aria-label={t("generate.llm.optimize")}
-                title={
-                  hasEditSources
-                    ? t("generate.llm.optimizeWithImages")
-                    : t("generate.llm.optimizeTitle")
-                }
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                className="focus-ring flex cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-primary/15 bg-primary/5 px-3 py-2 text-xs font-medium text-primary transition-all hover:border-primary/25 hover:bg-primary/10 hover:text-primary"
-              >
-                {optimizeMutation.isPending ? (
-                  <Loader2 size={14} className="animate-spin" />
-                ) : (
-                  <Sparkles size={14} />
+                {editSources.length > 0 && (
+                  <IconButton
+                    icon={ListX}
+                    label={t("generate.clearSources")}
+                    onClick={onClearEditSources}
+                    className="studio-control-subtle focus-ring rounded-lg px-2.5 py-1 text-xs font-medium hover:bg-subtle hover:text-foreground"
+                  />
                 )}
-                <span className="hidden sm:inline">
-                  {t("generate.llm.optimize")}
+              </div>
+
+              <div className="proof-composer-send flex shrink-0 flex-wrap items-center justify-end gap-2">
+                <span className="proof-shortcut text-xs text-muted">
+                  {t("studio.submitShortcut", {
+                    defaultValue: "⌘ / Ctrl + Enter to send",
+                  })}
                 </span>
-              </motion.button>
-
-              {/* Send button */}
-              <motion.button
-                onClick={submit}
-                disabled={cannotSubmit}
-                aria-label={t("generate.submit")}
-                whileHover={{ scale: 1.01 }}
-                whileTap={{ scale: 0.98 }}
-                className="studio-control-primary focus-ring flex h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {isGenerating || isPromptAgentRunning ? (
-                  <Loader2 size={15} className="animate-spin" />
-                ) : (
-                  <ArrowUp size={15} />
+                {agentConfigs.length > 1 && (
+                  <select
+                    ref={configSelectRef}
+                    aria-label={t("generate.llm.selectLlm")}
+                    value={requiresVisionConfig ? displayedMultimodalConfigId : displayedTextConfigId}
+                    onChange={(event) => {
+                      const id = event.target.value;
+                      if (requiresVisionConfig) setSelectedMultimodalConfigId(id);
+                      else setSelectedConfigId(id);
+                      if (composerMode === "deep-thinking") onPromptAgentConfigChange?.(id, true);
+                    }}
+                    className="select-control studio-input focus-ring h-9 max-w-40 rounded-lg px-2 pr-7 text-xs"
+                  >
+                    <option value="" disabled>{t("generate.llm.selectLlm")}</option>
+                    {agentConfigs.map((config) => (
+                      <option key={config.id} value={config.id}>{config.name || t("generate.llm.untitled")}</option>
+                    ))}
+                  </select>
                 )}
-                {t("generate.submit")}
-              </motion.button>
+
+                {/* Optimize button */}
+                <motion.button
+                  type="button"
+                  onClick={handleOptimize}
+                  aria-busy={optimizeMutation.isPending}
+                  aria-label={t("generate.llm.optimize")}
+                  title={hasEditSources ? t("generate.llm.optimizeWithImages") : t("generate.llm.optimizeTitle")}
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  className="studio-icon-button studio-control-subtle focus-ring flex cursor-pointer items-center justify-center gap-1.5 rounded px-3 py-2 text-xs font-medium text-muted hover:bg-subtle hover:text-foreground"
+                >
+                  {optimizeMutation.isPending ? (
+                    <Loader2 size={14} className="animate-spin" />
+                  ) : (
+                    <Sparkles size={14} />
+                  )}
+                </motion.button>
+
+                {/* Send button */}
+                <motion.button
+                  onClick={submit}
+                  disabled={cannotSubmit}
+                  aria-label={submitLabel}
+                  title={submitLabel}
+                  whileHover={{ scale: 1.01 }}
+                  whileTap={{ scale: 0.98 }}
+                  className="studio-icon-button studio-control-primary focus-ring flex h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {isGenerating || isPromptAgentRunning ? (
+                    <Loader2 size={15} className="animate-spin" />
+                  ) : (
+                    <ArrowUp size={15} />
+                  )}
+                </motion.button>
+              </div>
+
             </div>
 
             {validationError && parametersTarget && (
@@ -684,7 +588,7 @@ export default function GenerationComposer({
             )}
             {/* Inline optimize error */}
             {optimizeError && (
-              <div className="mt-2 rounded-[8px] border border-border-subtle bg-surface px-3 py-1.5 text-xs text-error">
+              <div role="alert" className="mt-2 rounded-[8px] border border-border-subtle bg-surface px-3 py-1.5 text-xs text-error">
                 {optimizeError}
               </div>
             )}

@@ -21,6 +21,51 @@ export function templateParts(type: Primitive, t?: ModelStrings): ModelPart[] {
       color,
     };
   }
+  if (type === "tubeChair") {
+    // This template uses millimetres. Y is height, and positive Z faces forward.
+    const steel = "#809098";
+    const seat = make("seat", [520, 55, 470], [0, 432.5, 0], "#b98d65");
+    const back = make("backrest", [490, 250, 40], [0, 690, -186], "#b98d65");
+    const armrests = make(
+      "armrests",
+      [540, 1, 420],
+      [0, 645, 0],
+      steel,
+      "tube",
+    );
+    armrests.tube = {
+      diameter: 24,
+      path: [
+        [-0.5, 0, 0.5],
+        [-0.5, 0, -0.5],
+        [0.5, 0, -0.5],
+        [0.5, 0, 0.5],
+      ],
+    };
+    // Each side frame runs from the backrest under the seat, then around the
+    // sled base to the rear armrest. Repetition keeps the pair symmetric.
+    const frame = make(
+      "tubeFrame",
+      [1, 774, 420],
+      [-239, 399, 0],
+      steel,
+      "tube",
+    );
+    frame.tube = {
+      diameter: 24,
+      path: [
+        [0, 0.5, -0.5],
+        [0, 0, -0.46],
+        [0, 0, 0.5],
+        [0, -0.5, 0.5],
+        [0, -0.5, -0.5],
+        [0, (645 - 399) / 774, -0.5],
+      ],
+    };
+    frame.repeat = 2;
+    frame.step = [478, 0, 0];
+    return [seat, back, armrests, frame];
+  }
   if (type === "chair") {
     const wood = "#af8763";
     const seat = make("seat", [0.59, 0.07, 0.52], [0, 0.46, 0], "#d9bf98");

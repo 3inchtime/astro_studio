@@ -1,3 +1,5 @@
+import { ListRestart, Loader2 } from "lucide-react";
+import { IconButton } from "../common/IconButton";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { listAvailableLlmModels, type AvailableLlmModel } from "../../features/llm/commands";
@@ -69,14 +71,13 @@ export function LlmModelField({
           className="studio-input focus-ring h-9 w-full rounded-lg px-3 text-sm placeholder:text-muted"
         />
       </label>
-      <button
-        type="button"
+      <IconButton
+        icon={loading ? Loader2 : ListRestart}
+        label={t(loading ? "settings.llm.modelListLoading" : "settings.llm.modelListFetch")}
         disabled={loading || !config.base_url.trim()}
         onClick={() => void discover()}
-        className="focus-ring justify-self-start rounded text-xs font-medium text-primary disabled:opacity-50"
-      >
-        {t(loading ? "settings.llm.modelListLoading" : "settings.llm.modelListFetch")}
-      </button>
+        className="focus-ring min-h-8 justify-self-start rounded text-xs font-medium text-primary disabled:opacity-50"
+      />
       {models.length > 0 && (
         <select
           aria-label={t("settings.llm.modelListChoose")}

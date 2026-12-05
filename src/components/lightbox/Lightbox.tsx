@@ -1,3 +1,4 @@
+import { IconButton } from "../common/IconButton";
 import { useDialogFocus } from "../../hooks/useDialogFocus";
 import {
   useState,
@@ -9,6 +10,8 @@ import {
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
   X,
+  Columns2,
+  Image as ImageIcon,
   ChevronLeft,
   ChevronRight,
   ZoomIn,
@@ -29,6 +32,7 @@ import FavoriteButton from "../favorites/FavoriteButton";
 import FolderSelector from "../favorites/FolderSelector";
 import type { PreviewSource } from "../../lib/store";
 import type { MessageImage } from "../../types";
+import "./lightbox.css";
 
 interface LightboxProps {
   images: MessageImage[];
@@ -54,6 +58,7 @@ export default function Lightbox({
   const [selectedIndex, setIndex] = useState(initialIndex);
   const index = Math.max(0, Math.min(selectedIndex, images.length - 1));
   const reducedMotion = useReducedMotion();
+  const [pinnedImageId, setPinnedImageId] = useState<string | null>(null);
   const [readyPath, setReadyPath] = useState<string | null>(null);
   const [viewport, setViewport] = useState<DOMRect | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -68,6 +73,9 @@ export default function Lightbox({
 
   const currentImage = images[index];
   const currentPath = currentImage?.path;
+  const pinnedIndex = pinnedImageId ? images.findIndex((image) => image.imageId === pinnedImageId) : -1;
+  const pinned = pinnedIndex >= 0 && pinnedIndex !== index ? images[pinnedIndex] : undefined;
+  const stripStart = Math.max(0, Math.min(index - 4, images.length - 9));
   const currentPathRef = useRef(currentPath);
   currentPathRef.current = currentPath;
   const imageEpoch = useRef(0);
@@ -88,7 +96,7 @@ export default function Lightbox({
         )
       : 1;
   const sourceTransform =
-    sourceRect && viewport && !reducedMotion
+    sourceRect && viewport && !reducedMotion && !pinned
       ? {
           opacity: 1,
           x:
@@ -156,17 +164,30 @@ export default function Lightbox({
     setPan({ x: 0, y: 0 });
   }, []);
 
-  const goPrev = useCallback(() => {
-    if (!images.length) return;
-    setIndex(index > 0 ? index - 1 : images.length - 1);
+  const selectImage = useCallback((next: number) => {
+    if (!images[next]) return;
+    if (pinnedImageId && images[next].imageId === pinnedImageId && currentImage) setPinnedImageId(currentImage.imageId);
+    setIndex(next);
     resetView();
-  }, [index, images.length, resetView]);
+  }, [currentImage, images, pinnedImageId, resetView]);
+
+  const goPrev = useCallback(() => {
+    selectImage(index > 0 ? index - 1 : images.length - 1);
+  }, [index, images.length, selectImage]);
 
   const goNext = useCallback(() => {
-    if (!images.length) return;
-    setIndex(index < images.length - 1 ? index + 1 : 0);
+    selectImage(index < images.length - 1 ? index + 1 : 0);
+  }, [index, images.length, selectImage]);
+
+  const toggleComparison = () => {
+    if (pinned) {
+      setPinnedImageId(null);
+    } else if (currentImage && images.length > 1) {
+      setPinnedImageId(currentImage.imageId);
+      setIndex((index + 1) % images.length);
+    }
     resetView();
-  }, [index, images.length, resetView]);
+  };
 
   const toggleZoom = useCallback(() => {
     if (zoom === 1) setZoom(2);
@@ -243,7 +264,8 @@ export default function Lightbox({
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.2, ease: transitionEase }}
-      className="fixed inset-0 z-50 flex max-h-none flex-col bg-[#111318] text-white outline-none"
+      className="proof-viewer fixed inset-0 z-50 max-h-none outline-none"
+      data-filmstrip={images.length > 1 || undefined}
       style={{ maxHeight: "none" }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -255,22 +277,77 @@ export default function Lightbox({
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: -12 }}
         transition={{ duration: 0.2, ease: transitionEase }}
-        className="relative flex items-center justify-between px-4 py-3"
+        className="proof-viewer-header"
       >
+        <span className="inline-flex items-center gap-2 font-semibold"><ImageIcon size={16} aria-hidden />{t("lightbox.preview")}</span>
+        <span className="proof-index">{index + 1} / {images.length}</span>
+      {/* Navigation arrows */}
+      {images.length > 1 && (
+        <>
+          <motion.button
+            initial={{ opacity: 0, x: -12 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -12 }}
+            transition={{ duration: 0.2, ease: transitionEase }}
+            onClick={goPrev}
+            aria-label={t("studio.previousImage", {
+              defaultValue: "Previous image",
+            })}
+            title={t("studio.previousImage", {
+              defaultValue: "Previous image",
+            })}
+            className="proof-tool"
+          >
+            <ChevronLeft size={20} />
+          </motion.button>
+          <motion.button
+            initial={{ opacity: 0, x: 12 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: 12 }}
+            transition={{ duration: 0.2, ease: transitionEase }}
+            onClick={goNext}
+            aria-label={t("studio.nextImage", { defaultValue: "Next image" })}
+            title={t("studio.nextImage", { defaultValue: "Next image" })}
+            className="proof-tool"
+          >
+            <ChevronRight size={20} />
+          </motion.button>
+        </>
+      )}
+
+        {images.length > 1 && <IconButton
+          type="button"
+          className="proof-compare-toggle"
+          onClick={toggleComparison}
+          aria-pressed={!!pinned}
+          icon={Columns2}
+          label={t("studio.compareImages")}
+        />}
         <button
+          type="button"
           onClick={onClose}
           aria-label={t("update.close")}
-          className="flex h-8 w-8 items-center justify-center rounded-[8px] text-white/70 hover:bg-white/10 hover:text-white transition-colors"
+          title={t("update.close")}
+          className="proof-close"
         >
           <X size={18} />
         </button>
-        <span className="text-body-sm text-white/80">
-          {index + 1} / {images.length}
-        </span>
-        <div className="w-8" />
       </motion.div>
 
-      {/* Image area */}
+      {/* Both panes share magnification and pan for detail comparison. */}
+      <div className={`proof-panes ${pinned ? "is-comparing" : ""}`}>
+      {pinned && <div className="proof-pinned">
+        <img key={pinned.path} src={toAssetUrl(pinned.path)} alt={t("lightbox.preview") + " " + (pinnedIndex + 1)}
+          draggable={false} onDoubleClick={toggleZoom}
+          onWheel={handleWheel} onMouseDown={handleMouseDown} onMouseMove={handleMouseMove} onMouseUp={handleMouseUp} onMouseLeave={handleMouseUp}
+          style={{ transform: `scale(${zoom}) translate(${pan.x / zoom}px, ${pan.y / zoom}px)` }}
+          onError={event => {
+            if (pinned.thumbnailPath && event.currentTarget.getAttribute("src") !== toAssetUrl(pinned.thumbnailPath)) {
+              event.currentTarget.src = toAssetUrl(pinned.thumbnailPath);
+            }
+          }} />
+        <span className="proof-pane-index">{pinnedIndex + 1}</span>
+      </div>}
       <div
         ref={containerRef}
         data-testid="image-preview-viewport"
@@ -301,7 +378,7 @@ export default function Lightbox({
                   aria-hidden="true"
                   src={toAssetUrl(currentImage.thumbnailPath)}
                   alt=""
-                  className="absolute max-h-full max-w-full object-contain"
+                  className="proof-current-image absolute max-h-full max-w-full object-contain"
                   onClick={(event) => event.stopPropagation()}
                   onDoubleClick={toggleZoom}
                   style={{
@@ -312,7 +389,7 @@ export default function Lightbox({
               <img
                 src={toAssetUrl(currentPath)}
                 alt={t("lightbox.preview")}
-                className="max-h-full max-w-full origin-center object-contain select-none will-change-transform"
+                className="proof-current-image max-h-full max-w-full origin-center object-contain select-none will-change-transform"
                 style={{
                   opacity:
                     readyPath === currentPath || !currentImage.thumbnailPath
@@ -340,56 +417,47 @@ export default function Lightbox({
             </motion.div>
           )}
         </AnimatePresence>
+        {pinned && <span className="proof-pane-index">{index + 1}</span>}
+      </div>
       </div>
 
-      {/* Navigation arrows */}
-      {images.length > 1 && (
-        <>
-          <motion.button
-            initial={{ opacity: 0, x: -12 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -12 }}
-            transition={{ duration: 0.2, ease: transitionEase }}
-            onClick={goPrev}
-            aria-label={t("studio.previousImage", {
-              defaultValue: "Previous image",
-            })}
-            className="absolute left-4 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-black/40 text-white/70 hover:bg-black/60 hover:text-white transition-colors"
-          >
-            <ChevronLeft size={20} />
-          </motion.button>
-          <motion.button
-            initial={{ opacity: 0, x: 12 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: 12 }}
-            transition={{ duration: 0.2, ease: transitionEase }}
-            onClick={goNext}
-            aria-label={t("studio.nextImage", { defaultValue: "Next image" })}
-            className="absolute right-4 top-1/2 -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-black/40 text-white/70 hover:bg-black/60 hover:text-white transition-colors"
-          >
-            <ChevronRight size={20} />
-          </motion.button>
-        </>
-      )}
-
       {actionError && (
-        <p role="alert" className="px-5 text-center text-sm text-red-200">
+        <p role="alert" className="proof-feedback is-error">
           {actionError}
         </p>
       )}
       {copied && !actionError && (
-        <p role="status" className="px-5 text-center text-sm text-white">
+        <p role="status" className="proof-feedback">
           {t("studio.copied", { defaultValue: "Copied" })}
         </p>
       )}
+      {images.length > 1 && <div className="proof-strip" role="group" aria-label={t("lightbox.preview")}>
+        {images.slice(stripStart, stripStart + 9).map((image, offset) => {
+          const position = stripStart + offset;
+          return <div className="proof-strip-item" key={image.imageId || image.path}>
+            <button
+              type="button"
+              onClick={() => selectImage(position)}
+              aria-pressed={position === index}
+              aria-label={t("studio.openImage", { number: position + 1 })}
+              title={t("studio.openImage", { number: position + 1 })}
+              data-pinned={pinned?.imageId === image.imageId || undefined}
+            >
+              <img src={toAssetUrl(image.thumbnailPath || image.path)} alt="" loading="lazy" />
+            </button>
+            <span aria-hidden="true">{position + 1}</span>
+          </div>;
+        })}
+      </div>}
       {/* Toolbar */}
       <motion.div
         initial={{ opacity: 0, y: 18 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: 14 }}
         transition={{ duration: 0.22, ease: transitionEase }}
-        className="relative flex items-center justify-center gap-1 px-4 py-3"
+        className="proof-viewer-tools"
       >
+        <span className="text-xs tabular-nums">{Math.round(zoom * 100)}%</span>
         {[
           {
             icon: ZoomIn,
@@ -432,7 +500,8 @@ export default function Lightbox({
             onClick={onClick}
             title={label}
             aria-label={label}
-            className="flex h-9 w-9 items-center justify-center rounded-[8px] text-white/80 hover:bg-white/10 hover:text-white transition-colors"
+            disabled={(Icon === ZoomIn && zoom >= MAX_ZOOM) || (Icon === ZoomOut && zoom <= MIN_ZOOM)}
+            className={Icon === Wand2 ? "proof-edit" : "proof-tool"}
           >
             <Icon size={16} strokeWidth={1.8} />
           </button>
@@ -441,7 +510,7 @@ export default function Lightbox({
           <div className="flex h-9 w-9 items-center justify-center">
             <FavoriteButton
               imageId={currentImage.imageId}
-              className="h-9 w-9 text-white/80 hover:bg-white/10 hover:text-white"
+              className="h-9 w-9 text-muted hover:bg-subtle hover:text-foreground"
               size={16}
               onClick={() => setShowFolderSelector(true)}
             />

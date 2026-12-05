@@ -1,5 +1,7 @@
+import { Sparkles, Undo2, X } from "lucide-react";
+import { IconButton } from "../common/IconButton";
 import { motion } from "framer-motion";
-import { Sparkles, X } from "lucide-react";
+
 import { useRef } from "react";
 import { useDialogFocus } from "../../hooks/useDialogFocus";
 import { useTranslation } from "react-i18next";
@@ -35,7 +37,7 @@ export default function OptimizePromptModal({
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       transition={{ duration: 0.2 }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 px-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center studio-modal-backdrop px-4"
       onClick={(e) => {
         if (e.target === overlayRef.current) onKeepOriginal();
       }}
@@ -48,7 +50,7 @@ export default function OptimizePromptModal({
         exit={{ opacity: 0, scale: 0.95, y: 12 }}
         transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
         onClick={(e) => e.stopPropagation()}
-        className="studio-floating-panel w-full max-w-[640px] overflow-hidden rounded-[12px] border border-border-subtle shadow-float"
+        className="studio-floating-panel studio-dialog w-full max-w-[720px] rounded-xl"
         role="dialog"
         aria-modal="true"
         aria-label={t("generate.llm.modalTitle")}
@@ -63,42 +65,41 @@ export default function OptimizePromptModal({
               {t("generate.llm.modalTitle")}
             </h2>
           </div>
-          <button
+          <IconButton
+            icon={X}
+            label={t("favorites.cancel")}
             onClick={onKeepOriginal}
-            aria-label={t("favorites.cancel")}
-            className="flex h-7 w-7 items-center justify-center rounded-[8px] text-muted transition-colors hover:bg-subtle hover:text-foreground"
-          >
-            <X size={15} />
-          </button>
+            className="focus-ring flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-subtle hover:text-foreground"
+          />
         </div>
 
         {/* Two-column comparison */}
-        <div className="grid grid-cols-2 gap-4 p-5">
+        <div className="grid gap-4 p-5 sm:grid-cols-[minmax(0,0.78fr)_minmax(0,1.22fr)]">
           {/* Original */}
           <div className="flex flex-col gap-2">
-            <span className="text-xs font-semibold uppercase tracking-[0.06em] text-muted">
+            <span className="text-body-sm font-semibold text-muted">
               {t("generate.llm.original")}
             </span>
             <textarea
               aria-label={t("generate.llm.original")}
               readOnly
               value={originalPrompt}
-              rows={6}
-              className="w-full resize-none rounded-[10px] border border-border-subtle bg-subtle/30 px-3.5 py-3 text-body-sm leading-[1.6] text-foreground placeholder:text-muted focus:outline-none"
+              rows={8}
+              className="focus-ring w-full resize-y rounded-md border-l-2 border-border bg-subtle px-3 py-2 text-body-sm leading-relaxed text-muted"
             />
           </div>
 
           {/* Optimized */}
           <div className="flex flex-col gap-2">
-            <span className="text-xs font-semibold uppercase tracking-[0.06em] text-primary">
+            <span className="text-body-sm font-semibold text-primary">
               {t("generate.llm.optimized")}
             </span>
             <textarea
               aria-label={t("generate.llm.optimized")}
               value={optimizedPrompt}
               onChange={(e) => onOptimizedChange(e.target.value)}
-              rows={6}
-              className="w-full resize-none rounded-[10px] border border-primary/25 bg-surface px-3.5 py-3 text-body-sm leading-[1.6] text-foreground placeholder:text-muted transition-all duration-200 focus:border-primary/40 focus:shadow-[0_0_0_3px_rgba(79,106,255,0.08)] focus:outline-none"
+              rows={8}
+              className="studio-input focus-ring w-full resize-y rounded-lg px-3 py-2 text-body-sm leading-relaxed"
             />
           </div>
         </div>
@@ -106,19 +107,22 @@ export default function OptimizePromptModal({
         {/* Footer */}
         <div className="flex items-center justify-end gap-2 border-t border-border-subtle px-5 py-4">
           <motion.button
+            aria-label={t("generate.llm.keepOriginal")}
+            title={t("generate.llm.keepOriginal")}
             onClick={onKeepOriginal}
             whileTap={{ scale: 0.97 }}
-            className="flex h-[34px] items-center justify-center gap-1.5 rounded-[9px] border border-border-subtle bg-surface px-4 text-xs font-medium text-muted transition-all hover:border-border hover:text-foreground"
+            className="studio-control focus-ring inline-flex min-h-9 items-center justify-center gap-2 rounded-lg px-4 text-body-sm font-medium"
           >
-            {t("generate.llm.keepOriginal")}
+            <Undo2 size={17} aria-hidden="true" />
           </motion.button>
           <motion.button
+            aria-label={t("generate.llm.useOptimized")}
+            title={t("generate.llm.useOptimized")}
             onClick={onUseOptimized}
             whileTap={{ scale: 0.97 }}
-            className="flex h-[34px] items-center justify-center gap-1.5 rounded-[9px] gradient-primary px-4 text-xs font-semibold text-white shadow-[0_2px_8px_rgba(79,106,255,0.25)] transition-shadow hover:shadow-[0_4px_12px_rgba(79,106,255,0.35)]"
+            className="studio-control-primary focus-ring inline-flex min-h-9 items-center justify-center gap-2 rounded-lg px-4 text-body-sm font-medium"
           >
-            <Sparkles size={13} />
-            {t("generate.llm.useOptimized")}
+            <Sparkles size={17} aria-hidden="true" />
           </motion.button>
         </div>
       </motion.div>

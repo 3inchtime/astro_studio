@@ -131,10 +131,21 @@ def main():
             env.pop("TAURI_CONFIG", None)
             if sys.platform == "win32":
                 env["WEBVIEW2_USER_DATA_FOLDER"] = str(folder / "webview")
-            options = {"entryPoints": ["scripts/promo-smoke/webview.tsx"], "bundle": True,
-                       "jsx": "automatic", "target": "es2022", "outfile": str(folder / "smoke.js"),
-                       "define": {"process.env.NODE_ENV": '"production"'}}
-            subprocess.run(["node", "-e", "require('esbuild').buildSync(JSON.parse(process.argv[1]))",
+            # The live UI loads its locales with Vite's import.meta.glob transform.
+            options = {
+                "configFile": False,
+                "logLevel": "warn",
+                "define": {"process.env.NODE_ENV": '"production"'},
+                "build": {
+                    "outDir": str(folder), "emptyOutDir": False, "target": "es2022",
+                    "lib": {"entry": "scripts/promo-smoke/webview.tsx",
+                            "name": "AstroSmoke", "formats": ["iife"],
+                            "cssFileName": "smoke"},
+                },
+            }
+            subprocess.run(["node", "--input-type=module", "-e",
+                            "import {build} from 'vite'; const config=JSON.parse(process.argv[1]); "
+                            "config.build.lib.fileName=()=>'smoke.js'; await build(config);",
                             json.dumps(options)], check=True)
             subprocess.run(["cargo", "build", "--manifest-path", str(MANIFEST), "--bin", "astro-studio"],
                            check=True, env=env)

@@ -114,7 +114,7 @@ describe("GenerationComposer workbench", () => {
       .getByLabelText("generate.qualityLabel")
       .closest("details");
     expect(details).not.toHaveAttribute("open");
-    expect(details?.querySelector("summary")).toHaveTextContent(
+    expect(details?.querySelector("summary")).toHaveAccessibleName(
       "Advanced settings",
     );
     expect(screen.getByRole("textbox")).not.toHaveClass("pr-[190px]");
@@ -129,11 +129,11 @@ describe("GenerationComposer workbench", () => {
     const { rerender, unmount } = render(<GenerationComposer {...config} />);
     const model = screen.getByLabelText("generate.modelLabel");
     expect(target).toContainElement(model);
-    const details = screen.getByText("Advanced settings").closest("details")!;
+    const details = screen.getByLabelText("Advanced settings").closest("details")!;
     details.open = true;
     rerender(<GenerationComposer {...config} prompt="Changed draft" />);
     expect(screen.getByRole("textbox")).toHaveValue("Changed draft");
-    expect(screen.getByText("Advanced settings").closest("details")).toBe(details);
+    expect(screen.getByLabelText("Advanced settings").closest("details")).toBe(details);
     expect(details.open).toBe(true);
     expect(screen.getByTestId("generation-command-surface")).not.toContainElement(model);
     unmount(); target.remove();
@@ -191,7 +191,7 @@ it("keeps one recoverable error outside the capped composer so the draft remains
 it("uses the restored Agent dropdown choice for optimization while thinking", async () => {
   llmState.configs = [{id:"first",name:"First",enabled:true,capability:"text"},{id:"second",name:"Second",enabled:true,capability:"text"}];
   render(<GenerationComposer {...props({composerMode:"deep-thinking",promptAgentConfigId:"second"})}/>);
-  expect(screen.getByRole("button", {name:"Second"})).toBeInTheDocument();
+  expect(screen.getByRole("combobox", { name: "generate.llm.selectLlm" })).toHaveValue("second");
   fireEvent.click(screen.getByRole("button", {name:"generate.llm.optimize"}));
   await waitFor(()=>expect(llmState.optimize).toHaveBeenCalledWith({prompt:"A quiet mountain lake",configId:"second",imagePaths:undefined}));
 });

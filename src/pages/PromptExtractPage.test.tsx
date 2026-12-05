@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import PromptExtractPage from "./PromptExtractPage";
@@ -49,6 +49,8 @@ vi.mock("react-i18next", () => ({
         "extract.historyTitle": "History",
         "extract.historyHint": "Recent extractions",
         "extract.historyEmpty": "No extraction history yet",
+        "extract.historyFailed": "Could not load extraction history.",
+        "generate.retry": "Retry",
         "extract.noImageSelected": "Select an image first",
         "extract.noMultimodalConfig":
           "Enable a multimodal LLM in settings first",
@@ -322,6 +324,34 @@ describe("PromptExtractPage", () => {
         activateConversationId: "conversation-new-1",
       },
     });
+  });
+
+  it("keeps a restored history entry when the previous image finishes extracting", async () => {
+    let finish!: (value: { prompt: string }) => void;
+    extractPromptFromImage.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    render(<PromptExtractPage />, { wrapper: TestWrapper });
+
+    fireEvent.click(await screen.findByRole("button", { name: "soft daylight portrait" }));
+    fireEvent.click(screen.getByRole("button", { name: "Extract prompt" }));
+    await waitFor(() => expect(extractPromptFromImage).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "editorial street fashion" }));
+    await act(async () => { finish({ prompt: "result for previous image" }); });
+
+    expect(screen.getByRole("textbox", { name: "Prompt" })).toHaveValue("editorial street fashion");
+  });
+
+  it("keeps the transcript editable and restores history after a failed read", async () => {
+    getPromptExtractions.mockRejectedValueOnce(new Error("History is unavailable"));
+    render(<PromptExtractPage />, { wrapper: TestWrapper });
+
+    const transcript = screen.getByRole("textbox", { name: "Prompt" });
+    fireEvent.change(transcript, { target: { value: "my current draft" } });
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load extraction history.");
+    expect(screen.queryByText("No extraction history yet")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByRole("button", { name: "soft daylight portrait" })).toBeInTheDocument();
+    expect(transcript).toHaveValue("my current draft");
   });
 
   it("renders extraction history in its own card and restores a selected record into the editor", async () => {

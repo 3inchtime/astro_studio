@@ -1,5 +1,6 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as api from "../../lib/api";
+import { getDesignLlmSelection, type DesignLlmRole } from "./commands";
 import type { LlmConfig } from "../../types";
 
 // ── LLM configs ───────────────────────────────────────────────────────────────
@@ -9,6 +10,13 @@ export function useLlmConfigsQuery() {
     queryKey: ["llm-configs"],
     queryFn: api.getLlmConfigs,
     staleTime: Infinity,
+  });
+}
+
+export function designLlmSelectionQuery(role: DesignLlmRole) {
+  return queryOptions({
+    queryKey: ["settings", "design-llm", role],
+    queryFn: () => getDesignLlmSelection(role),
   });
 }
 

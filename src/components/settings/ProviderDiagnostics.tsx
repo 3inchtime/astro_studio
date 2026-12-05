@@ -1,7 +1,9 @@
+import { Activity, Check, CircleHelp, ImagePlay, ImagePlus, Loader2, MessageSquare, X } from "lucide-react";
+import { IconButton } from "../common/IconButton";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Check, CircleHelp, Loader2, X } from "lucide-react";
+
 import type { ImageModel, ModelProviderProfile } from "../../types";
 import type {
   ProviderDiagnosticResult,
@@ -164,26 +166,22 @@ export function ProviderDiagnostics({
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
+        <IconButton
+          icon={busy === "diagnose" ? Loader2 : Activity}
+          label={
+            busy === "diagnose" ? text("checking", "Checking…") : text("diagnose", "Diagnose connection")
+          }
           className={buttonClass}
           disabled={dirty || !!busy}
           onClick={() => void run("diagnose")}
-        >
-          {busy === "diagnose"
-            ? text("checking", "Checking…")
-            : text("diagnose", "Diagnose connection")}
-        </button>
-        <button
-          type="button"
+        />
+        <IconButton
+          icon={busy === "plan" ? Loader2 : ImagePlus}
+          label={busy === "plan" ? text("preparing", "Preparing…") : text("smoke", "Test one image…")}
           className={buttonClass}
           disabled={dirty || !!busy}
           onClick={() => void run("plan")}
-        >
-          {busy === "plan"
-            ? text("preparing", "Preparing…")
-            : text("smoke", "Test one image…")}
-        </button>
+        />
       </div>
       {dirty && (
         <p className="text-xs text-muted">
@@ -229,10 +227,12 @@ export function ProviderDiagnostics({
       )}
       {conversationId && (
         <Link
-          className="focus-ring inline-block text-xs text-primary underline underline-offset-4"
+          aria-label={text("openConversation", "Open test conversation")}
+          title={text("openConversation", "Open test conversation")}
+          className="studio-icon-button focus-ring text-primary hover:bg-subtle"
           to={`/projects/default/chat/${conversationId}`}
         >
-          {text("openConversation", "Open test conversation")}
+          <MessageSquare size={17} aria-hidden="true" />
         </Link>
       )}
       {plan && (
@@ -304,33 +304,24 @@ export function ProviderDiagnostics({
               )}
             </p>
             <div className="mt-5 flex flex-wrap justify-end gap-2">
-              <button
-                type="button"
+              <IconButton
+                icon={X}
+                label={text("cancel", "Cancel")}
                 className={buttonClass}
                 disabled={busy === "generate"}
                 onClick={closePlan}
-              >
-                {text("cancel", "Cancel")}
-              </button>
-              <button
-                type="button"
+              />
+              <IconButton
+                icon={busy === "generate" ? Loader2 : ImagePlay}
+                label={
+                  busy === "generate"
+                    ? text("generating", "Generating…")
+                    : text("confirm", "Generate one test image")
+                }
                 className={buttonClass}
                 disabled={busy === "generate"}
                 onClick={() => void generate()}
-              >
-                {busy === "generate" ? (
-                  <span className="flex items-center gap-2">
-                    <Loader2
-                      size={14}
-                      aria-hidden
-                      className="animate-spin motion-reduce:animate-none"
-                    />
-                    {text("generating", "Generating…")}
-                  </span>
-                ) : (
-                  text("confirm", "Generate one test image")
-                )}
-              </button>
+              />
             </div>
           </div>
         </div>

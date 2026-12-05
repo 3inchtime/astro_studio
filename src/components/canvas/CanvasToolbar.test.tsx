@@ -51,11 +51,12 @@ describe("canvas tool panel", () => {
       screen.getByRole("button", { name: "canvas.tool.select" }),
     ).toHaveAttribute("aria-pressed", "true");
   });
-  it("names Fit frame visibly and only changes view after an explicit action", () => {
+  it("labels the Fit frame icon and only changes view after an explicit action", () => {
     props.onFitFrame.mockClear();
     render(<CanvasToolbar {...props} />);
     const fit = screen.getByRole("button", { name: "canvas.fitFrame" });
-    expect(fit).toHaveTextContent("canvas.fitFrame");
+    expect(fit).toHaveAttribute("title", "canvas.fitFrame");
+    expect(fit.textContent).toBe("");
     expect(props.onFitFrame).not.toHaveBeenCalled();
     fireEvent.click(fit);
     expect(props.onFitFrame).toHaveBeenCalledTimes(1);
@@ -69,4 +70,18 @@ describe("canvas tool panel", () => {
     );
     expect(align).toHaveBeenCalledWith("left");
   });
+});
+
+it("returns keyboard focus to zoom options when its menu is dismissed", () => {
+  render(<CanvasToolbar {...props} />);
+  const zoom = screen.getByRole("button", { name: "canvas.zoomOptions" });
+  fireEvent.click(zoom);
+  const fit = screen.getByRole("menuitem", { name: "canvas.fitFrame" });
+  expect(fit).toHaveFocus();
+  fireEvent.keyDown(fit, { key: "ArrowDown" });
+  const selection = screen.getByRole("menuitem", { name: "canvas.fitSelection" });
+  expect(selection).toHaveFocus();
+  fireEvent.keyDown(selection, { key: "Escape" });
+  expect(screen.queryByRole("menu")).toBeNull();
+  expect(zoom).toHaveFocus();
 });

@@ -58,5 +58,7 @@
   "version": "Version",
   "softness": "Douceur du pinceau",
   "previewMask": "Aperçu du détourage",
-  "unavailable": "Indisponible"
+  "unavailable": "Indisponible",
+  "choosePhoto": "Choisir une photo",
+  "openCamera": "Ouvrir la caméra"
 }

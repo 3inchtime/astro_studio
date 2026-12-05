@@ -1,6 +1,8 @@
+import { ScanEye, ChevronDown, ChevronUp, ImagePlay, MessageSquareMore, Pencil, RefreshCw, RotateCcw, SlidersHorizontal, Sparkles, Star } from "lucide-react";
+import { IconButton } from "../common/IconButton";
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Pencil, RotateCcw, Sparkles, Star } from "lucide-react";
+
 import { formatLocalDateTime } from "../../lib/utils";
 import { toAssetUrl } from "../../lib/api";
 import type { Message, MessageImage, PromptAgentMessage } from "../../types";
@@ -74,7 +76,15 @@ export default function MessageBubble({
               agentMessage.visual_context.text_only
                 ? <p className="mt-2 text-body-sm text-muted">{t("promptVision.textOnly")}</p>
                 : <details className="mt-3 border-t border-border-subtle pt-2 text-body-sm text-muted">
-                    <summary className="focus-ring cursor-pointer rounded-sm">{t("promptVision.summary", { count: agentMessage.visual_context.image_hashes.length })}</summary>
+                    <summary
+                      aria-label={t("promptVision.summary", {
+                        count: agentMessage.visual_context.image_hashes.length,
+                      })}
+                      title={t("promptVision.summary", { count: agentMessage.visual_context.image_hashes.length })}
+                      className="studio-icon-button focus-ring inline-flex cursor-pointer list-none items-center justify-center rounded-lg [&::-webkit-details-marker]:hidden"
+                    >
+                      <ScanEye size={17} aria-hidden="true" />
+                    </summary>
                     <div className="mt-2 space-y-3">
                       {agentMessage.visual_context.source_image_indices?.length ? <p>{t("promptVision.sourcePositions", { positions: agentMessage.visual_context.source_image_indices.join(", ") })}</p> : null}
                       {(["observations", "preserve", "changes"] as const).map((field) => agentMessage.visual_context?.[field].length ? <div key={field}>
@@ -105,35 +115,32 @@ export default function MessageBubble({
             {agentMessage.content}
           </p>
           {agentMessage.draft_prompt && agentMessage.ready_to_generate && (
-            <div className="mt-3 rounded-md border border-border/70 bg-surface/80 p-3">
-              <p className="text-xs font-semibold uppercase text-muted">
+            <div className="proof-agent-draft">
+              <p className="text-xs font-semibold text-muted">
                 {t("generate.agent.finalPrompt")}
               </p>
               <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-foreground">
                 {agentMessage.draft_prompt}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
-                <button
-                  type="button"
+                <IconButton
+                  icon={ImagePlay}
+                  label={t("generate.agent.acceptAndGenerate")}
                   className="rounded-md bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground"
                   onClick={() => onAcceptAgentDraft?.(agentMessage)}
-                >
-                  {t("generate.agent.acceptAndGenerate")}
-                </button>
-                <button
-                  type="button"
+                />
+                <IconButton
+                  icon={MessageSquareMore}
+                  label={t("generate.agent.continueRefining")}
                   className="rounded-md border border-border/70 px-3 py-1.5 text-xs font-medium text-foreground"
                   onClick={() => onContinueAgentDraft?.(agentMessage)}
-                >
-                  {t("generate.agent.continueRefining")}
-                </button>
-                <button
-                  type="button"
+                />
+                <IconButton
+                  icon={Pencil}
+                  label={t("generate.agent.editManually")}
                   className="rounded-md border border-border/70 px-3 py-1.5 text-xs font-medium text-foreground"
                   onClick={() => onEditAgentDraft?.(agentMessage)}
-                >
-                  {t("generate.agent.editManually")}
-                </button>
+                />
               </div>
             </div>
           )}
@@ -153,8 +160,8 @@ export default function MessageBubble({
         data-message-role="user"
         className="flex justify-start"
       >
-        <div className="group w-full min-w-0 bg-transparent text-foreground selection:bg-primary/15">
-          <div className="mb-1 flex min-h-8 items-center gap-3">
+        <div className="proof-prompt-record group w-full min-w-0 bg-transparent text-foreground selection:bg-primary/15">
+          <div className="proof-prompt-heading mb-1 flex min-h-8 items-center gap-3">
             <span className="text-xs font-medium text-foreground">
               {t("studio.prompt", { defaultValue: "Prompt" })}
             </span>
@@ -212,23 +219,15 @@ export default function MessageBubble({
             {message.content}
           </p>
           {promptIsLong && (
-            <button
-              type="button"
+            <IconButton
+              icon={promptExpanded ? ChevronUp : ChevronDown}
+              label={t(promptExpanded ? "studio.collapsePrompt" : "studio.expandPrompt", {
+                defaultValue: promptExpanded ? "Show less" : "Show full prompt",
+              })}
               aria-expanded={promptExpanded}
               onClick={() => setPromptExpanded(!promptExpanded)}
               className="focus-ring mt-2 min-h-8 rounded-lg text-xs font-medium text-primary"
-            >
-              {t(
-                promptExpanded
-                  ? "studio.collapsePrompt"
-                  : "studio.expandPrompt",
-                {
-                  defaultValue: promptExpanded
-                    ? "Show less"
-                    : "Show full prompt",
-                },
-              )}
-            </button>
+            />
           )}
           {hasSourceImages && (
             <div className="mt-3 flex flex-wrap gap-2">
@@ -266,27 +265,6 @@ export default function MessageBubble({
       className="flex items-start justify-start gap-3"
     >
       <div className="min-w-0 w-full">
-        {message.generationId &&
-          message.status !== "processing" &&
-          onReuseRecipe && (
-            <div className="mb-2 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => onReuseRecipe(message.generationId!, "edit")}
-                className="studio-control focus-ring min-h-8 rounded-lg px-3 text-xs"
-              >
-                {t("recipe.useParameters")}
-              </button>
-              <button
-                type="button"
-                onClick={() => onReuseRecipe(message.generationId!, "generate")}
-                className="studio-control focus-ring min-h-8 rounded-lg px-3 text-xs"
-              >
-                {t("recipe.regenerate")}
-              </button>
-            </div>
-          )}
-
         <AnimatePresence initial={false}>
           {message.status === "processing" && (
             <motion.div
@@ -377,17 +355,36 @@ export default function MessageBubble({
                 {message.error || t("generate.generationFailed")}
               </motion.div>
               {message.retryRequest && onRetry && (
-                <button
+                <IconButton
+                  icon={RotateCcw}
+                  label={t("generate.retry")}
                   onClick={() => onRetry(message)}
                   className="studio-control focus-ring mt-3 inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium hover:studio-control-hover"
-                >
-                  <RotateCcw size={13} />
-                  {t("generate.retry")}
-                </button>
+                />
               )}
             </div>
           )}
         </AnimatePresence>
+        {message.generationId &&
+          message.status !== "processing" &&
+          onReuseRecipe && (
+            <div className="mt-3 flex flex-wrap justify-center gap-2">
+              <IconButton
+                icon={SlidersHorizontal}
+                label={t("recipe.useParameters")}
+                onClick={() => onReuseRecipe(message.generationId!, "edit")}
+                className="studio-control focus-ring min-h-8 rounded-lg px-3 text-xs"
+              />
+              <IconButton
+                icon={RefreshCw}
+                label={t("recipe.regenerate")}
+                onClick={() => onReuseRecipe(message.generationId!, "generate")}
+                className="studio-control focus-ring min-h-8 rounded-lg px-3 text-xs"
+              />
+            </div>
+          )}
+
+
       </div>
     </motion.div>
   );

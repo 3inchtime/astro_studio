@@ -25,7 +25,7 @@ it("offers GIF controls while hiding unsupported streaming and masks", () => {
   expect(
     screen.queryByLabelText("generate.advanced.stream"),
   ).not.toBeInTheDocument();
-  expect(screen.queryByText("generate.advanced.mask")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "generate.advanced.mask" })).not.toBeInTheDocument();
 });
 it("keeps SVG author selection optional and enables reasoning only with an author", () => {
   const onChange = vi.fn();
@@ -56,7 +56,7 @@ it("replaces a mask with a picked markup rather than combining overlays", async 
       editing
     />,
   );
-  fireEvent.click(screen.getByText("generate.advanced.markup"));
+  fireEvent.click(screen.getByRole("button", { name: "generate.advanced.markup" }));
   await vi.waitFor(() =>
     expect(onChange).toHaveBeenCalledWith({
       markupPath: "/tmp/markup.png",

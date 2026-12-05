@@ -58,5 +58,7 @@
   "version": "バージョン",
   "softness": "ブラシのぼかし",
   "previewMask": "切り抜きをプレビュー",
-  "unavailable": "利用できません"
+  "unavailable": "利用できません",
+  "choosePhoto": "写真を選ぶ",
+  "openCamera": "カメラを開く"
 }

@@ -1,3 +1,6 @@
+import { IconButton } from "../common/IconButton";
+import { Ratio } from "lucide-react";
+import "./proof-stage.css";
 import CanvasTextRotationHandle from "./CanvasTextRotationHandle";
 import { drawCanvasText, fitCanvasText, layoutCanvasText, normalizeTextStyle } from "../../lib/canvas/text";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -103,8 +106,10 @@ interface LoadedImageMap {
   [path: string]: HTMLImageElement;
 }
 
-const CANVAS_WORLD_SIZE = 6000;
 const ZERO_SELECTION_DELTA = { dx: 0, dy: 0 };
+// These controls sit on arbitrary artwork. A light halo keeps their dark edges legible.
+const selectionInk = "#383c40";
+const selectionHalo = { shadowColor: "#fff", shadowBlur: 2, shadowOpacity: 1 };
 
 export default function CanvasStage({
   content,
@@ -341,15 +346,6 @@ export default function CanvasStage({
   const marqueeScreenRect = marqueeRect
     ? canvasRectToScreenRect(marqueeRect, content.viewport)
     : null;
-  const backgroundGrid = [];
-  for (
-    let position = -CANVAS_WORLD_SIZE;
-    position <= CANVAS_WORLD_SIZE;
-    position += 128
-  ) {
-    backgroundGrid.push(position);
-  }
-
   function getCanvasPoint() {
     const pointer = stageRef.current?.getPointerPosition();
     if (!pointer) {
@@ -802,15 +798,15 @@ export default function CanvasStage({
         });
       }}
     >
-      <div className="absolute inset-0 bg-canvas" />
+      <div className="canvas-pasteboard absolute inset-0" style={{ backgroundPosition: `${content.viewport.x}px ${content.viewport.y}px` }} />
       <div
         data-testid="canvas-artboard"
         aria-hidden="true"
-        className="pointer-events-none absolute bg-white shadow-[0_3px_16px_rgba(0,0,0,0.08)] dark:bg-[#232427]"
+        className="canvas-proof-frame pointer-events-none absolute"
         style={{ left: frameRect.x, top: frameRect.y, width: frameRect.width, height: frameRect.height }}
       />
       {content.layers.every((layer) => layer.objects.length === 0) && (
-        <div className="pointer-events-none absolute left-20 top-4 z-10 max-w-[calc(100%-240px)] line-clamp-2 text-xs text-muted">
+        <div className="pointer-events-none absolute inset-x-20 top-4 z-10 mx-auto w-fit max-w-[34rem] rounded-md bg-surface/95 px-3 py-1.5 text-center text-xs leading-5 text-muted">
           {t("canvas.emptyStateHint")}
         </div>
       )}
@@ -842,36 +838,7 @@ export default function CanvasStage({
         }}
         className="relative z-0"
       >
-        <Layer listening={false}>
-          {backgroundGrid.map((position) => (
-            <Line
-              key={`v-${position}`}
-              points={[
-                position * content.viewport.scale + content.viewport.x,
-                -CANVAS_WORLD_SIZE * content.viewport.scale +
-                  content.viewport.y,
-                position * content.viewport.scale + content.viewport.x,
-                CANVAS_WORLD_SIZE * content.viewport.scale + content.viewport.y,
-              ]}
-              stroke="rgba(128,128,128,0.16)"
-              strokeWidth={1}
-            />
-          ))}
-          {backgroundGrid.map((position) => (
-            <Line
-              key={`h-${position}`}
-              points={[
-                -CANVAS_WORLD_SIZE * content.viewport.scale +
-                  content.viewport.x,
-                position * content.viewport.scale + content.viewport.y,
-                CANVAS_WORLD_SIZE * content.viewport.scale + content.viewport.x,
-                position * content.viewport.scale + content.viewport.y,
-              ]}
-              stroke="rgba(128,128,128,0.16)"
-              strokeWidth={1}
-            />
-          ))}
-        </Layer>
+
 
         {renderedLayers.map((layer) => (
           <Layer key={layer.id} visible={layer.visible}>
@@ -932,7 +899,8 @@ export default function CanvasStage({
             <Line
               key={guide.axis}
               listening={false}
-              stroke="#e879b2"
+              stroke={selectionInk}
+              {...selectionHalo}
               strokeWidth={1}
               dash={[4, 4]}
               points={
@@ -963,7 +931,8 @@ export default function CanvasStage({
             width={frameRect.width}
             height={frameRect.height}
             cornerRadius={0}
-            stroke={frameEditing ? "#4f6aff" : "rgba(128,128,128,0.5)"}
+            stroke={frameEditing ? selectionInk : "rgba(128,128,128,0.5)"}
+            {...selectionHalo}
             strokeWidth={frameEditing ? 1.5 : 1}
             dash={frameEditing ? [6, 4] : undefined}
             listening={false}
@@ -977,7 +946,8 @@ export default function CanvasStage({
               y={combinedSelectionRect.y}
               width={combinedSelectionRect.width}
               height={combinedSelectionRect.height}
-              stroke="#4f6aff"
+              stroke={selectionInk}
+              {...selectionHalo}
               strokeWidth={1.5}
               dash={[8, 5]}
               listening={false}
@@ -991,8 +961,9 @@ export default function CanvasStage({
               y={marqueeScreenRect.y}
               width={marqueeScreenRect.width}
               height={marqueeScreenRect.height}
-              fill="rgba(79,106,255,0.08)"
-              stroke="rgba(79,106,255,0.78)"
+              fill="rgba(56,60,64,0.08)"
+              stroke={selectionInk}
+              {...selectionHalo}
               strokeWidth={1}
               dash={[6, 4]}
               listening={false}
@@ -1019,9 +990,9 @@ export default function CanvasStage({
               return nextBox;
             }}
             anchorFill="#ffffff"
-            anchorStroke="#4f6aff"
+            anchorStroke={selectionInk}
             anchorSize={9}
-            borderStroke="#4f6aff"
+            borderStroke={selectionInk}
             borderDash={[8, 5]}
             borderStrokeWidth={1.5}
           />
@@ -1155,8 +1126,9 @@ export default function CanvasStage({
         />
       ) : null}
       {selectedImageObject && selectedImageRect ? (
-        <button
-          type="button"
+        <IconButton
+          icon={Ratio}
+          label={t("canvas.resetImageAspect")}
           onClick={() => onResetImageAspect(selectedImageObject.id)}
           className="focus-ring absolute z-20 rounded-[10px] border border-border-subtle bg-surface/95 px-3 py-2 text-xs font-medium text-foreground shadow-card transition-colors hover:bg-subtle"
           style={{
@@ -1169,9 +1141,7 @@ export default function CanvasStage({
               Math.max(16, selectedImageRect.y),
             ),
           }}
-        >
-          {t("canvas.resetImageAspect")}
-        </button>
+        />
       ) : null}
     </div>
   );

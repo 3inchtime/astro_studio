@@ -1,6 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
 import { exit } from "@tauri-apps/plugin-process";
 import { createRef } from "react";
+import { Box3, Vector3 } from "three";
+import { templateParts } from "../../src/features/promo/model/templates";
+import { applyPartChange } from "../../src/features/promo/model/partChange";
+import { exportModelBytes } from "../../src/features/promo/model/exportModel";
+import { parseModelGlb } from "../../src/features/promo/model/modelAssets";
+import { disposeObject } from "../../src/features/promo/model/buildScene";
 import { createRoot } from "react-dom/client";
 import fixture from "../../shared/fixtures/promo-document.v1.json";
 import { createCanvasDocument, getCanvasDocument, saveCanvasDocument, saveCanvasExport } from "../../src/features/canvas/commands";
@@ -93,7 +99,7 @@ async function checkPreview(content: CanvasDocumentContent, documentId: string) 
   check(raster.width === content.frame.width && raster.height === content.frame.height, "Poster resolution");
   // This variant uses a 1:1 hero slot. Its PNG pixels must survive the
   // native-file URL, H5 preview, canvas export and disk round trip.
-  const hero = document.querySelector<HTMLImageElement>('[data-object-id="hero"] img');
+  const hero = document.querySelector('[data-object-id="hero"]')?.closest(".promo-object")?.querySelector("img");
   check(hero, "H5 preview is missing the captured hero");
   await hero.decode();
   const source = pixels(await loadImage(content.promo!.variants[0].source!.path));
@@ -159,12 +165,37 @@ async function main() {
   check(readablePromo(content), "Invalid poster on load");
   const promo = content.promo!;
   if (!state.documentId) {
-    const subject = createSubject();
+    let subject = createSubject();
+    subject.draft.unit = "mm";
+    subject.draft.parts = templateParts("tubeChair");
+    subject = confirmDraft(subject);
+    subject.draft.parts = subject.draft.parts.map(p => p.name === "armrests"
+      ? applyPartChange(p, {field:"dimensions",axis:0,value:600}) : p);
+    subject = confirmDraft(subject);
+    subject.draft = createSubject().draft;
     subject.draft.parts = [];
     subject.draft.source = { modelAssetId: asset.id, path: asset.file_path, name: "Triangle" };
     promo.model = confirmDraft(subject);
   }
   const model = promo.model!;
+  // The second pass reads these parametric revisions back from the native library.
+  // Measure the portable mesh as well as the stored recipe after reopening.
+  for (const [index, span] of [540, 600].entries()) {
+    const rev = model.revisions[index];
+    const arm = rev.draft.parts.find(p => p.name === "armrests");
+    check(arm?.dimensions[0] === span && arm.tube?.diameter === 24, "Chair revision changed");
+    const scene = await parseModelGlb(await exportModelBytes(rev));
+    try {
+      scene.updateMatrixWorld(true);
+      const rail = scene.getObjectByName("armrests");
+      check(rail, "Chair export lost its armrests");
+      const size = new Box3().setFromObject(rail).getSize(new Vector3());
+      check(Math.abs(size.x - (span + 24)) < 0.01 && Math.abs(size.y - 24) < 0.01,
+        `Expected a ${span + 24} × 24 mm armrest, got ${size.x} × ${size.y}`);
+    } finally {
+      disposeObject(scene);
+    }
+  }
   const shot = await capture(model);
   const alpha = alphaCounts(await decode(shot.rgbaPng));
   check(alpha.clear > 500 && alpha.opaque > 100, `RGBA capture lacks background or subject: ${JSON.stringify({alpha, camera:shot.camera})}`);
@@ -186,7 +217,7 @@ async function main() {
     "Saved foreground and current camera render differ");
   const textDrift = await checkPreview(content, doc.id);
   await report({ done: state.documentId ? "reopened" : "saved", documentId: doc.id,
-    alpha, textDrift, webview: navigator.userAgent });
+    alpha, textDrift, chairSpansMm: [540, 600], chairGaugeMm: 24, webview: navigator.userAgent });
   await exit(0);
 }
 main().catch(error => report({ error: error instanceof Error ? error.message : JSON.stringify(error) }));

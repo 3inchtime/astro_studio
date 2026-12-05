@@ -1,8 +1,9 @@
+import { IconButton } from "../components/common/IconButton";
 import ConfirmDialog from "../components/common/ConfirmDialog";
 import { DEFAULT_TEXT_STYLE, normalizeTextStyle } from "../lib/canvas/text";
 import RecoveryNotice from "../components/generate/RecoveryNotice";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { LayoutTemplate, PanelLeft, PanelRight } from "lucide-react";
+import { CopyPlus,Layers,Link2,LoaderCircle,RotateCw,SlidersHorizontal,Sparkles, FilePlus2, Frame, LayoutTemplate, MousePointer2, PanelLeft, PanelRight, X } from "lucide-react";
 import { useDialogFocus } from "../hooks/useDialogFocus";
 import { useTranslation } from "react-i18next";
 import { importCanvasAsset, pickSourceImages, toAssetUrl } from "../lib/api";
@@ -154,10 +155,11 @@ export default function CanvasPage() {
   useEffect(() => {
     if (!loadedDocumentId || loadedDocumentId !== selectedDocumentId || openedDocument.current === loadedDocumentId) return;
     openedDocument.current = loadedDocumentId;
-    if (content.promo?.schemaVersion === 1 || (returnTabAvailable && loadedDocumentId === returnDocument)) setPromoOpen(true);
-  }, [loadedDocumentId,selectedDocumentId,content.promo?.schemaVersion,returnDocument,returnTabAvailable]);
+    if (content.promo?.schemaVersion === 1 || (returnTabAvailable && returnView && (!returnDocument || loadedDocumentId === returnDocument))) setPromoOpen(true);
+  }, [loadedDocumentId,selectedDocumentId,content.promo?.schemaVersion,returnDocument,returnTabAvailable,returnView]);
   const readOnlyPromo = session.isReadOnlyPromo;
-  const previewPath = documents.find(entry => entry.id === selectedDocumentId)?.preview_path;
+  const activeDocument = documents.find(entry => entry.id === selectedDocumentId);
+  const previewPath = activeDocument?.preview_path;
   const visualContent = useMemo(() => readOnlyPromo ? content : projectPromoVariant(content), [content,readOnlyPromo]);
   function updateContent(...[next, options, documentId]: Parameters<typeof updateSessionContent>) {
     try {
@@ -498,7 +500,7 @@ export default function CanvasPage() {
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
-      if (drawerOpen || promoOpen || readOnlyPromo) return;
+      if (drawerOpen || promoOpen || readOnlyPromo || event.defaultPrevented || event.isComposing) return;
       const target = event.target;
       if (
         target instanceof HTMLInputElement ||
@@ -647,7 +649,7 @@ export default function CanvasPage() {
     </Suspense>;
   }
   return (
-    <div className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-background">
+    <div className="canvas-studio flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-background">
       <RecoveryNotice />
       <ConfirmDialog
         open={showRetryReview}
@@ -658,34 +660,47 @@ export default function CanvasPage() {
         onCancel={cancelRetry}
         onConfirm={confirmRetry}
       />
-      <div className="flex h-12 shrink-0 items-center justify-between border-b border-border-subtle bg-surface px-3 min-[1440px]:hidden">
+      <header className="canvas-document-bar">
         <button
           ref={documentsToggleRef}
           type="button"
+          aria-label={t("studio.canvas.documents", { defaultValue: "Documents" })}
+          title={t("studio.canvas.documents", { defaultValue: "Documents" })}
           aria-controls="canvas-documents"
           aria-expanded={compactPanel === "documents"}
-          onClick={() =>
-            setCompactPanel(compactPanel === "documents" ? null : "documents")
-          }
-          className="focus-ring flex h-9 items-center gap-2 rounded-lg px-3 text-sm text-foreground hover:bg-subtle"
+          onClick={() => setCompactPanel(compactPanel === "documents" ? null : "documents")}
+          className="focus-ring inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-foreground min-[1440px]:hidden"
         >
-          <PanelLeft size={16} />
-          {t("studio.canvas.documents", { defaultValue: "Documents" })}
+          <PanelLeft size={17} />
         </button>
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          <Frame size={16} className="hidden shrink-0 text-muted sm:block" />
+          <h1 className="canvas-document-name min-w-0 truncate" title={activeDocument?.name}>
+            {activeDocument?.name ?? t("canvas.title")}
+          </h1>
+          {isEditorReady && <span className="hidden shrink-0 border-l border-border pl-2 text-xs tabular-nums text-muted sm:inline">{Math.round(frame.width)} × {Math.round(frame.height)}</span>}
+        </div>
+        {selectedDocumentId && isEditorReady && !readOnlyPromo && <>
+          <span role={hasSaveError ? "alert" : "status"} className={`text-xs ${hasSaveError ? "text-error" : "hidden text-muted sm:inline"}`}>
+            {hasSaveConflict ? t("canvas.saveConflict") : saveStatusLabel}
+          </span>
+          {hasSaveError && <IconButton icon={hasSaveConflict ? CopyPlus : RotateCw} label={t(hasSaveConflict ? "canvas.saveCopy" : "canvas.retrySave")} className="focus-ring rounded-md border border-border px-2 py-1 text-xs font-semibold text-primary" onClick={hasSaveConflict ? () => void handleSaveCopy() : handleRetrySave} />}
+          <IconButton icon={LayoutTemplate} label={t("promoLayout.workspace")} size={15} className="studio-control-primary focus-ring inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium" onClick={() => setPromoOpen(true)} />
+        </>}
         <button
           ref={inspectorToggleRef}
           type="button"
+          aria-label={t("studio.canvas.inspector", { defaultValue: "Inspector" })}
+          title={t("studio.canvas.inspector", { defaultValue: "Inspector" })}
           aria-controls="canvas-inspector"
           aria-expanded={compactPanel === "inspector"}
-          onClick={() =>
-            setCompactPanel(compactPanel === "inspector" ? null : "inspector")
-          }
-          className="focus-ring ml-auto flex h-9 items-center gap-2 rounded-lg px-3 text-sm text-foreground hover:bg-subtle min-[1200px]:hidden"
+          onClick={() => setCompactPanel(compactPanel === "inspector" ? null : "inspector")}
+          className="focus-ring flex size-9 shrink-0 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-foreground min-[1200px]:hidden"
         >
-          <PanelRight size={16} />
-          {t("studio.canvas.inspector", { defaultValue: "Inspector" })}
+          <PanelRight size={17} />
         </button>
-      </div>
+      </header>
+      {canvasEditError && <p role="alert" className="border-b border-border bg-surface px-4 py-2 text-xs text-error">{canvasEditError}</p>}
       <div
         aria-label={t("canvas.workspaceLabel")}
         className="relative grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)] bg-background min-[1200px]:grid-cols-[minmax(0,1fr)_300px] min-[1440px]:grid-cols-[220px_minmax(0,1fr)_300px]"
@@ -723,7 +738,8 @@ export default function CanvasPage() {
               handleSelectDocument(id);
               setCompactPanel(null);
             }}
-            onCreateDocument={() => void handleCreateDocument()}
+            onCreateDocument={() => { void handleCreateDocument(); setCompactPanel(null); }}
+            onClose={drawerOpen && compactPanel === "documents" ? () => setCompactPanel(null) : undefined}
           />
         </div>
         <section className="min-h-0 min-w-0 bg-canvas">
@@ -734,7 +750,8 @@ export default function CanvasPage() {
                 {previewPath && <img className="min-h-0 max-h-[85%] max-w-full object-contain" alt={t("promoLayout.workspace")} src={previewPath.startsWith("data:") ? previewPath : toAssetUrl(previewPath)} />}
               </div>
             ) : isEditorReady ? (
-              <div className="relative h-full min-h-0 overflow-hidden border-x border-border-subtle bg-canvas">
+              <div className="canvas-editing-surface relative h-full min-h-0 overflow-hidden bg-canvas">
+                <div className="canvas-live-stage">
                 <CanvasStage
                   content={visualContent}
                   shortcutsDisabled={drawerOpen}
@@ -770,24 +787,6 @@ export default function CanvasPage() {
                   onStageSizeChange={setStageSize}
                   onExport={() => exportCanvasFrame(content)}
                 />
-                <div
-                  role={hasSaveError ? "alert" : undefined}
-                  className="absolute right-5 top-5 z-10 flex items-center gap-2 rounded-[10px] border border-border-subtle bg-surface/88 px-3 py-2 text-xs font-medium text-muted shadow-card backdrop-blur-xl"
-                >
-                  <button type="button" className="focus-ring flex min-h-8 items-center gap-1.5 rounded-md px-2 text-foreground hover:bg-subtle" onClick={() => setPromoOpen(true)}>
-                    <LayoutTemplate size={15} />{t("promoLayout.workspace")}
-                  </button>
-                  {canvasEditError && <span role="alert" className="text-error">{canvasEditError}</span>}
-                  <span className="max-w-xs">{hasSaveConflict ? t("canvas.saveConflict") : saveStatusLabel}</span>
-                  {hasSaveError ? (
-                    <button
-                      type="button"
-                      className="focus-ring cursor-pointer rounded-[7px] bg-primary/10 px-2 py-1 font-semibold text-primary hover:bg-primary/15"
-                      onClick={hasSaveConflict ? () => void handleSaveCopy() : handleRetrySave}
-                    >
-                      {t(hasSaveConflict ? "canvas.saveCopy" : "canvas.retrySave")}
-                    </button>
-                  ) : null}
                 </div>
                 {missingAssets.some((asset) => content.layers.some((layer) => layer.objects.some((object) => object.id === asset.object_id && object.type === "image" && object.image_path === asset.image_path))) && (
                   <div role="status" className="absolute bottom-20 right-5 z-30 max-h-[40%] w-72 max-w-[calc(100%-5rem)] overflow-y-auto rounded-xl border border-border bg-surface p-3 text-body-sm text-foreground">
@@ -795,7 +794,7 @@ export default function CanvasPage() {
                     {missingAssets.filter((asset) => content.layers.some((layer) => layer.objects.some((object) => object.id === asset.object_id && object.type === "image" && object.image_path === asset.image_path))).map((asset) => (
                       <div key={asset.object_id} className="flex min-w-0 items-center gap-2 py-1">
                         <span className="min-w-0 flex-1 truncate" title={asset.image_path}>{asset.image_path.split(/[\\/]/).pop()}</span>
-                        <button type="button" disabled={Boolean(relinkingAsset)} aria-label={`${t("canvas.relinkAsset")} ${asset.image_path.split(/[\\/]/).pop()}`} className="focus-ring shrink-0 rounded-lg border border-control-border px-3 py-2 disabled:opacity-50" onClick={() => void handleRelinkAsset(asset)}>{t(relinkingAsset === asset.object_id ? "canvas.relinkingAsset" : "canvas.relinkAsset")}</button>
+                        <IconButton icon={relinkingAsset === asset.object_id ? LoaderCircle : Link2} label={`${t("canvas.relinkAsset")} ${asset.image_path.split(/[\\/]/).pop()}`} disabled={Boolean(relinkingAsset)} className="focus-ring shrink-0 rounded-lg border border-control-border px-3 py-2 disabled:opacity-50" onClick={() => void handleRelinkAsset(asset)} />
                       </div>
                     ))}
                     {importError && <p role="alert" className="mt-2 text-error">{importError}</p>}
@@ -892,13 +891,12 @@ export default function CanvasPage() {
                   <p className="text-body-sm font-medium text-foreground">
                     {t("canvas.loadError")}
                   </p>
-                  <button
-                    type="button"
+                  <IconButton
+                    icon={RotateCw}
+                    label={t("canvas.retryLoad")}
                     className="studio-control-primary focus-ring mt-3 cursor-pointer rounded-[9px] px-3 py-2 text-xs font-semibold"
                     onClick={handleRetryLoad}
-                  >
-                    {t("canvas.retryLoad")}
-                  </button>
+                  />
                 </div>
               </div>
             ) : (
@@ -912,20 +910,36 @@ export default function CanvasPage() {
               </div>
             )
           ) : (
-            <div className="flex h-full min-h-0 items-center justify-center border-x border-border-subtle px-6">
+            <div className="canvas-pasteboard flex h-full min-h-0 items-center justify-center px-6">
               <div
                 data-testid="canvas-empty-state-card"
-                className="w-[min(360px,calc(100%-48px))] max-w-full rounded-xl border border-border-subtle bg-surface/92 px-8 py-10 text-center shadow-card"
+                className="canvas-empty-proof w-[min(360px,calc(100%-48px))] max-w-full"
               >
-                <h1 className="text-[22px] font-semibold text-foreground">
-                  {t("canvas.title")}
-                </h1>
+                <Frame className="mb-5 text-primary" size={34} strokeWidth={1.3} aria-hidden="true" />
+                <h2 className="text-[24px] font-semibold tracking-tight text-foreground">
+                  {t("canvas.emptyStateTitle")}
+                </h2>
                 <p className="mt-3 text-sm leading-6 text-muted">
                   {t("canvas.noDocumentSelected")}
                 </p>
-                <button type="button" className="studio-control-primary focus-ring mt-4 rounded-lg px-3 py-2 text-sm" onClick={() => {
-                  void handleCreateDocument().then(() => setPromoOpen(true)).catch(() => {});
-                }}>{t("promoLayout.workspace")}</button>
+                <div className="mt-5 flex flex-wrap gap-2">
+                  <IconButton
+                    icon={FilePlus2}
+                    label={t("canvas.newCanvas")}
+                    size={15}
+                    className="studio-control-primary focus-ring inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm"
+                    onClick={() => void handleCreateDocument()}
+                  />
+                  <IconButton
+                    icon={LayoutTemplate}
+                    label={t("promoLayout.workspace")}
+                    size={15}
+                    className="focus-ring inline-flex items-center gap-2 rounded-md border border-control-border bg-surface px-3 py-2 text-sm hover:bg-subtle"
+                    onClick={() => {
+                      void handleCreateDocument().then(() => setPromoOpen(true)).catch(() => {});
+                    }}
+                  />
+                </div>
               </div>
             </div>
           )}
@@ -945,11 +959,16 @@ export default function CanvasPage() {
           aria-label={t("canvas.inspectorLabel")}
           className={`${compactPanel === "inspector" ? "flex" : "hidden"} absolute inset-y-0 right-0 z-40 w-[300px] max-w-full min-h-0 flex-col border-l border-border-subtle bg-surface shadow-float min-[1200px]:static min-[1200px]:flex min-[1200px]:shadow-none`}
         >
+          <div className="flex min-h-12 shrink-0 items-center justify-between px-4 pt-2">
+            <h2 className="text-sm font-semibold">{t("studio.canvas.inspector", { defaultValue: "Inspector" })}</h2>
+            {drawerOpen && compactPanel === "inspector" && <IconButton icon={X} label={t("studio.canvas.closePanel")} size={16} className="focus-ring flex size-8 items-center justify-center rounded-md text-muted hover:bg-subtle" onClick={() => setCompactPanel(null)} />}
+          </div>
           <div role="tablist" aria-label={t("studio.canvas.inspector", { defaultValue: "Inspector" })} className="flex shrink-0 border-b border-border-subtle px-2 pt-2">
             {(["properties", "layers", "generation"] as const).map((tab) => (
-              <button
+              <IconButton
+                icon={tab === "properties" ? SlidersHorizontal : tab === "layers" ? Layers : Sparkles}
+                label={t(tab === "properties" ? "canvas.propertiesTitle" : tab === "layers" ? "canvas.layersTitle" : "canvas.generationTitle")}
                 key={tab}
-                type="button"
                 role="tab"
                 id={`canvas-tab-${tab}`}
                 aria-controls={`canvas-panel-${tab}`}
@@ -969,9 +988,7 @@ export default function CanvasPage() {
                   document.getElementById(`canvas-tab-${tabs[next]}`)?.focus();
                 }}
                 className={`focus-ring flex min-h-10 flex-1 items-center justify-center border-b-2 px-2 text-xs font-medium transition-colors duration-[var(--motion-feedback)] ${inspectorTab === tab ? "border-primary text-primary" : "border-transparent text-muted hover:bg-subtle hover:text-foreground"}`}
-              >
-                {t(tab === "properties" ? "canvas.propertiesTitle" : tab === "layers" ? "canvas.layersTitle" : "canvas.generationTitle")}
-              </button>
+              />
             ))}
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">
@@ -1034,7 +1051,7 @@ export default function CanvasPage() {
 
             </div>
             {importError ? (
-              <p role="alert" className="text-sm text-red-600">
+              <p role="alert" className="text-sm text-error">
                 {importError}
               </p>
             ) : null}
@@ -1057,8 +1074,15 @@ export default function CanvasPage() {
                 }}
               />
             ) : (
-              <div className="px-5 py-6 text-body-sm leading-6 text-muted">
+              <div className="canvas-selection-summary">
+                {isEditorReady && <dl className="canvas-frame-record">
+                  <div><dt>{t("canvas.frameAspect")}</dt><dd>{Math.round(frame.width)} × {Math.round(frame.height)}</dd></div>
+                  <div><dt>{t("canvas.layersTitle")}</dt><dd>{content.layers.length}</dd></div>
+                </dl>}
+                <div className="flex items-start gap-2 text-body-sm leading-6 text-muted">
+                <MousePointer2 size={15} className="mt-1 shrink-0" aria-hidden="true" />
                 {t("studio.canvas.selectObjectHint", { defaultValue: "Select an object to adjust its appearance." })}
+                </div>
               </div>
             )}
             </div>

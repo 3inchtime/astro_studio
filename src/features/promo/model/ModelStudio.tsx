@@ -1,21 +1,46 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { IconButton } from "../../../components/common/IconButton";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { toAssetUrl } from "../../../lib/desktop";
 import { useTranslation } from "react-i18next";
 import {
   Box,
+  Boxes,
   Camera,
-  Download,
   Check,
+  Columns2,
+  CopyPlus,
+  Crop,
+  Crosshair,
+  Diff,
+  Download,
+  FlipHorizontal2,
   Focus,
+  Grid2X2,
   ImagePlus,
+  Layers2,
   Layers3,
+  ListChecks,
+  LoaderCircle,
   Maximize,
   Plus,
+  RotateCw,
   Ruler,
   ScanLine,
+  Spline,
   Upload,
+  WandSparkles,
+  X,
 } from "lucide-react";
 import {
   calibrate,
+  clearViewObservations,
   cropFromPoints,
   fitPartToDrawing,
   missingOrthographicView,
@@ -32,14 +57,25 @@ import {
   type AxisSources,
   type AxisConflict,
 } from "./silhouette";
+import { fitChairFromViews, hasThreePlanes } from "./chairFit";
 import { referenceCanvas } from "./ReferenceImage";
-import { proposeParts } from "./proposal";
+import {
+  acceptProposedParts,
+  proposeParts,
+  startsWithPlaceholder,
+} from "./proposal";
+import MultiViewInspection from "./MultiViewInspection";
+import type { InspectionFinding } from "./inspection";
+import { inspectionStrings } from "./inspectionStrings";
 import { SceneView, type SceneApi } from "./SceneView";
+import { ReviewCorrection, useReviewCorrection } from "./ReviewCorrection";
+import { ArmrestWidthReview, type ArmrestFrame } from "./ArmrestWidthReview";
 import PartInspector, { Numeric } from "./PartInspector";
 import { modelStrings, type ModelStrings } from "./strings";
 import { templateParts } from "./templates";
 import {
   confirmDraft,
+  hasConfirmedDirection,
   createReference,
   createSubject,
   validateParts,
@@ -59,7 +95,9 @@ import "./model.css";
 interface Props {
   documentId: string;
   subject?: PromoSubject;
-  onChange: (subject: PromoSubject) => void;
+  settingsLink?: ReactNode;
+  startInCamera?: boolean;
+  onChange: (subject: PromoSubject, options?: { replace?: boolean }) => void;
   width: number;
   height: number;
   onCapture: (shot: CapturedView) => Promise<void> | void;
@@ -112,6 +150,8 @@ function MeasurementChoice({
 export default function ModelStudio({
   documentId,
   subject: stored,
+  settingsLink,
+  startInCamera,
   onChange,
   width,
   height,
@@ -125,15 +165,40 @@ export default function ModelStudio({
       return s;
     }),
     subject = stored ?? initial;
-  const [mode, setMode] = useState<"review" | "shoot">("review"),
+  const initialCamera =
+    startInCamera && subject.activeRevision
+      ? [...subject.cameras]
+          .reverse()
+          .find(
+            (camera) =>
+              camera.modelRevision === subject.activeRevision &&
+              camera.width === width &&
+              camera.height === height,
+          )
+      : undefined;
+  const [mode, setMode] = useState<"review" | "shoot">(
+      startInCamera && subject.activeRevision ? "shoot" : "review",
+    ),
     [refId, setRefId] = useState(subject.references[0]?.id ?? ""),
     [selected, setSelected] = useState("");
   const [mark, setMark] = useState<Mark>(),
     [points, setPoints] = useState<Vec2[]>([]),
     [length, setLength] = useState(100);
+  const [comparison, setComparison] = useState<
+    "split" | "overlay" | "difference"
+  >("split");
+  const [armOpen, setArmOpen] = useState(false);
+  const [pickedFinding, setPickedFinding] = useState<{
+    documentId: string;
+    subject: PromoSubject;
+    finding: InspectionFinding;
+  }>();
+  const [armPreview, setArmPreview] = useState<{scope:object;frame:ArmrestFrame}>();
   const [opacity, setOpacity] = useState(0.4),
-    [template, setTemplate] = useState<Primitive>("chair"),
-    [instruction, setInstruction] = useState("");
+    [template, setTemplate] = useState<Primitive | "">("");
+  const [freshProposal, setFreshProposal] = useState(() =>
+    startsWithPlaceholder(subject, t.box),
+  );
   const [partsProposal, setPartsProposal] = useState<ModelPart[]>([]),
     [accepted, setAccepted] = useState<string[]>([]);
   const [pendingFit, setPendingFit] = useState<{
@@ -147,15 +212,18 @@ export default function ModelStudio({
         choices: Partial<Record<Axis, "previous" | "proposed">>;
       };
       hull?: {
+        chair: boolean;
         samples: HullSample[];
         sources: AxisSources;
         conflicts: AxisConflict[];
       };
     }>(),
-    [poseId, setPoseId] = useState(""),
-    [poseName, setPoseName] = useState("");
-  const [fov, setFov] = useState(36),
-    [light, setLight] = useState<CameraRecipe["light"]>("studio"),
+    [poseId, setPoseId] = useState(initialCamera?.id ?? ""),
+    [poseName, setPoseName] = useState(initialCamera?.name ?? "");
+  const [fov, setFov] = useState(initialCamera?.fov ?? 36),
+    [light, setLight] = useState<CameraRecipe["light"]>(
+      initialCamera?.light ?? "studio",
+    ),
     [poseKey, resetPose] = useState(0);
   const [dirtyPose, setDirtyPose] = useState(false);
   const [error, setError] = useState(""),
@@ -163,6 +231,7 @@ export default function ModelStudio({
     [busy, setBusy] = useState(false),
     [readyView, setReadyView] = useState<object>();
   const view = subject.references.find((r) => r.id === refId);
+  const directionsReady = subject.references.every(hasConfirmedDirection);
   const part =
     subject.draft.parts.find((p) => p.id === selected) ??
     subject.draft.parts[0];
@@ -174,6 +243,7 @@ export default function ModelStudio({
   const scene = useRef<SceneApi>(null),
     mounted = useRef(true),
     live = useRef(subject);
+  const editingInstructions = useRef(false);
   live.current = subject;
   useEffect(() => {
     mounted.current = true;
@@ -184,7 +254,7 @@ export default function ModelStudio({
   useEffect(() => {
     setPartsProposal([]);
     setPendingFit(undefined);
-  }, [subject]);
+  }, [subject.draft, subject.references, subject.features]);
   function commit(next: PromoSubject) {
     setError("");
     setStatus("");
@@ -200,8 +270,13 @@ export default function ModelStudio({
     }
   }
   function updateView(next: ReferenceView) {
+    const previous = subject.references.find((ref) => ref.id === next.id);
     commit({
       ...subject,
+      draft:
+        previous && (previous.direction !== next.direction || previous.projection !== next.projection)
+          ? clearViewObservations(subject.draft, next.id)
+          : subject.draft,
       activeRevision: undefined,
       references: subject.references.map((v) => {
         const ref = v.id === next.id ? next : v;
@@ -220,6 +295,7 @@ export default function ModelStudio({
     setPendingFit(undefined);
   }
   function selectView(id: string) {
+    setArmOpen(false);
     setRefId(id);
     setMark(undefined);
     setPoints([]);
@@ -246,18 +322,14 @@ export default function ModelStudio({
       if (mounted.current) setBusy(false);
     }
   }
-  function addRefs(firstDirection?: Direction) {
+  function addRefs(suggested?: Direction) {
     void run(pickReferenceImages, (items) => {
       if (!items.length) return;
-      const refs = items.map(({ image, width: w, height: h }, i) =>
-        createReference(
-          i === 0 && firstDirection
-            ? firstDirection
-            : directions[(subject.references.length + i) % directions.length],
-          image,
-          w,
-          h,
-        ),
+      // An explicitly requested missing plane can label a single unnamed file.
+      const refs = items.map((item) =>
+        items.length === 1 && item.direction === "unassigned" && suggested
+          ? { ...item, direction: suggested }
+          : item,
       );
       commit({
         ...subject,
@@ -313,29 +385,15 @@ export default function ModelStudio({
     }
   }
   function acceptProposal() {
-    const acceptedIds = new Set(accepted);
-    const received = partsProposal.filter((p) => acceptedIds.has(p.id));
-    const previous = new Map(subject.draft.parts.map((p) => [p.id, p]));
-    for (const p of received) {
-      const existing = previous.get(p.id);
-      const next = { ...p, parameterEvidence: { ...p.parameterEvidence } };
-      if (existing) {
-        for (const key of Object.keys(
-          existing.parameterEvidence,
-        ) as (keyof ModelPart["parameterEvidence"])[]) {
-          if (existing.parameterEvidence[key]?.kind === "user") {
-            Object.assign(next, { [key]: existing[key] });
-            next.parameterEvidence[key] = existing.parameterEvidence[key];
-          }
-        }
-      }
-      previous.set(p.id, next);
+    const received = partsProposal.filter((p) => accepted.includes(p.id));
+    try {
+      const next = acceptProposedParts(subject, received, freshProposal);
+      editDraft(next);
+      setSelected(received[0]?.id ?? "");
+      setFreshProposal(false);
+    } catch (e) {
+      onError((e as Error).message);
     }
-    editDraft({
-      ...subject.draft,
-      source: undefined,
-      parts: [...previous.values()],
-    });
   }
   function choosePose(id: string) {
     setPoseId(id);
@@ -364,8 +422,48 @@ export default function ModelStudio({
       setError((e as Error).message);
     }
   }
-  const draft = shooting && revision ? revision.draft : subject.draft;
-  const review = shooting ? undefined : view;
+  const review =
+    !shooting && view && hasConfirmedDirection(view) ? view : undefined;
+  const armFront = review?.projection === "orthographic" && review.direction === "front" ? review :
+    subject.references.find(r=>r.direction==="front" && r.projection==="orthographic" && hasConfirmedDirection(r));
+  const canReviewArms = !!armFront && !subject.draft.source && subject.draft.parts.some(p=>p.kind==="tube");
+  const armActive = armOpen && canReviewArms && !!review && review === armFront && !mark;
+  const armScope = useMemo(()=>({}),[documentId,subject,view,part,armActive]);
+  const armFrame = armActive && armPreview?.scope===armScope ? armPreview.frame : undefined;
+  const setArmFrame = useCallback((frame:ArmrestFrame)=>setArmPreview({scope:armScope,frame}),[armScope]);
+  const finding =
+    pickedFinding?.documentId === documentId &&
+    pickedFinding.subject === subject &&
+    pickedFinding.finding.partId === part?.id &&
+    pickedFinding.finding.viewId === review?.id &&
+    !mark &&
+    !armActive
+      ? pickedFinding.finding
+      : undefined;
+  useEffect(() => {
+    if (pickedFinding && !finding) setPickedFinding(undefined);
+  }, [finding, pickedFinding]);
+  const correction = useReviewCorrection(
+    documentId,
+    subject,
+    part,
+    mark || armActive ? undefined : review,
+    poseKey,
+    finding,
+  );
+  useEffect(() => {
+    if (correction.proposal || armFrame?.draft)
+      setComparison((current) => (current === "overlay" ? "split" : current));
+  }, [correction.proposal, armFrame?.draft]);
+  const displayMode = mark
+    ? "overlay"
+    : comparison === "difference" && view?.projection !== "orthographic"
+      ? "split"
+      : comparison;
+  const draft =
+    shooting && revision
+      ? revision.draft
+      : (armFrame?.draft ?? correction.proposal?.draft ?? subject.draft);
   const savedPose = shooting ? saved : undefined;
   const viewIdentity = useMemo(
     () => ({}),
@@ -382,35 +480,47 @@ export default function ModelStudio({
   );
   const ready = readyView === viewIdentity;
   const evidence = view?.ruler ? [view.ruler.a, view.ruler.b] : [];
+  function referenceName(ref: ReferenceView, index: number) {
+    const path = ref.image.path;
+    return (
+      ref.image.name ||
+      (!/^(data|blob):/i.test(path) && path.split(/[\\/]/).pop()) ||
+      t.reference + " " + (index + 1)
+    );
+  }
   function viewLabel(id?: string) {
     const index = subject.references.findIndex((v) => v.id === id);
     if (index < 0) return t.measured;
     const ref = subject.references[index];
-    return [String(index + 1), t[ref.direction], ref.level]
+    return [referenceName(ref, index), t[ref.direction], ref.level]
       .filter(Boolean)
       .join(" · ");
   }
-  function previewHull(samples: HullSample[], sources: AxisSources = {}) {
-    const { part, unit, conflicts, viewScales } = makeHull(
-      samples,
-      t.hull,
-      sources,
-    );
-    const draft = { ...createSubject().draft, parts: [part], unit };
+  function previewHull(
+    samples: HullSample[],
+    sources: AxisSources = {},
+    chair = false,
+  ) {
+    const result = chair
+      ? fitChairFromViews(samples, sources, t)
+      : makeHull(samples, t.hull, sources);
+    const parts = "parts" in result ? result.parts : [result.part];
+    const dimensions =
+      "dimensions" in result ? result.dimensions : result.part.dimensions;
     setPendingFit({
-      draft,
-      viewScales,
-      hull: { samples, sources, conflicts },
+      draft: { ...createSubject().draft, parts, unit: result.unit },
+      viewScales: result.viewScales,
+      hull: { samples, sources, conflicts: result.conflicts, chair },
       message:
-        t.hullPreview +
+        (chair ? t.tubeChair : t.hullPreview) +
         " · " +
-        part.dimensions.map((d) => Number(d.toFixed(2))).join(" × ") +
+        dimensions.map((d) => Number(d.toFixed(2))).join(" × ") +
         " " +
-        (unit === "mm" ? "mm" : t.relative),
+        (result.unit === "mm" ? "mm" : t.relative),
     });
   }
   const supplement = missingOrthographicView(subject.references);
-  function localHull() {
+  function localHull(chair = false) {
     void run(
       async () => {
         const samples = [];
@@ -432,7 +542,7 @@ export default function ModelStudio({
         }
         return samples;
       },
-      (samples) => previewHull(samples),
+      (samples) => previewHull(samples, {}, chair),
     );
   }
   const manual = pendingFit?.manual,
@@ -441,32 +551,37 @@ export default function ModelStudio({
     manual?.axes.some((axis) => !manual.choices[axis]) ||
     hull?.conflicts.some(({ axis }) => !hull.sources[axis]);
   const proposalActive = partsProposal.length > 0;
+  const pendingReview =
+    !!pendingFit || proposalActive || !!armFrame?.draft || !!armFrame?.busy ||
+    !!correction.proposal || correction.busy;
   const quality = subject.draft.unit === "mm" ? "mm" : t.relative;
   return (
-    <section className="model-studio">
+    <section className="model-studio" aria-label={t.model}>
+      <h2 className="sr-only">{t.model}</h2>
       <div className="model-stage-column">
         <div className="model-stage-toolbar">
           <div className="model-switch" role="group" aria-label={t.model}>
-            <button
+            <IconButton
+              icon={ScanLine}
+              label={t.review}
+              size={15}
               aria-pressed={!shooting}
               onClick={() => {
                 setMode("review");
                 setMark(undefined);
               }}
-            >
-              <ScanLine size={15} />
-              {t.review}
-            </button>
-            <button
+            />
+            <IconButton
+              icon={Camera}
+              label={t.shoot}
+              size={15}
               aria-pressed={shooting}
+              disabled={pendingReview || (!subject.activeRevision && !subject.cameras.length)}
               onClick={() => {
                 setMode("shoot");
                 setMark(undefined);
               }}
-            >
-              <Camera size={15} />
-              {t.shoot}
-            </button>
+            />
           </div>
           <button
             className="model-icon"
@@ -487,6 +602,11 @@ export default function ModelStudio({
           width={width}
           height={height}
           review={review}
+          reviewBase={subject.draft}
+          compare={displayMode === "split"}
+          difference={displayMode === "difference"}
+          bandGuide={armFrame?.guide}
+          lockOrbit={!!(correction.busy || correction.proposal)}
           opacity={opacity}
           light={light}
           fov={fov}
@@ -522,18 +642,91 @@ export default function ModelStudio({
                 : quality}
           </span>
         </div>
-        {!shooting && view && (
-          <label className="model-overlay">
-            {t.overlay}
-            <input
-              type="range"
-              min="0"
-              max="1"
-              step=".02"
-              value={opacity}
-              onChange={(e) => setOpacity(Number(e.target.value))}
-            />
-          </label>
+        {!shooting && view && review && (
+          <>
+            <div className="model-review-toolbar">
+              <div className="model-switch" role="group" aria-label={t.review}>
+                <IconButton
+                  icon={Columns2}
+                  label={t.sideBySide}
+                  aria-pressed={displayMode === "split"}
+                  disabled={!!mark}
+                  onClick={() => setComparison("split")}
+                />
+                <IconButton
+                  icon={Layers2}
+                  label={t.overlayView}
+                  aria-pressed={displayMode === "overlay"}
+                  onClick={() => setComparison("overlay")}
+                />
+                {view.projection === "orthographic" && (
+                  <IconButton
+                    icon={Diff}
+                    label={t.differenceView}
+                    aria-pressed={displayMode === "difference"}
+                    disabled={!!mark}
+                    onClick={() => setComparison("difference")}
+                  />
+                )}
+              </div>
+              {displayMode === "overlay" && (
+                <label className="model-overlay">
+                  {t.overlay}
+                  <input
+                    type="range"
+                    min="0"
+                    max="1"
+                    step=".02"
+                    value={opacity}
+                    onChange={(e) => setOpacity(Number(e.target.value))}
+                  />
+                </label>
+              )}
+            </div>
+            {canReviewArms && !mark && (
+              <IconButton
+                icon={Ruler}
+                label={t.armrestWidth}
+                size={14}
+                className="model-arm-open"
+                aria-pressed={armActive}
+                onClick={() => {
+                  if (!armActive && armFront !== view) selectView(armFront!.id);
+                  setArmOpen(!armActive);
+                  if (!armActive) setComparison("split");
+                }}
+              />
+            )}
+            {armActive && part && <ArmrestWidthReview
+              key={documentId + view.id + part.id}
+              documentId={documentId} scope={armScope} selected={part} draft={subject.draft} view={view}
+              ready={ready && !busy} words={t} onFrame={setArmFrame} apply={editDraft}
+              capture={()=>{if(!scene.current)throw new Error("emptyModel");return scene.current.captureReview();}}
+            />}
+            {part && !subject.draft.source && !mark && !armActive && (
+              <ReviewCorrection
+                key={part.id + view.id}
+                words={t}
+                part={part}
+                view={view}
+                unit={subject.draft.unit}
+                ready={ready && !busy}
+                review={correction}
+                finding={finding}
+                clearFinding={{
+                  label: inspectionStrings(i18n.language).clearFinding,
+                  action: () => setPickedFinding(undefined),
+                }}
+                onSuggest={() =>
+                  void correction.suggest(() => {
+                    if (!scene.current) throw new Error("emptyModel");
+                    return scene.current.captureReview();
+                  })
+                }
+                onApply={editDraft}
+              />
+            )}
+          </>
         )}
         {error && (
           <p role="alert" className="model-alert">
@@ -547,674 +740,836 @@ export default function ModelStudio({
         )}
       </div>
       <div className="model-inspector" aria-busy={busy}>
-        {!shooting ? (
-          <>
-            <div className="model-section">
-              <div className="model-section-title">
-                <h4>{t.references}</h4>
-                <button disabled={busy} onClick={() => addRefs()}>
-                  <ImagePlus size={15} />
-                  {t.add}
-                </button>
-              </div>
-              <select
-                aria-label={t.references}
-                value={view?.id ?? ""}
-                onChange={(e) => selectView(e.target.value)}
-              >
-                <option value="">{t.none}</option>
-                {subject.references.map((v, i) => (
-                  <option key={v.id} value={v.id}>
-                    {i + 1} · {t[v.direction]}
-                    {v.level ? " · " + v.level : ""}
-                  </option>
-                ))}
-              </select>
-              {supplement && (
-                <div className="model-supplement">
-                  <small>{t.missingSide}</small>
-                  <button disabled={busy} onClick={() => addRefs(supplement)}>
-                    <ImagePlus size={14} />
-                    {t.supplement} · {t[supplement]}
-                  </button>
+        <div className="model-inspector-scroll">
+          {!shooting ? (
+            <>
+              <div className="model-section">
+                <div className="model-section-title">
+                  <h3>{t.references}</h3>
+                  <IconButton icon={ImagePlus} label={t.add} size={15} disabled={busy} onClick={() => addRefs()} />
                 </div>
-              )}
-              {view && (
-                <>
-                  <div className="model-inline">
-                    <select
-                      aria-label={t.reference}
-                      value={view.direction}
-                      onChange={(e) =>
-                        updateView({
-                          ...view,
-                          direction: e.target.value as Direction,
-                        })
-                      }
-                    >
-                      {directions.map((d) => (
-                        <option key={d} value={d}>
-                          {t[d]}
-                        </option>
-                      ))}
-                    </select>
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={view.projection === "sketch"}
-                        onChange={(e) => {
-                          updateView({
-                            ...view,
-                            projection: e.target.checked
-                              ? "sketch"
-                              : "orthographic",
-                          });
-                          setMark(undefined);
-                        }}
-                      />
-                      {t.sketch}
-                    </label>
+                {subject.references.length > 0 && (
+                  <ul className="model-reference-list">
+                    {subject.references.map((ref, index) => {
+                      const name = referenceName(ref, index);
+                      return (
+                        <li key={ref.id}>
+                          <label className="model-reference-name">
+                            <button
+                              type="button"
+                              aria-label={name}
+                              aria-pressed={view?.id === ref.id}
+                              onClick={() => selectView(ref.id)}
+                              title={name}
+                            >
+                              <img src={toAssetUrl(ref.image.path)} alt="" />
+                            </button>
+                            <span>{name}</span>
+                          </label>
+                          <select
+                            aria-label={t.reference + " · " + name}
+                            value={ref.direction}
+                            onChange={(e) => {
+                              selectView(ref.id);
+                              updateView({
+                                ...ref,
+                                direction: e.target
+                                  .value as ReferenceView["direction"],
+                                directionConfirmed: false,
+                              });
+                            }}
+                          >
+                            <option value="unassigned">{t.unassigned}</option>
+                            {directions.map((d) => (
+                              <option key={d} value={d}>
+                                {t[d]}
+                              </option>
+                            ))}
+                          </select>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                {!directionsReady && (
+                  <IconButton
+                    icon={Check}
+                    label={t.confirmDirections}
+                    size={14}
+                    disabled={
+                      busy ||
+                      subject.references.some(
+                        (ref) => ref.direction === "unassigned",
+                      )
+                    }
+                    onClick={() =>
+                      commit({
+                        ...subject,
+                        references: subject.references.map((ref) => ({
+                          ...ref,
+                          directionConfirmed: true,
+                        })),
+                      })
+                    }
+                  />
+                )}
+                {supplement && (
+                  <div className="model-supplement">
+                    <small>{t.missingSide}</small>
+                    <IconButton icon={ImagePlus} label={t.supplement + " · " + t[supplement]} size={14} disabled={busy} onClick={() => addRefs(supplement)} />
                   </div>
-                  {view.direction === "plan" && (
-                    <label className="model-field">
-                      <span>{t.level}</span>
-                      <input
-                        value={view.level}
-                        onChange={(e) =>
-                          updateView({ ...view, level: e.target.value })
-                        }
-                      />
-                    </label>
-                  )}
-                  <div className="model-inline">
-                    <button
-                      onClick={() =>
-                        updateView(
-                          reviseTransform(view, {
-                            quarterTurns: (view.quarterTurns + 1) % 4,
-                          }),
-                        )
-                      }
-                    >
-                      {t.rotate}
-                    </button>
-                    <button
-                      aria-pressed={view.mirrored}
-                      onClick={() =>
-                        updateView(
-                          reviseTransform(view, { mirrored: !view.mirrored }),
-                        )
-                      }
-                    >
-                      {t.mirror}
-                    </button>
-                    <button
-                      aria-pressed={mark === "crop"}
-                      onClick={() => beginMark("crop")}
-                    >
-                      {t.crop}
-                    </button>
-                    {view.sourceSize && (
-                      <button
-                        onClick={() => {
-                          const next = createReference(
-                            directions[
-                              subject.references.length % directions.length
-                            ],
-                            view.image,
-                            ...view.sourceSize!,
-                          );
-                          commit({
-                            ...subject,
-                            activeRevision: undefined,
-                            references: [...subject.references, next],
-                          });
-                          selectView(next.id);
-                          beginMark("crop");
-                        }}
-                      >
-                        {t.sheetView}
-                      </button>
-                    )}
-                  </div>
-                  {view.projection === "orthographic" && (
-                    <>
-                      <Numeric
-                        label={t.length}
-                        value={view.ruler?.length ?? length}
-                        min={0.00001}
-                        onValue={(v) => {
-                          setLength(v);
-                          if (view.ruler)
+                )}
+                {view && hasConfirmedDirection(view) && (
+                  <>
+                    <div className="model-inline">
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={view.projection === "sketch"}
+                          onChange={(e) => {
                             updateView({
                               ...view,
-                              ruler: { ...view.ruler, length: v },
+                              projection: e.target.checked
+                                ? "sketch"
+                                : "orthographic",
                             });
-                        }}
-                      />
-                      <div className="model-inline">
-                        <button
-                          aria-pressed={mark === "ruler"}
-                          onClick={() => {
-                            setLength(view.ruler?.length ?? length);
-                            beginMark("ruler");
+                            setMark(undefined);
                           }}
-                        >
-                          <Ruler size={14} />
-                          {t.calibrate}
-                        </button>
-                        <button
-                          aria-pressed={mark === "origin"}
-                          onClick={() => beginMark("origin")}
-                        >
-                          {t.origin}
-                        </button>
-                        {part && !subject.draft.source && (
-                          <button
-                            aria-pressed={mark === "fitPart"}
-                            onClick={() => beginMark("fitPart")}
-                          >
-                            {t.fitPart}
-                          </button>
-                        )}
-                      </div>
-                      <small>
-                        {calibrate(view)
-                          ? Number(calibrate(view)!.toFixed(4)) + " mm/px"
-                          : view.modelUnitsPerPixel &&
-                              subject.draft.unit === "mm"
-                            ? Number(view.modelUnitsPerPixel.toFixed(4)) +
-                              " mm/px · " +
-                              t.transferred
-                            : t.relative}
-                      </small>
-                    </>
-                  )}
-                </>
-              )}
-            </div>
-            <div className="model-section">
-              <div className="model-section-title">
-                <h4>{t.choose}</h4>
-                <button
-                  disabled={busy}
-                  onClick={() =>
-                    void run(pickGlb, (source) => {
-                      if (source) {
-                        editDraft(draftFromGlb(source));
-                        selectView("");
-                      }
-                    })
-                  }
-                >
-                  <Upload size={14} />
-                  {t.importGlb}
-                </button>
+                        />
+                        {t.sketch}
+                      </label>
+                    </div>
+                    {view.direction === "plan" && (
+                      <label className="model-field">
+                        <span>{t.level}</span>
+                        <input
+                          value={view.level}
+                          onChange={(e) =>
+                            updateView({ ...view, level: e.target.value })
+                          }
+                        />
+                      </label>
+                    )}
+                    <div className="model-inline">
+                      <IconButton
+                        icon={RotateCw}
+                        label={t.rotate}
+                        onClick={() =>
+                          updateView(
+                            reviseTransform(view, {
+                              quarterTurns: (view.quarterTurns + 1) % 4,
+                            }),
+                          )
+                        }
+                      />
+                      <IconButton
+                        icon={FlipHorizontal2}
+                        label={t.mirror}
+                        aria-pressed={view.mirrored}
+                        onClick={() =>
+                          updateView(
+                            reviseTransform(view, { mirrored: !view.mirrored }),
+                          )
+                        }
+                      />
+                      <IconButton
+                        icon={Crop}
+                        label={t.crop}
+                        aria-pressed={mark === "crop"}
+                        onClick={() => beginMark("crop")}
+                      />
+                      {view.sourceSize && (
+                        <IconButton
+                          icon={Grid2X2}
+                          label={t.sheetView}
+                          onClick={() => {
+                            const next = createReference(
+                              "unassigned",
+                              view.image,
+                              ...view.sourceSize!,
+                            );
+                            commit({
+                              ...subject,
+                              activeRevision: undefined,
+                              references: [...subject.references, next],
+                            });
+                            selectView(next.id);
+                          }}
+                        />
+                      )}
+                    </div>
+                    {view.projection === "orthographic" && (
+                      <>
+                        <Numeric
+                          label={t.length}
+                          value={view.ruler?.length ?? length}
+                          min={0.00001}
+                          onValue={(v) => {
+                            setLength(v);
+                            if (view.ruler)
+                              updateView({
+                                ...view,
+                                ruler: { ...view.ruler, length: v },
+                              });
+                          }}
+                        />
+                        <div className="model-inline">
+                          <IconButton
+                            icon={Ruler}
+                            label={t.calibrate}
+                            size={14}
+                            aria-pressed={mark === "ruler"}
+                            onClick={() => {
+                              setLength(view.ruler?.length ?? length);
+                              beginMark("ruler");
+                            }}
+                          />
+                          <IconButton
+                            icon={Crosshair}
+                            label={t.origin}
+                            aria-pressed={mark === "origin"}
+                            onClick={() => beginMark("origin")}
+                          />
+                          {part && !subject.draft.source && (
+                            <IconButton
+                              icon={part.kind === "tube" ? Spline : Focus}
+                              label={part.kind === "tube"
+                                ? t.fitTubeCenterline
+                                : t.fitPart}
+                              aria-pressed={mark === "fitPart"}
+                              onClick={() => beginMark("fitPart")}
+                            />
+                          )}
+                        </div>
+                        <small>
+                          {calibrate(view)
+                            ? Number(calibrate(view)!.toFixed(4)) + " mm/px"
+                            : view.modelUnitsPerPixel &&
+                                subject.draft.unit === "mm"
+                              ? Number(view.modelUnitsPerPixel.toFixed(4)) +
+                                " mm/px · " +
+                                t.transferred
+                              : t.relative}
+                        </small>
+                      </>
+                    )}
+                  </>
+                )}
               </div>
-              <div className="model-inline">
-                <select
-                  aria-label={t.choose}
-                  value={template}
-                  onChange={(e) => setTemplate(e.target.value as Primitive)}
-                >
-                  {(["chair", "building", "bottle", "block"] as const).map(
-                    (k) => (
+              <div className="model-section">
+                <div className="model-section-title">
+                  <h3>{t.choose}</h3>
+                  <IconButton
+                    icon={Upload}
+                    label={t.importGlb}
+                    size={14}
+                    disabled={busy}
+                    onClick={() =>
+                      void run(pickGlb, (source) => {
+                        if (source) {
+                          editDraft(draftFromGlb(source));
+                          selectView("");
+                        }
+                      })
+                    }
+                  />
+                </div>
+                <div className="model-inline">
+                  <select
+                    aria-label={t.choose}
+                    value={template}
+                    onChange={(e) =>
+                      setTemplate(e.target.value as Primitive | "")
+                    }
+                  >
+                    <option value="">{t.chooseTemplate}</option>
+                    {(
+                      [
+                        "chair",
+                        "tubeChair",
+                        "building",
+                        "bottle",
+                        "block",
+                      ] as const
+                    ).map((k) => (
                       <option key={k} value={k}>
                         {t[k]}
                       </option>
-                    ),
-                  )}
-                </select>
-                <button
-                  onClick={() => {
-                    const parts = templateParts(template, t);
-                    editDraft({ ...createSubject().draft, parts });
-                    setSelected(parts[0].id);
-                  }}
-                >
-                  <Box size={14} />
-                  {t.accept}
-                </button>
-              </div>
-              {subject.references.length > 0 && (
-                <button disabled={busy} onClick={localHull}>
-                  <ScanLine size={14} />
-                  {t.hull}
-                </button>
-              )}
-              {pendingFit && (
-                <div className="model-fit-result">
-                  <small>{pendingFit.message}</small>
-                  {manual?.axes.map((axis) => {
-                    const index = ["x", "y", "z"].indexOf(axis);
-                    const old = manual.previous,
-                      next = pendingFit.draft.parts.find(
-                        (p) => p.id === old.id,
-                      )!;
-                    const previousView = old.axisEvidence?.[axis]?.viewId;
-                    const unit =
-                      pendingFit.draft.unit === "mm" ? "mm" : t.relative;
-                    return (
+                    ))}
+                  </select>
+                  <IconButton
+                    icon={Box}
+                    label={template
+                      ? t.applyTemplate.replace("{name}", t[template])
+                      : t.accept}
+                    size={14}
+                    disabled={!template}
+                    onClick={() => {
+                      if (!template) return;
+                      const parts = templateParts(template, t);
+                      if (template === "block") parts[0].name = t.block;
+                      editDraft({
+                        ...createSubject().draft,
+                        parts,
+                        unit: template === "tubeChair" ? "mm" : "relative",
+                      });
+                      setFreshProposal(false);
+                      setSelected(parts[0].id);
+                    }}
+                  />
+                </div>
+                {subject.references.length > 0 && (
+                  <IconButton
+                    icon={ScanLine}
+                    label={t.hull}
+                    size={14}
+                    disabled={busy || !directionsReady}
+                    onClick={() => localHull()}
+                  />
+                )}
+                {hasThreePlanes(subject.references) && (
+                  <IconButton
+                    icon={Box}
+                    label={t.fitTubeChair}
+                    size={14}
+                    disabled={busy || !directionsReady}
+                    onClick={() => localHull(true)}
+                  />
+                )}
+                {pendingFit && (
+                  <div className="model-fit-result">
+                    <small>{pendingFit.message}</small>
+                    {manual?.axes.map((axis) => {
+                      const index = ["x", "y", "z"].indexOf(axis);
+                      const old = manual.previous,
+                        next = pendingFit.draft.parts.find(
+                          (p) => p.id === old.id,
+                        )!;
+                      const previousView = old.axisEvidence?.[axis]?.viewId;
+                      const unit =
+                        pendingFit.draft.unit === "mm" ? "mm" : t.relative;
+                      return (
+                        <MeasurementChoice
+                          key={axis}
+                          axis={axis}
+                          prompt={t.resolveMeasure}
+                          value={manual.choices[axis]}
+                          options={[
+                            {
+                              id: "previous",
+                              source: previousView
+                                ? viewLabel(previousView)
+                                : t.user,
+                              value: old.dimensions[index],
+                              unit,
+                            },
+                            {
+                              id: "proposed",
+                              source: viewLabel(manual.viewId),
+                              value: next.dimensions[index],
+                              unit,
+                            },
+                          ]}
+                          onChoose={(id) =>
+                            setPendingFit({
+                              ...pendingFit,
+                              manual: {
+                                ...manual,
+                                choices: {
+                                  ...manual.choices,
+                                  [axis]:
+                                    id === "previous" ? "previous" : "proposed",
+                                },
+                              },
+                            })
+                          }
+                        />
+                      );
+                    })}
+                    {hull?.conflicts.map(({ axis, readings }) => (
                       <MeasurementChoice
                         key={axis}
                         axis={axis}
                         prompt={t.resolveMeasure}
-                        value={manual.choices[axis]}
-                        options={[
-                          {
-                            id: "previous",
-                            source: previousView
-                              ? viewLabel(previousView)
-                              : t.user,
-                            value: old.dimensions[index],
-                            unit,
-                          },
-                          {
-                            id: "proposed",
-                            source: viewLabel(manual.viewId),
-                            value: next.dimensions[index],
-                            unit,
-                          },
-                        ]}
+                        value={hull.sources[axis]}
+                        options={readings.map((r) => ({
+                          id: r.viewId,
+                          source: viewLabel(r.viewId),
+                          value: r.value,
+                          unit: "mm",
+                        }))}
                         onChoose={(id) =>
-                          setPendingFit({
-                            ...pendingFit,
-                            manual: {
-                              ...manual,
-                              choices: {
-                                ...manual.choices,
-                                [axis]:
-                                  id === "previous" ? "previous" : "proposed",
-                              },
+                          previewHull(
+                            hull.samples,
+                            {
+                              ...hull.sources,
+                              [axis]: id,
                             },
-                          })
+                            hull.chair,
+                          )
                         }
                       />
-                    );
-                  })}
-                  {hull?.conflicts.map(({ axis, readings }) => (
-                    <MeasurementChoice
-                      key={axis}
-                      axis={axis}
-                      prompt={t.resolveMeasure}
-                      value={hull.sources[axis]}
-                      options={readings.map((r) => ({
-                        id: r.viewId,
-                        source: viewLabel(r.viewId),
-                        value: r.value,
-                        unit: "mm",
-                      }))}
-                      onChoose={(id) =>
-                        previewHull(hull.samples, {
-                          ...hull.sources,
-                          [axis]: id,
-                        })
-                      }
-                    />
-                  ))}
-                  <button
-                    disabled={unresolved}
-                    onClick={() => {
-                      commit({
-                        ...subject,
-                        draft: manual
-                          ? chooseFitDimensions(
-                              pendingFit.draft,
-                              manual.previous,
-                              manual.axes.filter(
-                                (axis) => manual.choices[axis] === "previous",
-                              ),
-                            )
-                          : pendingFit.draft,
-                        activeRevision: undefined,
-                        references: subject.references.map((v) =>
-                          pendingFit.viewScales?.[v.id]
-                            ? {
-                                ...v,
-                                modelUnitsPerPixel: pendingFit.viewScales[v.id],
-                              }
-                            : v,
-                        ),
-                      });
-                      setPoseId("");
-                      setSelected(
-                        manual?.previous.id ??
-                          pendingFit.draft.parts[0]?.id ??
-                          "",
-                      );
-                      setMark(undefined);
-                    }}
-                  >
-                    <Check size={14} />
-                    {t.accept}
-                  </button>
-                </div>
-              )}
-              {subject.draft.source && (
-                <p className="model-source">{subject.draft.source.name}</p>
-              )}
-            </div>
-            {!subject.draft.source && (
-              <PartInspector
-                draft={subject.draft}
-                parts={subject.draft.parts}
-                active={selected}
-                setActive={setSelected}
-                words={t}
-                referenceId={view?.id}
-                onParts={(parts) => editDraft({ ...subject.draft, parts })}
-                onError={onError}
-              />
-            )}
-            <details className="model-section model-details">
-              <summary>{t.instructions}</summary>
-              <textarea
-                rows={2}
-                aria-label={t.instructions}
-                value={instruction}
-                onChange={(e) => setInstruction(e.target.value)}
-              />
-              <button
-                disabled={busy || !subject.references.length}
-                onClick={() =>
-                  void run(
-                    () =>
-                      proposeParts(
-                        subject,
-                        documentId,
-                        instruction || t.drawing,
-                      ),
-                    (list) => {
-                      setPartsProposal(list);
-                      setAccepted(list.map((p) => p.id));
-                    },
-                  )
-                }
-              >
-                {busy ? t.pending : t.propose}
-              </button>
-              {proposalActive && (
-                <>
-                  <div className="model-parts">
-                    {partsProposal.map((p) => (
-                      <label key={p.id}>
-                        <input
-                          type="checkbox"
-                          checked={accepted.includes(p.id)}
-                          onChange={(e) =>
-                            setAccepted(
-                              e.target.checked
-                                ? [...accepted, p.id]
-                                : accepted.filter((id) => id !== p.id),
-                            )
-                          }
-                        />
-                        {p.name} · {t[p.evidence.kind]}
-                      </label>
                     ))}
+                    <IconButton
+                      icon={Check}
+                      label={t.accept}
+                      size={14}
+                      disabled={unresolved}
+                      onClick={() => {
+                        commit({
+                          ...subject,
+                          draft: manual
+                            ? chooseFitDimensions(
+                                pendingFit.draft,
+                                manual.previous,
+                                manual.axes.filter(
+                                  (axis) => manual.choices[axis] === "previous",
+                                ),
+                              )
+                            : pendingFit.draft,
+                          activeRevision: undefined,
+                          references: subject.references.map((v) =>
+                            pendingFit.viewScales?.[v.id]
+                              ? {
+                                  ...v,
+                                  modelUnitsPerPixel:
+                                    pendingFit.viewScales[v.id],
+                                }
+                              : v,
+                          ),
+                        });
+                        setPoseId("");
+                        setSelected(
+                          manual?.previous.id ??
+                            pendingFit.draft.parts[0]?.id ??
+                            "",
+                        );
+                        setMark(undefined);
+                        setFreshProposal(false);
+                      }}
+                    />
+                    <IconButton icon={X} label={t.cancelCorrection} onClick={() => setPendingFit(undefined)} />
                   </div>
-                  <button onClick={acceptProposal} disabled={!accepted.length}>
-                    {t.accept}
-                  </button>
-                </>
+                )}
+                {subject.draft.source && (
+                  <p className="model-source">{subject.draft.source.name}</p>
+                )}
+              </div>
+              {!subject.draft.source && subject.references.length > 0 && subject.draft.parts.length > 0 && (
+                <MultiViewInspection documentId={documentId} subject={subject}
+                  language={i18n.language} ready={ready && !busy && draft === subject.draft && !mark}
+                  captureView={reference => {
+                    if (!scene.current || draft !== subject.draft) throw new Error("emptyModel");
+                    return scene.current.captureInspectionView(reference);
+                  }}
+                  onSelect={selectedFinding => {
+                    selectView(selectedFinding.viewId);
+                    setSelected(selectedFinding.partId);
+                    setPickedFinding({documentId,subject,finding:selectedFinding});
+                    setComparison("split");
+                  }}
+                />
               )}
-            </details>
-            <details className="model-section model-details">
-              <summary>{t.features}</summary>
-              <textarea
-                aria-label={t.features}
-                rows={3}
-                defaultValue={subject.features.join("\n")}
-                key={subject.activeRevision ?? "draft"}
-                onBlur={(e) => {
-                  const features = e.target.value
-                    .split("\n")
-                    .map((s) => s.trim())
-                    .filter(Boolean);
-                  if (features.join("\n") !== subject.features.join("\n"))
-                    commit({ ...subject, features, activeRevision: undefined });
-                }}
-              />
-              <Numeric
-                label={t.scale}
-                min={0.00001}
-                value={subject.draft.scale}
-                onValue={(scale) => editDraft({ ...subject.draft, scale })}
-              />
-              <Numeric
-                label={t.heading}
-                value={subject.draft.heading}
-                onValue={(heading) => editDraft({ ...subject.draft, heading })}
-              />
-              <label className="model-field">
-                <span>{t.axis}</span>
-                <select
-                  value={subject.draft.upAxis}
-                  onChange={(e) =>
-                    editDraft({
-                      ...subject.draft,
-                      upAxis: e.target.value as "Y" | "Z",
-                    })
+              {!subject.draft.source && (
+                <PartInspector
+                  draft={subject.draft}
+                  parts={subject.draft.parts}
+                  active={selected}
+                  setActive={setSelected}
+                  words={t}
+                  referenceId={review?.id}
+                  hideTextReview={armActive}
+                  onPreviewChange={
+                    review && !mark ? correction.preview : undefined
                   }
-                >
-                  <option>Y</option>
-                  <option>Z</option>
-                </select>
-              </label>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={subject.draft.grounded}
-                  onChange={(e) =>
-                    editDraft({ ...subject.draft, grounded: e.target.checked })
+                  onParts={(parts) => editDraft({ ...subject.draft, parts })}
+                  onError={onError}
+                />
+              )}
+              <details className="model-section model-details">
+                <summary aria-label={t.instructions} title={t.instructions} className="promo-disclosure"><ListChecks size={16} aria-hidden="true" /></summary>
+                <label className="model-inline">
+                  <input
+                    type="checkbox"
+                    checked={freshProposal}
+                    disabled={busy}
+                    onChange={(event) => {
+                      setFreshProposal(event.target.checked);
+                      setPartsProposal([]);
+                    }}
+                  />
+                  {t.newReferenceDraft}
+                </label>
+                <textarea
+                  rows={2}
+                  aria-label={t.instructions}
+                  value={subject.instruction ?? ""}
+                  onBlur={() => {
+                    editingInstructions.current = false;
+                  }}
+                  onChange={(e) => {
+                    onChange(
+                      { ...subject, instruction: e.target.value },
+                      { replace: editingInstructions.current },
+                    );
+                    editingInstructions.current = true;
+                    setPartsProposal([]);
+                  }}
+                />
+                <small>{t.instructionSavedWithDocument}</small>
+                {settingsLink}
+                <IconButton
+                  icon={busy ? LoaderCircle : WandSparkles}
+                  label={busy ? t.pending : t.propose}
+                  disabled={
+                    busy || !subject.references.length || !directionsReady
+                  }
+                  onClick={() =>
+                    void run(
+                      () =>
+                        proposeParts(
+                          subject,
+                          documentId,
+                          subject.instruction || t.drawing,
+                          freshProposal,
+                        ),
+                      (list) => {
+                        setPartsProposal(list);
+                        setAccepted(list.map((p) => p.id));
+                      },
+                    )
                   }
                 />
-                {t.ground}
-              </label>
-            </details>
-            <div className="model-section model-approval">
-              <button
+                {proposalActive && (
+                  <>
+                    <div className="model-parts">
+                      {partsProposal.map((p) => (
+                        <label key={p.id}>
+                          <input
+                            type="checkbox"
+                            checked={accepted.includes(p.id)}
+                            onChange={(e) =>
+                              setAccepted(
+                                e.target.checked
+                                  ? [...accepted, p.id]
+                                  : accepted.filter((id) => id !== p.id),
+                              )
+                            }
+                          />
+                          {p.name} · {t[p.evidence.kind]}
+                        </label>
+                      ))}
+                    </div>
+                    <IconButton
+                      icon={Check}
+                      label={t.accept}
+                      onClick={acceptProposal}
+                      disabled={!accepted.length}
+                    />
+                    <IconButton icon={X} label={t.cancelCorrection} onClick={() => setPartsProposal([])} />
+                  </>
+                )}
+              </details>
+              <details className="model-section model-details">
+                <summary aria-label={t.features} title={t.features} className="promo-disclosure"><Boxes size={16} aria-hidden="true" /></summary>
+                <textarea
+                  aria-label={t.features}
+                  rows={3}
+                  defaultValue={subject.features.join("\n")}
+                  key={subject.activeRevision ?? "draft"}
+                  onBlur={(e) => {
+                    const features = e.target.value
+                      .split("\n")
+                      .map((s) => s.trim())
+                      .filter(Boolean);
+                    if (features.join("\n") !== subject.features.join("\n"))
+                      commit({
+                        ...subject,
+                        features,
+                        activeRevision: undefined,
+                      });
+                  }}
+                />
+                <Numeric
+                  label={t.scale}
+                  min={0.00001}
+                  value={subject.draft.scale}
+                  onValue={(scale) => editDraft({ ...subject.draft, scale })}
+                />
+                <Numeric
+                  label={t.heading}
+                  value={subject.draft.heading}
+                  onValue={(heading) =>
+                    editDraft({ ...subject.draft, heading })
+                  }
+                />
+                <label className="model-field">
+                  <span>{t.axis}</span>
+                  <select
+                    value={subject.draft.upAxis}
+                    onChange={(e) =>
+                      editDraft({
+                        ...subject.draft,
+                        upAxis: e.target.value as "Y" | "Z",
+                      })
+                    }
+                  >
+                    <option>Y</option>
+                    <option>Z</option>
+                  </select>
+                </label>
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={subject.draft.grounded}
+                    onChange={(e) =>
+                      editDraft({
+                        ...subject.draft,
+                        grounded: e.target.checked,
+                      })
+                    }
+                  />
+                  {t.ground}
+                </label>
+              </details>
+              <div>
+                {subject.revisions.length > 0 && (
+                  <select
+                    aria-label={t.restore}
+                    value={subject.activeRevision ?? ""}
+                    onChange={(e) => {
+                      const r = subject.revisions.find(
+                        (x) => x.id === e.target.value,
+                      );
+                      if (r) {
+                        commit({
+                          ...subject,
+                          draft: structuredClone(r.draft),
+                          features: [...r.features],
+                          references: structuredClone(r.references),
+                          activeRevision: r.id,
+                        });
+                        setPoseId("");
+                        selectView("");
+                      }
+                    }}
+                  >
+                    <option value="">{t.restore}</option>
+                    {subject.revisions.map((r) => (
+                      <option value={r.id} key={r.id}>
+                        {t.revision} {r.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="model-section">
+                <div className="model-section-title">
+                  <h3>{t.pose}</h3>
+                  <Focus size={16} />
+                </div>
+                <select
+                  aria-label={t.pose}
+                  value={poseId}
+                  onChange={(e) => choosePose(e.target.value)}
+                >
+                  <option value="">{t.newView}</option>
+                  {subject.cameras.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+                <label className="model-field">
+                  <span>{t.name}</span>
+                  <input
+                    value={poseName}
+                    onChange={(e) => setPoseName(e.target.value)}
+                    placeholder={t.newView}
+                  />
+                </label>
+                <Numeric
+                  label={t.lens}
+                  value={fov}
+                  min={8}
+                  max={110}
+                  onValue={(v) => {
+                    setFov(v);
+                    setDirtyPose(true);
+                  }}
+                />
+                <label className="model-field">
+                  <span>{t.light}</span>
+                  <select
+                    value={light}
+                    onChange={(e) => {
+                      setLight(e.target.value as CameraRecipe["light"]);
+                      setDirtyPose(true);
+                    }}
+                  >
+                    {(["studio", "daylight", "evening"] as const).map((k) => (
+                      <option key={k} value={k}>
+                        {t[k]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {revision && missingOrthographicView(revision.references) && (
+                  <small>{t.missingSide}</small>
+                )}
+                {revision ? (
+                  <p className="model-source">
+                    <Layers3 size={14} />
+                    {t.revision} {revision.name} ·{" "}
+                    {revision.draft.source?.name ??
+                      revision.draft.parts.length + " " + t.parts}
+                  </p>
+                ) : (
+                  <p>{t.needRevision}</p>
+                )}
+                {revision && (
+                  <IconButton
+                    icon={Download}
+                    label={t.exportGlb}
+                    size={14}
+                    disabled={busy}
+                    onClick={() =>
+                      void run(
+                        async () => {
+                          const { exportReviewedModel } =
+                            await import("./exportModel");
+                          return exportReviewedModel(revision);
+                        },
+                        (saved) => {
+                          if (saved) setStatus(t.modelExported);
+                        },
+                      )
+                    }
+                  />
+                )}
+                {saved && !dirtyPose && (
+                  <IconButton
+                    icon={Plus}
+                    label={t.save}
+                    size={14}
+                    disabled={!ready || !revision || busy}
+                    onClick={saveCamera}
+                  />
+                )}
+                {saved &&
+                  subject.activeRevision &&
+                  (saved.modelRevision !== subject.activeRevision ||
+                    saved.width !== width ||
+                    saved.height !== height) && (
+                    <IconButton
+                      icon={CopyPlus}
+                      label={t.reuse}
+                      onClick={() => {
+                        const camera = {
+                          ...saved,
+                          id: crypto.randomUUID(),
+                          modelRevision: subject.activeRevision!,
+                          width,
+                          height,
+                        };
+                        commit({
+                          ...subject,
+                          cameras: [...subject.cameras, camera],
+                        });
+                        setPoseId(camera.id);
+                        setDirtyPose(false);
+                      }}
+                    />
+                  )}
+                {saved && dirtyPose && <small>{t.moved}</small>}
+              </div>
+            </>
+          )}
+        </div>
+        <div className="model-approval">
+          {!shooting &&
+            (subject.activeRevision ? (
+              <IconButton
+                icon={Camera}
+                label={t.openCamera}
+                size={16}
                 className="model-primary"
-                disabled={!ready || busy}
+                disabled={pendingReview || busy}
+                onClick={() => {
+                  setMode("shoot");
+                  setMark(undefined);
+                }}
+              />
+            ) : (
+              <IconButton
+                icon={Check}
+                label={t.confirm}
+                size={16}
+                className="model-primary"
+                disabled={
+                  !ready ||
+                  busy ||
+                  !directionsReady ||
+                  startsWithPlaceholder(subject, t.box) ||
+                  (!subject.draft.parts.length && !subject.draft.source) ||
+                  pendingReview
+                }
                 onClick={() => {
                   try {
                     commit(confirmDraft(subject));
                     setPoseId("");
-                    setMode("shoot");
                   } catch (e) {
                     setError((e as Error).message);
                   }
                 }}
-              >
-                <Check size={16} />
-                {t.confirm}
-              </button>
-              {subject.revisions.length > 0 && (
-                <select
-                  aria-label={t.restore}
-                  value={subject.activeRevision ?? ""}
-                  onChange={(e) => {
-                    const r = subject.revisions.find(
-                      (x) => x.id === e.target.value,
-                    );
-                    if (r) {
-                      commit({
-                        ...subject,
-                        draft: structuredClone(r.draft),
-                        features: [...r.features],
-                        references: structuredClone(r.references),
-                        activeRevision: r.id,
-                      });
-                      setPoseId("");
-                      selectView("");
-                    }
-                  }}
-                >
-                  <option value="">{t.restore}</option>
-                  {subject.revisions.map((r) => (
-                    <option value={r.id} key={r.id}>
-                      {t.revision} {r.name}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="model-section">
-              <div className="model-section-title">
-                <h4>{t.pose}</h4>
-                <Focus size={16} />
-              </div>
-              <select
-                aria-label={t.pose}
-                value={poseId}
-                onChange={(e) => choosePose(e.target.value)}
-              >
-                <option value="">{t.newView}</option>
-                {subject.cameras.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-              <label className="model-field">
-                <span>{t.name}</span>
-                <input
-                  value={poseName}
-                  onChange={(e) => setPoseName(e.target.value)}
-                  placeholder={t.newView}
-                />
-              </label>
-              <Numeric
-                label={t.lens}
-                value={fov}
-                min={8}
-                max={110}
-                onValue={(v) => {
-                  setFov(v);
-                  setDirtyPose(true);
-                }}
               />
-              <label className="model-field">
-                <span>{t.light}</span>
-                <select
-                  value={light}
-                  onChange={(e) => {
-                    setLight(e.target.value as CameraRecipe["light"]);
-                    setDirtyPose(true);
-                  }}
-                >
-                  {(["studio", "daylight", "evening"] as const).map((k) => (
-                    <option key={k} value={k}>
-                      {t[k]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {revision && missingOrthographicView(revision.references) && (
-                <small>{t.missingSide}</small>
-              )}
-              {revision ? (
-                <p className="model-source">
-                  <Layers3 size={14} />
-                  {t.revision} {revision.name} ·{" "}
-                  {revision.draft.source?.name ??
-                    revision.draft.parts.length + " " + t.parts}
-                </p>
-              ) : (
-                <p>{t.needRevision}</p>
-              )}
-              {revision && (
-                <button
-                  disabled={busy}
-                  onClick={() =>
-                    void run(
-                      async () => {
-                        const { exportReviewedModel } = await import(
-                          "./exportModel"
-                        );
-                        return exportReviewedModel(revision);
-                      },
-                      (saved) => {
-                        if (saved) setStatus(t.modelExported);
-                      },
-                    )
-                  }
-                >
-                  <Download size={14} />
-                  {t.exportGlb}
-                </button>
-              )}
-              <button
+            ))}
+          {shooting &&
+            (!saved || dirtyPose ? (
+              <IconButton
+                icon={Plus}
+                label={t.save}
+                size={14}
+                className="model-primary"
                 disabled={!ready || !revision || busy}
                 onClick={saveCamera}
-              >
-                <Plus size={14} />
-                {t.save}
-              </button>
-              {saved &&
-                subject.activeRevision &&
-                (saved.modelRevision !== subject.activeRevision ||
+              />
+            ) : (
+              <IconButton
+                icon={Camera}
+                label={t.use}
+                size={15}
+                className="model-primary"
+                disabled={
+                  dirtyPose ||
+                  !ready ||
+                  busy ||
                   saved.width !== width ||
-                  saved.height !== height) && (
-                  <button
-                    onClick={() => {
-                      const camera = {
-                        ...saved,
-                        id: crypto.randomUUID(),
-                        modelRevision: subject.activeRevision!,
-                        width,
-                        height,
-                      };
-                      commit({
-                        ...subject,
-                        cameras: [...subject.cameras, camera],
+                  saved.height !== height
+                }
+                onClick={() =>
+                  void run(
+                    async () => {
+                      if (!scene.current) throw new Error("emptyModel");
+                      const shot = scene.current.capture(
+                        saved.name,
+                        saved.modelRevision,
+                        saved,
+                      );
+                      await onCapture({
+                        ...shot,
+                        modelRevision: saved.modelRevision,
                       });
-                      setPoseId(camera.id);
-                      setDirtyPose(false);
-                    }}
-                  >
-                    {t.reuse}
-                  </button>
-                )}
-              {saved && dirtyPose && <small>{t.moved}</small>}
-              {saved && (
-                <button
-                  className="model-primary"
-                  disabled={
-                    dirtyPose ||
-                    !ready ||
-                    busy ||
-                    saved.width !== width ||
-                    saved.height !== height
-                  }
-                  onClick={() =>
-                    void run(
-                      async () => {
-                        if (!scene.current) throw new Error("emptyModel");
-                        const shot = scene.current.capture(
-                          saved.name,
-                          saved.modelRevision,
-                          saved,
-                        );
-                        await onCapture({
-                          ...shot,
-                          modelRevision: saved.modelRevision,
-                        });
-                      },
-                      () => setStatus(t.captureDone),
-                    )
-                  }
-                >
-                  <Camera size={15} />
-                  {t.use}
-                </button>
-              )}
-            </div>
-          </>
-        )}
+                    },
+                    () => setStatus(t.captureDone),
+                  )
+                }
+              />
+            ))}
+        </div>
       </div>
     </section>
   );

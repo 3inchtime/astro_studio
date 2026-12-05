@@ -8,11 +8,19 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LlmConfigSection } from "./LlmConfigSection";
+import { getDesignLlmSelection } from "../../features/llm/commands";
+import { createDefaultLlmConfig } from "../../lib/llmConfigDefaults";
 import type { LlmConfig } from "../../types";
 
 const apiMocks = vi.hoisted(() => ({
   getLlmConfigs: vi.fn(),
   saveLlmConfigs: vi.fn(),
+}));
+
+vi.mock("../../features/llm/commands", async (original) => ({
+  ...await original<typeof import("../../features/llm/commands")>(),
+  getDesignLlmSelection: vi.fn(),
+  setDesignLlmSelection: vi.fn(),
 }));
 
 vi.mock("../../lib/api", () => ({
@@ -42,6 +50,22 @@ function renderSection(configs: LlmConfig[] = []) {
 describe("LlmConfigSection", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    vi.mocked(getDesignLlmSelection).mockResolvedValue(null);
+  });
+
+  it("describes the optimizer switch and saved design assignments independently on the card", async () => {
+    vi.mocked(getDesignLlmSelection).mockResolvedValue("vision");
+    renderSection([{ ...createDefaultLlmConfig(), id: "vision", name: "Vision", capability: "multimodal" }]);
+
+    const card = await screen.findByRole("button", { name: "Vision" });
+    await waitFor(() => expect(card).toHaveAccessibleDescription(/settings.llm.assignedBoth/));
+    expect(card).toHaveAccessibleDescription(/settings.llm.optimizerOff/);
+
+    const layout = screen.getByRole("combobox", { name: "promoLayout.layoutLlm" });
+    fireEvent.change(layout, { target: { value: "" } });
+    await waitFor(() => expect(card).toHaveAccessibleDescription(/settings.llm.assignedModeling/));
+    expect(card).not.toHaveTextContent("settings.llm.assignedBoth");
+    expect(apiMocks.saveLlmConfigs).not.toHaveBeenCalled();
   });
 
   it("shows no saved secret and sends a distinct clear action", async () => {
@@ -125,7 +149,7 @@ describe("LlmConfigSection", () => {
       apiMocks.saveLlmConfigs.mockRejectedValueOnce(new Error("Offline"));
       fireEvent.click(
         screen.getByRole("button", {
-          name: enabled ? "settings.llm.deactivate" : "settings.llm.activate",
+          name: enabled ? "settings.llm.disableOptimizer" : "settings.llm.enableOptimizer",
         }),
       );
       expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -134,7 +158,7 @@ describe("LlmConfigSection", () => {
       expect(screen.getByDisplayValue("Unsaved name")).toBeInTheDocument();
       expect(
         screen.getByRole("button", {
-          name: enabled ? "settings.llm.deactivate" : "settings.llm.activate",
+          name: enabled ? "settings.llm.disableOptimizer" : "settings.llm.enableOptimizer",
         }),
       ).toBeEnabled();
     },
@@ -168,7 +192,7 @@ describe("LlmConfigSection", () => {
     );
     await screen.findByRole("status");
     const otherConfig = screen.getByRole("button", {
-      name: "Select Helper B optimization service",
+      name: "Helper B",
     });
     fireEvent.click(otherConfig);
     fireEvent.keyDown(otherConfig, { key: "Enter" });
@@ -204,7 +228,7 @@ describe("LlmConfigSection", () => {
     await waitFor(() => {
       expect(
         screen.getByRole("button", {
-          name: "Select Prompt Helper optimization service",
+          name: "Prompt Helper",
         }),
       ).toBeInTheDocument();
     });
@@ -231,7 +255,7 @@ describe("LlmConfigSection", () => {
     await waitFor(() => {
       expect(
         screen.getByRole("button", {
-          name: "Select Prompt Helper optimization service",
+          name: "Prompt Helper",
         }),
       ).toBeInTheDocument();
     });
@@ -265,13 +289,13 @@ describe("LlmConfigSection", () => {
     await waitFor(() => {
       expect(
         screen.getByRole("button", {
-          name: "Select Prompt Helper optimization service",
+          name: "Prompt Helper",
         }),
       ).toBeInTheDocument();
     });
 
     fireEvent.click(
-      screen.getByRole("button", { name: "settings.llm.deactivate" }),
+      screen.getByRole("button", { name: "settings.llm.disableOptimizer" }),
     );
 
     await waitFor(() => {
@@ -311,18 +335,18 @@ describe("LlmConfigSection", () => {
     await waitFor(() => {
       expect(
         screen.getByRole("button", {
-          name: "Select Text A optimization service",
+          name: "Text A",
         }),
       ).toBeInTheDocument();
     });
 
     fireEvent.click(
       screen.getByRole("button", {
-        name: "Select Text B optimization service",
+        name: "Text B",
       }),
     );
     fireEvent.click(
-      screen.getByRole("button", { name: "settings.llm.activate" }),
+      screen.getByRole("button", { name: "settings.llm.enableOptimizer" }),
     );
 
     await waitFor(() => {
@@ -370,18 +394,18 @@ describe("LlmConfigSection", () => {
     await waitFor(() => {
       expect(
         screen.getByRole("button", {
-          name: "Select Vision B optimization service",
+          name: "Vision B",
         }),
       ).toBeInTheDocument();
     });
 
     fireEvent.click(
       screen.getByRole("button", {
-        name: "Select Vision B optimization service",
+        name: "Vision B",
       }),
     );
     fireEvent.click(
-      screen.getByRole("button", { name: "settings.llm.activate" }),
+      screen.getByRole("button", { name: "settings.llm.enableOptimizer" }),
     );
 
     await waitFor(() => {
