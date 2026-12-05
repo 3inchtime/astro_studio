@@ -687,6 +687,8 @@ pub fn run() {
             commands::logs::get_trash_settings,
             commands::logs::save_trash_settings,
             commands::llm::get_llm_configs,
+            commands::llm::get_design_llm_selection,
+            commands::llm::set_design_llm_selection,
             commands::llm::save_llm_configs,
             commands::llm::optimize_prompt,
             commands::llm::get_prompt_extractions,

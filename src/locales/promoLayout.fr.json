@@ -84,5 +84,16 @@
   "wrapText": "Retour à la ligne automatique",
   "textSettings": "Configurer le modèle de texte",
   "useCanvas": "Reprendre la mise en page du canevas",
-  "stretch": "Étirer dans le cadre"
+  "stretch": "Étirer dans le cadre",
+  "designLlm": "LLM du mode design",
+  "designLlmHint": "Choisissez un service enregistré par usage. Vous pouvez en ajouter ci-dessus. Chaque affectation fonctionne indépendamment de l’optimisation des prompts.",
+  "modelingLlm": "LLM de modélisation 3D",
+  "modelingLlmHint": "Lit les vues et croquis et interprète les modifications de pièces. Une entrée image est requise.",
+  "layoutLlm": "LLM de conception web 2D",
+  "layoutLlmHint": "Crée des mises en page H5 et modifie les blocs sélectionnés. Accepte un service texte ou multimodal.",
+  "designLlmAutomatic": "Sélection automatique parmi les services actifs",
+  "designLlmUnavailable": "Le service affecté est indisponible. Choisissez-en un autre dans les LLM du mode design.",
+  "designLlmVision": "Cet usage nécessite un service acceptant les images.",
+  "designLlmAutomaticMissing": "Choisissez un service de design ou activez un service compatible dans les réglages.",
+  "designLlmRetry": "Recharger cette affectation"
 }

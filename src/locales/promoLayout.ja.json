@@ -84,5 +84,16 @@
   "wrapText": "枠の幅で折り返す",
   "textSettings": "テキストモデルを設定",
   "useCanvas": "現在のキャンバスの配置を使う",
-  "stretch": "枠に合わせて伸縮"
+  "stretch": "枠に合わせて伸縮",
+  "designLlm": "デザインモードの LLM",
+  "designLlmHint": "用途ごとに保存済みサービスを選びます。追加は上のフォームから行えます。指定したサービスはプロンプト最適化とは独立して使えます。",
+  "modelingLlm": "3D モデリング用 LLM",
+  "modelingLlmHint": "三面図やスケッチを読み取り、部品の編集指示を解釈します。画像入力が必要です。",
+  "layoutLlm": "2D ウェブデザイン用 LLM",
+  "layoutLlmHint": "H5 レイアウトの作成と選択ブロックの編集に使います。テキストまたはマルチモーダルに対応します。",
+  "designLlmAutomatic": "有効なサービスから自動選択",
+  "designLlmUnavailable": "指定したサービスは使用できません。デザインモードの LLM を選び直してください。",
+  "designLlmVision": "画像入力に対応したサービスが必要です。",
+  "designLlmAutomaticMissing": "設定でデザイン用サービスを指定するか、自動選択用の対応サービスを有効にしてください。",
+  "designLlmRetry": "設定を再読み込み"
 }

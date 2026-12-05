@@ -136,16 +136,17 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
       /* The unfinished brief remains editable if the storage quota is full. */
     }
   }, [briefKey, brief, promo]);
+  const designRole = tab === "model" ? "modeling" : "layout";
   const textSettings =
     "/settings?" +
     new URLSearchParams({
       tab: "model",
       returnTo:
-        "/canvas?" + new URLSearchParams({ document: selectedDocumentId ?? "", promo: "layout" }),
-    });
+        "/canvas?" + new URLSearchParams({ document: selectedDocumentId ?? "", promo: tab }),
+    }) + "#design-llm-" + designRole;
   const configureText = inRouter && (
     <Link className="promo-settings-link" to={textSettings}>
-      {msg("textSettings")}
+      {msg(designRole === "modeling" ? "modelingLlm" : "layoutLlm")}
     </Link>
   );
   const [instruction, setInstruction] = useState("");
@@ -607,6 +608,7 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
                 );
               })}
             </div>
+            {tab !== "generate" && configureText}
             <div className="promo-version">
               <select
                 aria-label={msg("versions")}

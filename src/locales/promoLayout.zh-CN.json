@@ -84,5 +84,16 @@
   "wrapText": "按文本框宽度换行",
   "textSettings": "配置文本模型",
   "useCanvas": "沿用当前画布排版",
-  "stretch": "拉伸至区块"
+  "stretch": "拉伸至区块",
+  "designLlm": "设计模式 LLM",
+  "designLlmHint": "为每个用途选择已保存的服务，也可以先在上方添加。指定后即对该用途生效，可独立于提示词优化使用。",
+  "modelingLlm": "3D 建模 LLM",
+  "modelingLlmHint": "读取三视图和草稿，理解部件修改指令。需要支持图片输入。",
+  "layoutLlm": "二维网页设计 LLM",
+  "layoutLlmHint": "生成 H5 版式、修改选中区块。可用文本或多模态服务。",
+  "designLlmAutomatic": "自动选择已启用的服务",
+  "designLlmUnavailable": "指定的服务已不可用，请在设计模式 LLM 中重新选择。",
+  "designLlmVision": "此任务需要支持图片输入的服务。",
+  "designLlmAutomaticMissing": "请在设置中指定设计服务，或启用符合要求的自动选择服务。",
+  "designLlmRetry": "重新加载此项配置"
 }

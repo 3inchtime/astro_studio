@@ -78,6 +78,9 @@ mod tests {
 
     #[tokio::test]
     async fn configured_provider_receives_edit_context_and_vision_bytes() {
+        let dir = crate::storage::temporary(&std::env::temp_dir(), "design-proposal").unwrap();
+        let db = crate::db::Database::open(&dir.0.join("library.db")).unwrap();
+        db.run_migrations().unwrap();
         for (protocol, kind, reply) in [
             ("openai", Kind::Layout, json!({"objects":[{"id":"hero"}]})),
             ("openai", Kind::Patch, json!({"patch":{"dx":24}})),
@@ -102,16 +105,26 @@ mod tests {
                 body
             });
             let config = LlmConfig {
-                id: "mock".into(),
+                id: protocol.into(),
                 name: "Mock".into(),
                 protocol: protocol.into(),
                 base_url: url,
-                model: "fixture".into(),
+                model: format!("design-{protocol}"),
                 api_key: "fixture".into(),
                 capability: if vision { "multimodal" } else { "text" }.into(),
-                enabled: true,
+                enabled: false,
             };
-            let client = llm::create_llm_client(&config).unwrap();
+            let default = LlmConfig {
+                id: "general".into(),
+                model: "general".into(),
+                enabled: true,
+                ..config.clone()
+            };
+            llm::config::validate_and_store_llm_configs(&db, vec![default, config]).unwrap();
+            let role = llm::design::Role::for_proposal(&kind);
+            role.save(&db, Some(protocol)).unwrap();
+            let selected = role.request_config(&db, vision).unwrap();
+            let client = llm::images::create_multimodal_llm_client(&selected).unwrap();
             let images = if vision {
                 vec![ImageData {
                     media_type: "image/png".into(),
@@ -133,6 +146,7 @@ mod tests {
                 reply
             );
             let wire = server.await.unwrap();
+            assert_eq!(wire["model"], format!("design-{protocol}"));
             assert!(wire["messages"].to_string().contains("seat-id"));
             assert_eq!(wire["messages"].to_string().contains("AAEC"), vision);
         }

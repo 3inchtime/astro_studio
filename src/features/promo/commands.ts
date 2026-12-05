@@ -1,3 +1,5 @@
+import i18n from "../../i18n";
+import { generationErrorMessage } from "../../lib/generationMessages";
 import { invoke } from "@tauri-apps/api/core";
 import { hasTauriRuntime } from "../../lib/desktop";
 import { importCanvasAsset } from "../canvas/commands";
@@ -15,7 +17,14 @@ export function proposePromo<T>(
     return Promise.reject(
       new Error("AI proposals require a configured desktop provider."),
     );
-  return invoke<T>("propose_promo", { kind, instruction, context, imagePaths });
+  return invoke<T>("propose_promo", { kind, instruction, context, imagePaths }).catch((error: unknown) => {
+    const message = generationErrorMessage(error);
+    if (message && ["designLlmUnavailable", "designLlmVision", "designLlmAutomaticMissing"].includes(message)) {
+      throw new Error(i18n.t("promoLayout." + message));
+    }
+    if (message) throw new Error(message);
+    throw error;
+  });
 }
 
 /** Measure the data URL directly; native file conversion is only for managed paths. */

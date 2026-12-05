@@ -84,5 +84,16 @@
   "wrapText": "Wrap to text box",
   "textSettings": "Configure text model",
   "useCanvas": "Use current canvas layout",
-  "stretch": "Stretch to block"
+  "stretch": "Stretch to block",
+  "designLlm": "Design mode LLMs",
+  "designLlmHint": "Choose a saved service for each task. You can add services above. Assigning a service here enables it for that task independently of prompt optimization.",
+  "modelingLlm": "3D modeling LLM",
+  "modelingLlmHint": "Reads sketches and reference views and interprets part edits. Requires image input.",
+  "layoutLlm": "2D web design LLM",
+  "layoutLlmHint": "Creates H5 layouts and edits selected blocks. Supports text and multimodal services.",
+  "designLlmAutomatic": "Automatic · use enabled services",
+  "designLlmUnavailable": "The assigned service is unavailable. Choose another in Design mode LLMs.",
+  "designLlmVision": "This task requires a service with image input.",
+  "designLlmAutomaticMissing": "Choose a design service or enable a compatible automatic service in Settings.",
+  "designLlmRetry": "Retry loading this assignment"
 }

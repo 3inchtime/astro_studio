@@ -84,5 +84,16 @@
   "wrapText": "依文字框寬度換行",
   "textSettings": "設定文字模型",
   "useCanvas": "沿用目前畫布排版",
-  "stretch": "拉伸至區塊"
+  "stretch": "拉伸至區塊",
+  "designLlm": "設計模式 LLM",
+  "designLlmHint": "為每個用途選擇已儲存的服務，也可以先在上方新增。指定後即對該用途生效，可獨立於提示詞最佳化使用。",
+  "modelingLlm": "3D 建模 LLM",
+  "modelingLlmHint": "讀取三視圖與草稿，理解零件修改指令。需要支援圖片輸入。",
+  "layoutLlm": "二維網頁設計 LLM",
+  "layoutLlmHint": "產生 H5 版面並修改選取區塊。可使用文字或多模態服務。",
+  "designLlmAutomatic": "自動選擇已啟用的服務",
+  "designLlmUnavailable": "指定的服務已無法使用，請在設計模式 LLM 中重新選擇。",
+  "designLlmVision": "此工作需要支援圖片輸入的服務。",
+  "designLlmAutomaticMissing": "請在設定中指定設計服務，或啟用符合要求的自動選擇服務。",
+  "designLlmRetry": "重新載入這項設定"
 }

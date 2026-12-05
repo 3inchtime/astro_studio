@@ -84,7 +84,7 @@ export default function CanvasPage() {
   const [returnView] = useState(() => {
     const search = new URLSearchParams(window.location.search);
     const tab = search.get("promo");
-    return (tab === "generate" || tab === "layout") ? {id:search.get("document"),tab} as const : null;
+    return (tab === "generate" || tab === "layout" || tab === "model") ? {id:search.get("document"),tab} as const : null;
   });
   const returnDocument = returnView?.id ?? null;
   const session = useCanvasDocumentSession(activeProjectId, returnDocument);

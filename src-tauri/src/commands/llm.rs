@@ -2,7 +2,7 @@ use crate::{
     credentials::{LlmConfigDto, LlmConfigWrite},
     db::Database,
     error::AppError,
-    llm::{config, prompts},
+    llm::{config, design, prompts},
     models::PromptExtraction,
 };
 use tauri::State;
@@ -87,29 +87,30 @@ pub(crate) async fn propose_promo(
     crate::llm::promo::validate_input(&instruction, &context, &paths)?;
     let (config, images) = {
         let _operation = crate::storage::write_operation::<AppError>()?;
-        let configs = config::read_llm_configs(&db)?;
-        let config = if paths.is_empty() {
-            configs
-                .iter()
-                .filter(|c| c.enabled)
-                .find(|c| c.capability == "text")
-                .or_else(|| {
-                    configs
-                        .iter()
-                        .find(|c| c.enabled && c.capability == "multimodal")
-                })
-                .ok_or_else(|| AppError::Validation {
-                    message:
-                        "Enable a text or multimodal LLM in Settings to request a poster proposal"
-                            .into(),
-                })?
-        } else {
-            config::resolve_multimodal_config(&configs, "")?
-        };
+        let config = design::Role::for_proposal(&kind).request_config(&db, !paths.is_empty())?;
         let images =
             crate::llm::images::load_registered_images(&app, &db, &selected_images, &paths)?;
-        (config.clone(), images)
+        (config, images)
     };
     let client = crate::llm::images::create_multimodal_llm_client(&config)?;
     crate::llm::promo::propose(client.as_ref(), kind, &instruction, &context, &images).await
+}
+
+#[tauri::command]
+pub(crate) fn get_design_llm_selection(
+    db: State<'_, Database>,
+    role: design::Role,
+) -> Result<Option<String>, AppError> {
+    let _operation = crate::storage::write_operation::<AppError>()?;
+    role.selection(&db)
+}
+
+#[tauri::command]
+pub(crate) fn set_design_llm_selection(
+    db: State<'_, Database>,
+    role: design::Role,
+    config_id: Option<String>,
+) -> Result<(), AppError> {
+    let _operation = crate::storage::write_operation::<AppError>()?;
+    role.save(&db, config_id.as_deref())
 }

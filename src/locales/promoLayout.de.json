@@ -84,5 +84,16 @@
   "wrapText": "Am Textrahmen umbrechen",
   "textSettings": "Textmodell konfigurieren",
   "useCanvas": "Vorhandenes Layout verwenden",
-  "stretch": "Auf Blockgröße strecken"
+  "stretch": "Auf Blockgröße strecken",
+  "designLlm": "LLMs für den Designmodus",
+  "designLlmHint": "Wählen Sie für jede Aufgabe einen gespeicherten Dienst. Weitere Dienste können Sie oben hinzufügen. Die Zuweisung gilt unabhängig von der Prompt-Optimierung.",
+  "modelingLlm": "LLM für 3D-Modellierung",
+  "modelingLlmHint": "Liest Ansichten und Skizzen und interpretiert Änderungen an Bauteilen. Bildeingabe erforderlich.",
+  "layoutLlm": "LLM für 2D-Webdesign",
+  "layoutLlmHint": "Erstellt H5-Layouts und bearbeitet ausgewählte Blöcke. Für Text- und multimodale Dienste.",
+  "designLlmAutomatic": "Aktiven Dienst automatisch wählen",
+  "designLlmUnavailable": "Der zugewiesene Dienst ist nicht verfügbar. Wählen Sie in den Design-LLMs einen anderen aus.",
+  "designLlmVision": "Für diese Aufgabe ist ein Dienst mit Bildeingabe erforderlich.",
+  "designLlmAutomaticMissing": "Wählen Sie einen Designdienst oder aktivieren Sie einen kompatiblen Dienst in den Einstellungen.",
+  "designLlmRetry": "Zuweisung erneut laden"
 }

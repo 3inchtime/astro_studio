@@ -21,3 +21,13 @@ export async function optimizePrompt(
     imagePaths: imagePaths ?? null,
   });
 }
+
+export type DesignLlmRole = "layout" | "modeling";
+
+export function getDesignLlmSelection(role: DesignLlmRole): Promise<string | null> {
+  return invoke("get_design_llm_selection", { role });
+}
+
+export function setDesignLlmSelection(role: DesignLlmRole, configId: string | null): Promise<void> {
+  return invoke("set_design_llm_selection", { role, configId });
+}

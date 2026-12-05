@@ -7,6 +7,7 @@ import {
   useLlmConfigsQuery,
   useSaveLlmConfigsMutation,
 } from "../../features/llm/queries";
+import { DesignLlmSettings } from "./DesignLlmSettings";
 import ConfirmDialog from "../common/ConfirmDialog";
 import {
   createDefaultLlmConfig,
@@ -551,6 +552,7 @@ export function LlmConfigSection() {
           </section>
         </div>
       </fieldset>
+      <DesignLlmSettings configs={serverConfigs ?? []} loading={isLoading || isError || saveMutation.isPending} />
       <ConfirmDialog
         open={deleteTargetId !== null}
         title={

@@ -84,5 +84,16 @@
   "wrapText": "Ajustar texto al cuadro",
   "textSettings": "Configurar modelo de texto",
   "useCanvas": "Usar el diseño del lienzo",
-  "stretch": "Estirar al bloque"
+  "stretch": "Estirar al bloque",
+  "designLlm": "LLM del modo diseño",
+  "designLlmHint": "Elige un servicio guardado por tarea. Puedes añadir servicios arriba. La asignación se aplica con independencia de la optimización de prompts.",
+  "modelingLlm": "LLM de modelado 3D",
+  "modelingLlmHint": "Lee vistas y bocetos e interpreta cambios en las piezas. Requiere entrada de imágenes.",
+  "layoutLlm": "LLM de diseño web 2D",
+  "layoutLlmHint": "Crea diseños H5 y edita los bloques seleccionados. Admite servicios de texto o multimodales.",
+  "designLlmAutomatic": "Selección automática entre servicios activos",
+  "designLlmUnavailable": "El servicio asignado no está disponible. Selecciona otro en los LLM del modo diseño.",
+  "designLlmVision": "Esta tarea requiere un servicio con entrada de imágenes.",
+  "designLlmAutomaticMissing": "Elige un servicio de diseño o activa un servicio compatible en los ajustes.",
+  "designLlmRetry": "Volver a cargar la asignación"
 }
