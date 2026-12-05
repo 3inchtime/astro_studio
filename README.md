@@ -43,7 +43,7 @@ If you do not want your workflow tied to a single platform, Astro Studio is buil
 
 Open **Canvas → Design mode** to keep an existing layout, describe a new one, or start with photos, reference views, sketches or a GLB. Calibrate the views, resolve conflicting measurements, confirm the model and save camera positions. Export the reviewed geometry and its embedded materials as a GLB to reuse it in another project. Generate and review alternate visuals for each view while sharing the same layout.
 
-Add, group and reorder text, images and logos directly on the H5 preview. Export a single PNG, export the whole series as a ZIP or save an independent editable copy. Layout, modeling, camera capture and export work offline. In **Settings → Models → Design mode LLMs**, assign an image-capable service to 3D modeling and a text or multimodal service to H5 layouts and edits. Both can use the same saved service. Image rendering uses the image provider selected for the view.
+Add, group and reorder text, images and logos directly on the H5 preview. Export a single PNG, export the whole series as a ZIP or save an independent editable copy. Layout, modeling, camera capture and export work offline. In **Settings → Models → Design mode LLMs**, assign an image-capable service to 3D modeling and a text or multimodal service to H5 layouts and edits. Both can use the same saved service. When adding or editing a service, use **Fetch models** to retrieve the available IDs and their declared image capabilities, or enter an ID manually. Image rendering uses the image provider selected for the view.
 
 ## Compatibility Progress
 

@@ -1,4 +1,13 @@
 {
+  "settings.llm.modelListFetch": "모델 가져오기",
+  "settings.llm.modelListLoading": "가져오는 중…",
+  "settings.llm.modelListChoose": "목록에서 모델 선택",
+  "settings.llm.modelListEmpty": "목록이 비어 있습니다. 위에 모델 ID를 입력할 수 있습니다.",
+  "settings.llm.modelListFailed": "목록을 가져올 수 없습니다. 주소를 확인하거나 모델 ID를 입력하세요.",
+  "settings.llm.modelListAuth": "인증에 실패했습니다. API 키를 확인하세요.",
+  "settings.llm.modelListCredential": "새 주소 또는 프로토콜에 사용할 키를 입력하세요.",
+  "settings.llm.modelListUrl": "올바른 기본 URL을 입력하세요.",
+  "settings.llm.modelListInvalid": "지원하지 않는 모델 목록 형식입니다.",
   "generate.cancelTask": "생성 취소",
   "generate.cancelledTask": "생성이 취소되었습니다",
   "generate.cancelTaskFailed": "생성을 취소할 수 없습니다. 다시 시도해 주세요.",

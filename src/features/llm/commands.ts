@@ -31,3 +31,19 @@ export function getDesignLlmSelection(role: DesignLlmRole): Promise<string | nul
 export function setDesignLlmSelection(role: DesignLlmRole, configId: string | null): Promise<void> {
   return invoke("set_design_llm_selection", { role, configId });
 }
+
+export interface AvailableLlmModel {
+  id: string;
+  imageInput: boolean | null;
+}
+
+export function listAvailableLlmModels(config: LlmConfig): Promise<AvailableLlmModel[]> {
+  return invoke("list_available_llm_models", {
+    request: {
+      protocol: config.protocol,
+      baseUrl: config.base_url,
+      savedId: config.api_key_configured ? config.id : null,
+      credentialUpdate: credentialWrite(config).credential_update,
+    },
+  });
+}

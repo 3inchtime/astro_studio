@@ -1,4 +1,13 @@
 {
+  "settings.llm.modelListFetch": "Obtener modelos",
+  "settings.llm.modelListLoading": "Obteniendo…",
+  "settings.llm.modelListChoose": "Elegir un modelo",
+  "settings.llm.modelListEmpty": "El servicio devolvió una lista vacía. Puedes introducir el ID arriba.",
+  "settings.llm.modelListFailed": "No se pudo obtener la lista. Revisa la URL o introduce el ID.",
+  "settings.llm.modelListAuth": "Error de autenticación. Revisa la clave API.",
+  "settings.llm.modelListCredential": "Introduce una clave para la nueva dirección o protocolo.",
+  "settings.llm.modelListUrl": "Introduce una URL base válida.",
+  "settings.llm.modelListInvalid": "El formato de la lista no es compatible.",
   "generate.cancelTask": "Cancelar generación",
   "generate.cancelledTask": "Generación cancelada",
   "generate.cancelTaskFailed": "No se pudo cancelar la generación. Inténtalo de nuevo.",

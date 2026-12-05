@@ -1,4 +1,13 @@
 {
+  "settings.llm.modelListFetch": "Charger les modèles",
+  "settings.llm.modelListLoading": "Chargement…",
+  "settings.llm.modelListChoose": "Choisir un modèle",
+  "settings.llm.modelListEmpty": "La liste est vide. Vous pouvez saisir un identifiant ci-dessus.",
+  "settings.llm.modelListFailed": "Chargement impossible. Vérifiez l’adresse du service ou saisissez un identifiant.",
+  "settings.llm.modelListAuth": "Échec de l’authentification. Vérifiez la clé API.",
+  "settings.llm.modelListCredential": "Saisissez une clé pour la nouvelle adresse ou le nouveau protocole.",
+  "settings.llm.modelListUrl": "Saisissez une URL de base valide.",
+  "settings.llm.modelListInvalid": "Le format de la liste des modèles est incompatible.",
   "generate.cancelTask": "Annuler la génération",
   "generate.cancelledTask": "Génération annulée",
   "generate.cancelTaskFailed": "Impossible d’annuler la génération. Réessayez.",

@@ -1,4 +1,13 @@
 {
+  "settings.llm.modelListFetch": "取得模型",
+  "settings.llm.modelListLoading": "正在取得…",
+  "settings.llm.modelListChoose": "從清單選擇模型",
+  "settings.llm.modelListEmpty": "服務回傳空清單，可在上方手動填寫模型 ID。",
+  "settings.llm.modelListFailed": "無法取得清單，請檢查服務位址或手動填寫模型 ID。",
+  "settings.llm.modelListAuth": "驗證失敗，請檢查 API 金鑰。",
+  "settings.llm.modelListCredential": "服務位址或協定已變更，請輸入新位址的金鑰。",
+  "settings.llm.modelListUrl": "請輸入有效的服務基底網址。",
+  "settings.llm.modelListInvalid": "不支援服務回傳的模型清單格式。",
   "generate.cancelTask": "取消生成",
   "generate.cancelledTask": "已取消生成",
   "generate.cancelTaskFailed": "無法取消生成，請再試一次。",

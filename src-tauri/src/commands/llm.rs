@@ -114,3 +114,15 @@ pub(crate) fn set_design_llm_selection(
     let _operation = crate::storage::write_operation::<AppError>()?;
     role.save(&db, config_id.as_deref())
 }
+
+#[tauri::command]
+pub(crate) async fn list_available_llm_models(
+    db: State<'_, Database>,
+    request: crate::llm::discovery::DiscoveryRequest,
+) -> Result<Vec<crate::llm::discovery::AvailableModel>, AppError> {
+    let (url, anthropic, key) = {
+        let _operation = crate::storage::write_operation::<AppError>()?;
+        request.prepare(&db)?
+    };
+    crate::llm::discovery::fetch(url, anthropic, key).await
+}

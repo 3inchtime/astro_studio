@@ -1,4 +1,13 @@
 {
+  "settings.llm.modelListFetch": "Modelle abrufen",
+  "settings.llm.modelListLoading": "Wird abgerufen…",
+  "settings.llm.modelListChoose": "Modell aus Liste wählen",
+  "settings.llm.modelListEmpty": "Die Liste ist leer. Sie können die Modell-ID oben eingeben.",
+  "settings.llm.modelListFailed": "Abruf fehlgeschlagen. Dienstadresse prüfen oder Modell-ID eingeben.",
+  "settings.llm.modelListAuth": "Authentifizierung fehlgeschlagen. API-Schlüssel prüfen.",
+  "settings.llm.modelListCredential": "Geben Sie einen Schlüssel für die neue Adresse oder das neue Protokoll ein.",
+  "settings.llm.modelListUrl": "Geben Sie eine gültige Basis-URL ein.",
+  "settings.llm.modelListInvalid": "Nicht unterstütztes Format der Modellliste.",
   "generate.cancelTask": "Generierung abbrechen",
   "generate.cancelledTask": "Generierung abgebrochen",
   "generate.cancelTaskFailed": "Die Generierung konnte nicht abgebrochen werden. Bitte erneut versuchen.",

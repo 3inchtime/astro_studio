@@ -1,4 +1,13 @@
 {
+  "settings.llm.modelListFetch": "モデルを取得",
+  "settings.llm.modelListLoading": "取得中…",
+  "settings.llm.modelListChoose": "一覧からモデルを選択",
+  "settings.llm.modelListEmpty": "リストが空です。上でモデル ID を入力できます。",
+  "settings.llm.modelListFailed": "取得できませんでした。サービスの URL を確認するか、モデル ID を入力してください。",
+  "settings.llm.modelListAuth": "認証に失敗しました。API キーを確認してください。",
+  "settings.llm.modelListCredential": "新しいアドレスまたはプロトコル用のキーを入力してください。",
+  "settings.llm.modelListUrl": "有効なベース URL を入力してください。",
+  "settings.llm.modelListInvalid": "モデル一覧の形式に対応していません。",
   "generate.cancelTask": "生成をキャンセル",
   "generate.cancelledTask": "生成をキャンセルしました",
   "generate.cancelTaskFailed": "生成をキャンセルできませんでした。もう一度お試しください。",

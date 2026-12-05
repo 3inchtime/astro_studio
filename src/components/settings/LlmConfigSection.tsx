@@ -7,6 +7,7 @@ import {
   useLlmConfigsQuery,
   useSaveLlmConfigsMutation,
 } from "../../features/llm/queries";
+import { LlmModelField } from "./LlmModelField";
 import { DesignLlmSettings } from "./DesignLlmSettings";
 import ConfirmDialog from "../common/ConfirmDialog";
 import {
@@ -85,20 +86,7 @@ function ConfigForm({
             </select>
           </label>
 
-          <label className="grid gap-1.5">
-            <span className="text-xs font-medium text-muted">
-              {t("settings.llm.formModel")}
-            </span>
-            <input
-              type="text"
-              value={config.model}
-              onChange={(e) => onChange({ ...config, model: e.target.value })}
-              placeholder={
-                llmProtocols[config.protocol].modelPlaceholder
-              }
-              className="studio-input focus-ring h-9 w-full rounded-lg px-3 text-sm placeholder:text-muted"
-            />
-          </label>
+          <LlmModelField config={config} onChange={onChange} />
 
           <label className="grid gap-1.5">
             <span className="text-xs font-medium text-muted">
@@ -645,20 +633,7 @@ function NewConfigForm({ onSave, onCancel }: NewConfigFormProps) {
             </select>
           </label>
 
-          <label className="grid gap-1.5">
-            <span className="text-xs font-medium text-muted">
-              {t("settings.llm.formModel")}
-            </span>
-            <input
-              type="text"
-              value={config.model}
-              onChange={(e) => setConfig({ ...config, model: e.target.value })}
-              placeholder={
-                llmProtocols[config.protocol].modelPlaceholder
-              }
-              className="studio-input focus-ring h-9 w-full rounded-lg px-3 text-sm placeholder:text-muted"
-            />
-          </label>
+          <LlmModelField config={config} onChange={setConfig} />
 
           <label className="grid gap-1.5">
             <span className="text-xs font-medium text-muted">
