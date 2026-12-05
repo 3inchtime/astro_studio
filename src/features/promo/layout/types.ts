@@ -1,11 +1,6 @@
-export const promoRoles = [
-  "hero",
-  "title",
-  "detail",
-  "body",
-  "logo",
-  "shape",
-] as const;
+import type { CanvasTextStyle } from "../../../types";
+
+export const promoRoles = ["hero", "title", "detail", "body", "logo", "shape", "image"] as const;
 export type PromoRole = (typeof promoRoles)[number];
 export interface PromoGroup {
   id: string;
@@ -45,7 +40,10 @@ export interface LayoutBlueprint {
   objects: BlueprintObject[];
   groups: PromoGroup[];
 }
-export interface LayoutPatch {
+export interface LayoutPatch extends Partial<CanvasTextStyle> {
+  wrapText?: boolean;
+  rotation?: number;
+  opacity?: number;
   dx?: number;
   dy?: number;
   text?: string;

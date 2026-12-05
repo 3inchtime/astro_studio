@@ -1,5 +1,10 @@
 import type { CanvasDocumentContent } from "../../types";
-import type { PromoAsset, PromoCrop, PromoTarget } from "./types";
+import type {
+  PromoAsset,
+  PromoCrop,
+  PromoTarget,
+  ProductionDraft,
+} from "./types";
 import { promoRoles } from "./layout/types";
 import { validStoredModel } from "./model/types";
 
@@ -20,8 +25,22 @@ function validCrop(crop?: PromoCrop) {
   return (
     crop === undefined ||
     (crop &&
-      ["cover", "contain"].includes(crop.fit) &&
+      ["cover", "contain", "fill"].includes(crop.fit) &&
       [crop.x, crop.y].every((n) => Number.isFinite(n) && n >= 0 && n <= 1))
+  );
+}
+function validProductionDraft(draft: ProductionDraft) {
+  return (
+    !!draft &&
+    ["concept", "preserve"].includes(draft.mode) &&
+    typeof draft.brief === "string" &&
+    [
+      draft.model,
+      draft.providerProfileId,
+      draft.output,
+      draft.resolution,
+    ].every((v) => v === undefined || nonempty(v)) &&
+    (draft.reference === undefined || validAsset(draft.reference))
   );
 }
 function validTarget(target: PromoTarget) {
@@ -118,6 +137,8 @@ export function readablePromo(content: CanvasDocumentContent): boolean {
         !v ||
         !nonempty(v.id) ||
         !validCrop(v.crop) ||
+        (v.productionDraft !== undefined &&
+          !validProductionDraft(v.productionDraft)) ||
         ![v.source, v.accepted, v.foreground].every(
           (a) => a === undefined || validAsset(a),
         ) ||

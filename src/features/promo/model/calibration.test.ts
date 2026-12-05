@@ -59,3 +59,67 @@ it("maps cropped rotated/reversed screen coordinates back to the source image", 
   };
   expect(cropFromPoints(ref, [0, 0], [20, 80])).toEqual([0, 0, 80, 20]);
 });
+import { missingOrthographicView } from "./calibration";
+it("requests an independent projection when sketches or opposite views leave depth unknown", () => {
+  const ref = createReference("front", { assetId: "x", path: "x" }, 60, 80);
+  expect(missingOrthographicView([])).toBeUndefined();
+  expect(missingOrthographicView([{ ...ref, projection: "sketch" }])).toBe(
+    "right",
+  );
+  expect(
+    missingOrthographicView([
+      { ...ref, projection: "sketch" },
+      { ...ref, direction: "right" },
+    ]),
+  ).toBe("front");
+  expect(missingOrthographicView([ref, { ...ref, direction: "rear" }])).toBe(
+    "right",
+  );
+  expect(
+    missingOrthographicView([
+      { ...ref, direction: "top" },
+      { ...ref, direction: "plan" },
+    ]),
+  ).toBe("front");
+  expect(
+    missingOrthographicView([ref, { ...ref, direction: "right" }]),
+  ).toBeUndefined();
+});
+it("uses a scale transferred from another view to measure a new part", () => {
+  const draft = createSubject().draft;
+  draft.unit = "mm";
+  const ref = {
+    ...createReference("right", { assetId: "k", path: "r" }, 100, 90),
+    modelUnitsPerPixel: 2,
+  };
+  const fitted = fitPartToDrawing(
+    draft,
+    draft.parts[0].id,
+    ref,
+    [20, 30],
+    [35, 55],
+  );
+  expect(fitted.parts[0].dimensions).toEqual([1, 50, 30]);
+});
+import { fitDimensionConflicts, chooseFitDimensions } from "./calibration";
+it("retains a prior axis and its position/evidence while adopting new axes from the side drawing", () => {
+  const subject = createSubject(),
+    draft = subject.draft,
+    first = draft.parts[0];
+  draft.unit = "mm";
+  first.dimensions = [40, 80, 20];
+  first.position = [0, 40, 0];
+  first.axisEvidence = { y: { kind: "observed", viewId: "old" } };
+  const view = {
+    ...createReference("right", { assetId: "k", path: "r" }, 64, 100),
+    ruler: { a: [0, 0], b: [20, 0], length: 40 } as const,
+  };
+  const proposed = fitPartToDrawing(draft, first.id, view, [0, 50], [40, 100]);
+  expect(fitDimensionConflicts(draft, proposed, first.id)).toEqual(["y"]);
+  const accepted = chooseFitDimensions(proposed, first, ["y"]);
+  expect(accepted.parts[0].dimensions).toEqual([40, 80, 80]);
+  expect(accepted.parts[0].position[1]).toBe(40);
+  expect(accepted.parts[0].axisEvidence?.y?.viewId).toBe("old");
+  expect(accepted.parts[0].axisEvidence?.z?.viewId).toBe(view.id);
+  expect(proposed.parts[0].dimensions[1]).toBe(100);
+});

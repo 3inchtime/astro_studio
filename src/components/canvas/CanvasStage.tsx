@@ -1098,7 +1098,7 @@ export default function CanvasStage({
       {textEditor ? (
         <textarea
           autoFocus
-          wrap="off"
+          wrap={textEditor.wrapText ? "soft" : "off"}
           aria-label={t("canvas.editText")}
           value={textEditor.text}
           onChange={(event) =>
@@ -1136,7 +1136,7 @@ export default function CanvasStage({
           style={{
             left: textEditor.x * content.viewport.scale + content.viewport.x,
             top: textEditor.y * content.viewport.scale + content.viewport.y,
-            width: (textEditor.text ? textLayout!.editor?.width ?? textLayout!.width : 240) * content.viewport.scale,
+            width: (textEditor.wrapText ? textEditor.width : textEditor.text ? textLayout!.editor?.width ?? textLayout!.width : 240) * content.viewport.scale,
             paddingLeft: (textLayout!.editor?.paddingLeft ?? 0) * content.viewport.scale,
             paddingRight: (textLayout!.editor?.paddingRight ?? 0) * content.viewport.scale,
             boxSizing: "content-box",

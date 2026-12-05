@@ -6,11 +6,14 @@ import {
 import { completeCanvasGeneration } from "../../lib/canvas/generation";
 import {
   adoptCandidate,
+  reuseCandidate,
+  promoProviderPrompt,
   makeTarget,
   targetGenerationSize,
   targetStatus,
 } from "./generation";
 import type { CanvasDocumentContent, GeneratedImage } from "../../types";
+import { createSubject } from "./model/types";
 import type { PromoVariant } from "./types";
 
 function fixture() {
@@ -179,4 +182,99 @@ it("selects the nearest supported slot aspect or pixel preset", () => {
       { ...target, width: 80, height: 100 },
     ),
   ).toEqual({ aspectRatio: "3:4" });
+});
+
+it("reuses a stale candidate without modifying its source version or borrowing its camera", () => {
+  const { doc, variant, result } = fixture();
+  const completed = completeCanvasGeneration(doc, "r", "generation", [result]);
+  const candidate = completed.generation_requests![0].promoCandidates![0];
+  const old = completed.promo!.variants[0];
+  old.cameraRevision = "new-camera";
+  const reused = reuseCandidate(
+    completed,
+    variant,
+    candidate,
+    candidate.image,
+    "new-id",
+    "Version 2",
+  );
+  expect(reused.promo!.activeVariantId).toBe("new-id");
+  expect(reused.promo!.variants).toEqual([
+    old,
+    {
+      id: "new-id",
+      slotId: "hero",
+      label: "Version 2",
+      source: candidate.image,
+    },
+  ]);
+  expect(reused.generation_requests).toBe(completed.generation_requests);
+  completed.promo!.layout.lockedIds = ["hero"];
+  expect(
+    reuseCandidate(
+      completed,
+      variant,
+      candidate,
+      candidate.image,
+      "new-id",
+      "Version 2",
+    ),
+  ).toBe(completed);
+});
+
+it("submits the scene intent for a background plate and the selected facing's features for a concept", () => {
+  const { doc, target } = fixture();
+  const preserve = {
+    ...target,
+    mode: "preserve" as const,
+    styleReference: target.source,
+  };
+  expect(promoProviderPrompt(doc, preserve, "Evening")).toContain(
+    "background plate",
+  );
+  expect(promoProviderPrompt(doc, preserve, "Evening")).toContain(
+    "second image",
+  );
+  expect(promoProviderPrompt(doc, target, "Evening")).toBe("Evening");
+  const model = createSubject();
+  model.revisions.push({
+    id: "confirmed",
+    name: "A",
+    draft: model.draft,
+    references: [],
+    features: ["curved arms"],
+  });
+  doc.promo!.model = model;
+  expect(
+    promoProviderPrompt(
+      doc,
+      { ...target, modelRevision: "confirmed" },
+      "Evening",
+    ),
+  ).toContain("curved arms");
+  expect(
+    promoProviderPrompt(doc, { ...target, modelRevision: "older" }, "Evening"),
+  ).toBe("Evening");
+});
+
+it("rejects damaged render drafts and preserves a valid draft across canvas normalization", () => {
+  const { doc, variant } = fixture();
+  variant.productionDraft = {
+    mode: "preserve",
+    brief: "Dawn",
+    model: "nano-banana",
+    providerProfileId: "studio",
+    output: "2:3",
+    resolution: "1K",
+    reference: variant.source,
+  };
+  expect(readablePromo(doc)).toBe(true);
+  expect(
+    sanitizeCanvasDocumentContent(doc).promo!.variants[0].productionDraft,
+  ).toEqual(variant.productionDraft);
+  expect(targetStatus(doc, doc.generation_requests![0].promoTarget!)).toBe(
+    "current",
+  );
+  variant.productionDraft.reference = { ...variant.source!, width: -1 };
+  expect(readablePromo(doc)).toBe(false);
 });

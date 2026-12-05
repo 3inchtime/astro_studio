@@ -81,3 +81,44 @@ fn poster_export_cancel_and_repeat_do_not_add_library_assets() {
     drop(db);
     remove_temp_test_db(db_path);
 }
+
+#[test]
+fn series_contains_each_named_png_and_preserves_previous_file_on_failure() {
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    use std::io::Read;
+    let dir = std::env::temp_dir().join(format!("astro-series-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir(&dir).unwrap();
+    let saved = dir.join("views.zip");
+    let picture = image::RgbaImage::from_pixel(1, 1, image::Rgba([6, 42, 87, 255]));
+    let mut data = std::io::Cursor::new(Vec::new());
+    picture
+        .write_to(&mut data, image::ImageFormat::Png)
+        .unwrap();
+    let png = STANDARD.encode(data.get_ref());
+    let mut entries: Vec<_> = ["01 - 门廊.png", "02 - 门廊.png"]
+        .into_iter()
+        .map(|name| PosterExportEntry {
+            name: name.into(),
+            png: png.clone(),
+        })
+        .collect();
+    write_poster_series(&saved, &entries).unwrap();
+    let bytes = std::fs::read(&saved).unwrap();
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(&bytes)).unwrap();
+    assert_eq!(archive.len(), 2);
+    for item in &entries {
+        let mut found = Vec::new();
+        archive
+            .by_name(&item.name)
+            .unwrap()
+            .read_to_end(&mut found)
+            .unwrap();
+        assert_eq!(&found, data.get_ref());
+    }
+    entries[1].name = "../outside.png".into();
+    assert!(write_poster_series(&saved, &entries).is_err());
+    assert_eq!(std::fs::read(&saved).unwrap(), bytes);
+    entries[1].name = entries[0].name.clone();
+    assert!(write_poster_series(&saved, &entries).is_err());
+    std::fs::remove_dir_all(dir).unwrap();
+}

@@ -10,7 +10,11 @@ import type { useCanvasDocumentSession } from "../../canvas/useCanvasDocumentSes
 import type { useCanvasGeneration } from "../../canvas/useCanvasGeneration";
 import { proposePromo } from "../commands";
 
-vi.mock("../commands", () => ({ proposePromo: vi.fn(), pickPromoImage: vi.fn(), savePromoImage: vi.fn() }));
+vi.mock("../commands", () => ({
+  proposePromo: vi.fn(),
+  pickPromoImage: vi.fn(),
+  savePromoImage: vi.fn(),
+}));
 type Session = ReturnType<typeof useCanvasDocumentSession>;
 
 function Harness() {
@@ -118,7 +122,9 @@ describe("H5 poster editing", () => {
     render(<Harness />);
     const brief = screen.getByRole("textbox", { name: "Creative brief" });
     fireEvent.change(brief, { target: { value: "“Chair”" } });
-    fireEvent.change(screen.getByRole("combobox", { name: "Layout" }), { target: { value: "connected" } });
+    fireEvent.change(screen.getByRole("combobox", { name: "Layout" }), {
+      target: { value: "connected" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Create layout" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("invalid objects");
     expect(brief).toHaveValue("“Chair”");
@@ -131,4 +137,31 @@ describe("H5 poster editing", () => {
       }),
     ).toBeInTheDocument();
   });
+});
+
+it("inserts new copy, styles it and removes just the selected duplicate", async () => {
+  render(<Harness />);
+  await start();
+  await act(async () =>
+    fireEvent.change(screen.getByRole("combobox", { name: "Add element" }), {
+      target: { value: "text" },
+    }),
+  );
+  const edit = screen.getByRole("textbox", { name: "Text", exact: true });
+  fireEvent.change(edit, { target: { value: "Limited edition" } });
+  fireEvent.click(screen.getByText("Appearance", { selector: "summary" }));
+  fireEvent.click(screen.getByRole("button", { name: "Bold", exact: true }));
+  fireEvent.change(screen.getByRole("combobox", { name: "Text alignment" }), {
+    target: { value: "right" },
+  });
+  fireEvent.change(screen.getByRole("combobox", { name: "Edit selection" }), {
+    target: { value: "duplicate" },
+  });
+  expect(document.querySelectorAll(".promo-sheet [aria-label$='Limited edition']")).toHaveLength(2);
+  fireEvent.change(screen.getByRole("combobox", { name: "Edit selection" }), {
+    target: { value: "remove" },
+  });
+  expect(document.querySelectorAll(".promo-sheet [aria-label$='Limited edition']")).toHaveLength(1);
+  fireEvent.click(screen.getByRole("button", { name: "Undo", exact: true }));
+  expect(document.querySelectorAll(".promo-sheet [aria-label$='Limited edition']")).toHaveLength(2);
 });

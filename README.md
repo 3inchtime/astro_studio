@@ -39,9 +39,11 @@ It is closer to a creator-owned image generation workspace:
 
 If you do not want your workflow tied to a single platform, Astro Studio is built for exactly that way of working.
 
-## Create a poster from the canvas
+## Create an image series in Design mode
 
-Open **Canvas → Design mode**. Describe the poster, choose a photo or build a subject from reference views, then edit the headline, date and logo directly on the H5 preview. Save camera views of a confirmed model or an imported GLB and export each version as a PNG. The offline layout and model tools work without API keys. Connecting a provider adds AI layout proposals and image editing for the selected visual.
+Open **Canvas → Design mode** to keep an existing layout, describe a new one, or start with photos, reference views, sketches or a GLB. Calibrate the views, resolve conflicting measurements, confirm the model and save camera positions. Export the reviewed geometry and its embedded materials as a GLB to reuse it in another project. Generate and review alternate visuals for each view while sharing the same layout.
+
+Add, group and reorder text, images and logos directly on the H5 preview. Export a single PNG, export the whole series as a ZIP or save an independent editable copy. Layout, modeling, camera capture and export work offline. AI proposals and image editing use the providers configured in Settings.
 
 ## Compatibility Progress
 

@@ -1,4 +1,5 @@
 import {
+  Box3,
   BoxGeometry,
   BufferGeometry,
   Color,
@@ -16,7 +17,7 @@ import {
   Vector3,
 } from "three";
 import type { Material } from "three";
-import { validateParts, type ModelPart } from "./types";
+import { validateParts, type ModelDraft, type ModelPart } from "./types";
 import { hullGeometry } from "./silhouette";
 function primitive(part: ModelPart): BufferGeometry {
   let geometry: BufferGeometry;
@@ -80,6 +81,19 @@ export function buildGeometry(parts: ModelPart[]) {
   root.updateMatrixWorld(true);
   return root;
 }
+/** Shared by the review camera and GLB delivery. Keep grounding separate for orthographic overlays. */
+export function orientedModel(object: Object3D, draft: ModelDraft) {
+  const root = new Group();
+  if (draft.upAxis === "Z") object.rotateX(-Math.PI / 2);
+  root.add(object);
+  root.rotation.y = MathUtils.degToRad(draft.heading);
+  root.scale.setScalar(draft.scale);
+  root.updateMatrixWorld(true);
+  const box = new Box3().setFromObject(root);
+  if (box.isEmpty()) throw new Error("emptyModel");
+  return { object: root, groundOffset: draft.grounded ? -box.min.y : 0 };
+}
+
 export function disposeObject(object: Object3D) {
   const materials = new Set<Material>(),
     textures = new Set<Texture>(),

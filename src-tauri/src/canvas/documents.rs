@@ -123,6 +123,82 @@ pub(crate) fn create(
     read_canvas_document(&conn, &id)
 }
 
+fn index_document_assets(
+    tx: &rusqlite::Transaction<'_>,
+    id: &str,
+    content: &CanvasDocumentContent,
+) -> Result<(), AppError> {
+    tx.execute("DELETE FROM canvas_asset_refs WHERE document_id=?1", [id])?;
+    for layer in &content.layers {
+        for object in &layer.objects {
+            if let Some(asset_id) = &object.asset_id {
+                tx.execute("INSERT INTO canvas_asset_refs(document_id,object_id,asset_id) VALUES (?1,?2,?3)",params![id,object.id,asset_id])?;
+            }
+        }
+    }
+    super::promo::index_references(tx, id, content)
+}
+
+pub(crate) fn duplicate_design(
+    db: &Database,
+    root: &Path,
+    source_id: &str,
+    name: &str,
+    expected_revision: i64,
+) -> Result<CanvasDocument, AppError> {
+    let directory = ensure_canvas_dirs(root)?.documents;
+    let mut conn = db.connection()?;
+    let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+    let source = read_canvas_document(&tx, source_id)?;
+    if source.revision != expected_revision {
+        return Err(AppError::CanvasRevisionConflict {
+            expected_revision,
+            actual_revision: source.revision,
+        });
+    }
+    let mut content: CanvasDocumentContent = serde_json::from_reader(std::io::BufReader::new(
+        fs::File::open(&source.document_path)?,
+    ))?;
+    super::promo::validate(&content)?;
+    let variants = content
+        .promo
+        .as_mut()
+        .and_then(|p| p.get_mut("variants"))
+        .and_then(|v| v.as_array_mut())
+        .ok_or_else(|| super::promo::invalid("Select a design to duplicate"))?;
+    for variant in variants {
+        if let Some(object) = variant.as_object_mut() {
+            object.remove("acceptedRequestId");
+            object.remove("acceptedImageId");
+        }
+    }
+    // Jobs and replies belong to their original document. The adopted image is a managed asset.
+    content.generation_requests.clear();
+    let id = uuid::Uuid::new_v4().to_string();
+    let path = directory.join(format!("{id}.json"));
+    let preview = directory.join(format!("{id}-preview.png"));
+    let result = (|| {
+        write_json_file(&path, &content)?;
+        let thumb = if let Some(original) = source.preview_path.filter(|p| Path::new(p).is_file()) {
+            fs::copy(original, &preview)?;
+            Some(preview.to_string_lossy().into_owned())
+        } else {
+            None
+        };
+        let now = current_timestamp();
+        tx.execute("INSERT INTO canvas_documents(id,project_id,name,document_path,preview_path,width,height,created_at,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?8)",params![id,source.project_id,name.trim(),path.to_string_lossy(),thumb,source.width,source.height,now])?;
+        index_document_assets(&tx, &id, &content)?;
+        let saved = read_canvas_document(&tx, &id)?;
+        tx.commit()?;
+        Ok(saved)
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(path);
+        let _ = fs::remove_file(preview);
+    }
+    result
+}
+
 pub(crate) fn list(
     db: &Database,
     project_id: Option<&str>,
@@ -273,15 +349,7 @@ fn save_revision(
                 actual_revision: read_canvas_document(&tx, id)?.revision,
             });
         }
-        tx.execute("DELETE FROM canvas_asset_refs WHERE document_id=?1", [id])?;
-        for layer in &content.layers {
-            for object in &layer.objects {
-                if let Some(asset_id) = &object.asset_id {
-                    tx.execute("INSERT INTO canvas_asset_refs(document_id,object_id,asset_id) VALUES (?1,?2,?3)",params![id,object.id,asset_id])?;
-                }
-            }
-        }
-        super::promo::index_references(&tx, id, content)?;
+        index_document_assets(&tx, id, content)?;
         let saved = read_canvas_document(&tx, id)?;
         tx.commit()?;
         Ok(saved)

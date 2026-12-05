@@ -12,7 +12,6 @@ import {
   DirectionalLight,
   Group,
   HemisphereLight,
-  MathUtils,
   PMREMGenerator,
   type WebGLCubeRenderTarget,
   OrthographicCamera,
@@ -32,7 +31,7 @@ import {
   restoreCamera,
   calibratedCamera,
 } from "./cameraRecipe";
-import { buildGeometry, disposeObject } from "./buildScene";
+import { buildGeometry, disposeObject, orientedModel } from "./buildScene";
 import { loadGlb } from "./modelAssets";
 import { ReferenceImage } from "./ReferenceImage";
 import type {
@@ -52,6 +51,8 @@ interface Engine {
   camera: Camera;
   controls: OrbitControls;
   ready: boolean;
+  loadedDraft?: ModelDraft;
+  fittedView?: object;
   groundOffset: number;
   studioEnvironment?: WebGLCubeRenderTarget;
   key: DirectionalLight;
@@ -80,6 +81,7 @@ interface Props {
   onSelect: (id: string) => void;
   onMove: () => void;
   onError: (error: string) => void;
+  viewIdentity?: object;
   readyChange: (value: boolean) => void;
   words: ModelStrings;
 }
@@ -222,7 +224,8 @@ export const SceneView = forwardRef<SceneApi, Props>(
       if (!e) return;
       let active = true;
       e.ready = false;
-      props.readyChange(false);
+      e.loadedDraft = undefined;
+      latest.current.readyChange(false);
       setRenderError("");
       for (const item of [...e.root.children]) {
         e.root.remove(item);
@@ -236,7 +239,10 @@ export const SceneView = forwardRef<SceneApi, Props>(
           disposeObject(object);
           return;
         }
-        if (props.draft.source && !e.studioEnvironment) {
+        const studioLighting =
+          !!props.draft.source &&
+          object.userData.astroStudioModel?.studioEnvironment !== false;
+        if (studioLighting && !e.studioEnvironment) {
           // Principled metallic, clear-coat and sheen surfaces need a reflection environment.
           // Generate it locally once, so reopening a model has no network dependency.
           const room = new RoomEnvironment();
@@ -248,24 +254,20 @@ export const SceneView = forwardRef<SceneApi, Props>(
             room.dispose();
           }
         }
-        e.scene.environment = props.draft.source
+        e.scene.environment = studioLighting
           ? (e.studioEnvironment?.texture ?? null)
           : null;
         e.scene.environmentIntensity = 0.65;
-        const orient = new Group();
-        if (props.draft.upAxis === "Z") object.rotateX(-Math.PI / 2);
-        orient.add(object);
-        orient.rotation.y = MathUtils.degToRad(props.draft.heading);
-        orient.scale.setScalar(props.draft.scale);
-        orient.updateMatrixWorld(true);
-        const box = new Box3().setFromObject(orient);
-        if (box.isEmpty()) {
-          disposeObject(orient);
-          throw new Error("emptyModel");
+        try {
+          const prepared = orientedModel(object, props.draft);
+          e.groundOffset = prepared.groundOffset;
+          e.root.add(prepared.object);
+        } catch (error) {
+          disposeObject(object);
+          throw error;
         }
-        e.groundOffset = props.draft.grounded ? -box.min.y : 0;
-        e.root.add(orient);
         e.root.updateMatrixWorld(true);
+        e.loadedDraft = props.draft;
         setVersion((v) => v + 1);
       };
       build().catch((err) => {
@@ -277,11 +279,15 @@ export const SceneView = forwardRef<SceneApi, Props>(
       return () => {
         active = false;
       };
-    }, [props.draft, props.onError, props.readyChange]);
+    }, [props.draft, props.onError]);
     // Fit only when a new model is loaded or the view is intentionally reset; normal resize keeps the saved projection.
     useEffect(() => {
       const e = engine.current;
-      if (!e?.root.children.length || e.renderer.getContext().isContextLost())
+      if (
+        !e?.root.children.length ||
+        e.loadedDraft !== props.draft ||
+        e.renderer.getContext().isContextLost()
+      )
         return;
       e.root.position.y =
         props.review?.projection === "orthographic" ? 0 : e.groundOffset;
@@ -317,12 +323,15 @@ export const SceneView = forwardRef<SceneApi, Props>(
       if (e.controls.enabled) e.controls.update();
       draw(e);
       // A loaded mesh can only be photographed after its camera has been fitted.
-      if (!e.ready) {
+      if (!e.ready || e.fittedView !== props.viewIdentity) {
         e.ready = true;
-        latest.current.readyChange(true);
+        e.fittedView = props.viewIdentity;
+        props.readyChange(true);
       }
     }, [
       version,
+      props.draft,
+      props.viewIdentity,
       props.saved,
       props.poseKey,
       props.review,
@@ -348,7 +357,13 @@ export const SceneView = forwardRef<SceneApi, Props>(
         capture(name, modelRevision, exact) {
           const e = engine.current,
             p = latest.current;
-          if (!e?.ready || p.review) throw new Error("emptyModel");
+          if (
+            !e?.ready ||
+            e.loadedDraft !== p.draft ||
+            e.fittedView !== p.viewIdentity ||
+            p.review
+          )
+            throw new Error("emptyModel");
           const w = Math.max(1, Math.round(exact?.width ?? p.width)),
             h = Math.max(1, Math.round(exact?.height ?? p.height));
           if (

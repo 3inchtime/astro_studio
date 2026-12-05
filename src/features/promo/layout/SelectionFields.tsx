@@ -1,7 +1,7 @@
 import { useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { ImagePlus } from "lucide-react";
-import { layoutCanvasText } from "../../../lib/canvas/text";
+import { CANVAS_FONTS, normalizeTextStyle, layoutCanvasText } from "../../../lib/canvas/text";
 import type { CanvasRect } from "../../../lib/canvas/bounds";
 import type { CanvasDocumentContent, CanvasObject } from "../../../types";
 import type { PromoCrop, PromoVariant, PromoDocument } from "../types";
@@ -28,6 +28,7 @@ function Field({
       {label}
       <input
         type="number"
+        step="any"
         disabled={disabled}
         aria-label={label}
         min={min}
@@ -85,9 +86,119 @@ export function SelectionFields({
 }: SelectionFieldsProps) {
   const { t } = useTranslation();
   const msg = (key: string) => t(`promoLayout.${key}`);
+  const style = current?.type === "text" ? normalizeTextStyle(current) : undefined;
   return (
     <>
-      {" "}
+      {current && (
+        <details className="promo-format" key={current.id}>
+          <summary>{msg("format")}</summary>
+          <div className="promo-grid-fields">
+            {"rotation" in current && (
+              <Field
+                key={current.rotation + "-angle"}
+                label={t("canvas.rotation")}
+                value={current.rotation}
+                min={-360}
+                max={360}
+                disabled={locked}
+                onCommit={(rotation) => change(ids, { rotation })}
+              />
+            )}
+            <Field
+              key={current.opacity + "-opacity"}
+              label={t("canvas.opacity") + " %"}
+              value={Math.round(current.opacity * 100)}
+              min={0}
+              max={100}
+              disabled={locked}
+              onCommit={(pct) => change(ids, { opacity: pct / 100 })}
+            />
+            {current.type === "text" && (
+              <label>
+                <input
+                  type="checkbox"
+                  disabled={locked}
+                  checked={!!current.wrapText}
+                  onChange={(e) => change(ids, { wrapText: e.target.checked })}
+                />{" "}
+                {msg("wrapText")}
+              </label>
+            )}
+            {style && (
+              <>
+                <label className="promo-field">
+                  {t("canvas.fontFamily")}
+                  <select
+                    disabled={locked}
+                    value={style.fontFamily}
+                    onChange={(e) => change(ids, { fontFamily: e.target.value })}
+                  >
+                    {CANVAS_FONTS.map((f) => (
+                      <option key={f.value} value={f.value}>
+                        {t("canvas." + f.label)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="promo-field">
+                  {t("canvas.textAlign")}
+                  <select
+                    disabled={locked}
+                    value={style.textAlign}
+                    onChange={(e) =>
+                      change(ids, { textAlign: e.target.value as typeof style.textAlign })
+                    }
+                  >
+                    {(["left", "center", "right"] as const).map((a, i) => (
+                      <option key={a} value={a}>
+                        {t("canvas." + ["textAlignLeft", "textAlignCenter", "textAlignRight"][i])}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  disabled={locked}
+                  aria-pressed={style.fontWeight === "bold"}
+                  onClick={() =>
+                    change(ids, { fontWeight: style.fontWeight === "bold" ? "normal" : "bold" })
+                  }
+                >
+                  {t("canvas.bold")}
+                </button>
+                <button
+                  type="button"
+                  disabled={locked}
+                  aria-pressed={style.fontStyle === "italic"}
+                  onClick={() =>
+                    change(ids, { fontStyle: style.fontStyle === "italic" ? "normal" : "italic" })
+                  }
+                >
+                  {t("canvas.italic")}
+                </button>
+                <Field
+                  key={style.letterSpacing + "-tracking"}
+                  label={t("canvas.letterSpacing")}
+                  value={style.letterSpacing}
+                  min={-32}
+                  max={128}
+                  disabled={locked}
+                  onCommit={(letterSpacing) => change(ids, { letterSpacing })}
+                />
+                <Field
+                  key={style.lineHeight + "-leading"}
+                  label={t("canvas.lineHeight")}
+                  value={style.lineHeight}
+                  min={0.5}
+                  max={5}
+                  disabled={locked}
+                  onCommit={(lineHeight) => change(ids, { lineHeight })}
+                />
+              </>
+            )}
+          </div>
+        </details>
+      )}
       {current?.type === "text" && (
         <label className="promo-field">
           {msg("edit")}
@@ -136,6 +247,7 @@ export function SelectionFields({
           >
             <option value="cover">{msg("cover")}</option>
             <option value="contain">{msg("contain")}</option>
+            <option value="fill">{msg("stretch")}</option>
           </select>
           {version.accepted && <p className="promo-hint">{msg("cropNext")}</p>}
           <div className="promo-grid-fields">
@@ -199,8 +311,9 @@ export function SelectionFields({
                 type="color"
                 disabled={locked}
                 value={
-                  (current.type === "text" ? current.color : current.fill).match(/^#[0-9a-f]{6}$/i)?.[0] ??
-                  "#000000"
+                  (current.type === "text" ? current.color : current.fill).match(
+                    /^#[0-9a-f]{6}$/i,
+                  )?.[0] ?? "#000000"
                 }
                 onChange={(e) =>
                   change(ids, {

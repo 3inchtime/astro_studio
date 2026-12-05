@@ -12,7 +12,7 @@ import { exportCanvasFrame } from "../../lib/canvas/export";
 import type { CanvasDocumentContent, CanvasGenerationRequest, ImageModel, ImageModelCatalogEntry, GenerationParams } from "../../types";
 
 import type { PromoTarget } from "../promo/types";
-import { targetGenerationSize, targetStatus } from "../promo/generation";
+import { promoProviderPrompt, targetGenerationSize, targetStatus } from "../promo/generation";
 import { preparePromoInputs } from "../promo/commands";
 import type { useCanvasDocumentSession } from "./useCanvasDocumentSession";
 
@@ -53,6 +53,14 @@ function basicCanvasParameters(
   if (saved.aspectRatio && caps.aspectRatios?.length) params.aspectRatio = saved.aspectRatio;
   if (saved.resolution && caps.resolutions?.includes(saved.resolution)) params.resolution = saved.resolution;
   return params;
+}
+
+export type PromoGenerationOptions = Pick<GenerationParams, "model" | "providerProfileId" | "size" | "aspectRatio" | "resolution">;
+
+function pendingFor(content: CanvasDocumentContent, target?: Pick<PromoTarget, "slotId" | "variantId">) {
+  return content.generation_requests?.some(r => r.status === "pending" &&
+    (!target || !r.promoTarget ||
+      (r.promoTarget.slotId === target.slotId && r.promoTarget.variantId === target.variantId))) ?? false;
 }
 
 export function useCanvasGeneration(session: ReturnType<typeof useCanvasDocumentSession>, activeProjectId: string | null) {
@@ -114,6 +122,7 @@ export function useCanvasGeneration(session: ReturnType<typeof useCanvasDocument
   }
 
   const liveRequestsRef = useRef(new Set<string>());
+  const retryingRef = useRef(new Set<string>());
 
   const isDesktopRuntime = hasTauriRuntime();
 
@@ -220,14 +229,18 @@ export function useCanvasGeneration(session: ReturnType<typeof useCanvasDocument
     return req;
   }
 
-  async function retryGeneration(
-    requestId = latestRequest?.request_id,
-    unknownConfirmed = false,
-  ) {
+  async function retryGeneration(requestId = latestRequest?.request_id, unknownConfirmed = false) {
+    if (!requestId || retryingRef.current.has(requestId)) return;
+    retryingRef.current.add(requestId);
+    try { await retrySavedRequest(requestId, unknownConfirmed); }
+    finally { retryingRef.current.delete(requestId); }
+  }
+
+  async function retrySavedRequest(requestId: string, unknownConfirmed: boolean) {
     const documentId = selectedDocumentId;
-    if (!documentId || !requestId || isGenerating) return;
+    if (!documentId || !requestId) return;
     const request = retryableRequest(documentId, requestId);
-    if (!request) return;
+    if (!request || pendingFor(historyPresentRef.current, request.promoTarget)) return;
     let unknown = request.error_code === "provider_outcome_unknown";
     try {
       const saved = await getCanvasGenerationStatus(
@@ -317,28 +330,33 @@ export function useCanvasGeneration(session: ReturnType<typeof useCanvasDocument
     }
   }
 
-  async function handleGenerate(retry?: CanvasGenerationRequest, submission?: { prompt: string; target: PromoTarget }) {
+  async function handleGenerate(retry?: CanvasGenerationRequest, submission?: { prompt: string; target: PromoTarget; options?: PromoGenerationOptions }) {
     const documentId = selectedDocumentId;
     const submittedPrompt = (submission?.prompt ?? retry?.prompt ?? prompt).trim();
+    const target = submission?.target ?? retry?.promoTarget;
     if (
       !isDocumentReady(documentId) ||
       !submittedPrompt ||
-      isGenerating ||
-      historyPresentRef.current.generation_requests?.some((request) => request.status === "pending") ||
+      pendingFor(historyPresentRef.current, target) ||
       !isDesktopRuntime
     )
       return;
-    if (submission && targetStatus(historyPresentRef.current, submission.target) !== "current") return;
-    const target = submission?.target ?? retry?.promoTarget;
+    if (target && (targetStatus(historyPresentRef.current, target) !== "current" ||
+      historyPresentRef.current.promo?.activeVariantId !== target.variantId ||
+      historyPresentRef.current.promo?.layout.lockedIds.includes(target.slotId) ||
+      historyPresentRef.current.layers.some(l => l.locked && l.objects.some(o => o.id === target.slotId)))) return;
     const retrySourcePath = retry?.source_image_path;
     const savedParameters = retry?.parameters;
-    const model = savedParameters?.model ?? imageModel;
+    const model = savedParameters?.model ?? submission?.options?.model ?? imageModel;
     const catalog = getImageModelCatalogEntry(model);
     const defaults = catalog.advancedOptions
       ? savedParameters ?? { ...generationParameters, model }
       : basicCanvasParameters(catalog, submittedPrompt, savedParameters);
-    const parameters = target && !savedParameters
-      ? { ...defaults, ...targetGenerationSize(catalog.parameterCapabilities, target), outputFormat: "png" as const }
+    const parameters: GenerationParams = target
+      ? savedParameters ?? {
+          prompt: promoProviderPrompt(historyPresentRef.current, target, submittedPrompt), model, ...targetGenerationSize(catalog.parameterCapabilities, target),
+          ...submission?.options, outputFormat: "png",
+        }
       : defaults;
     const snapshot = cloneCanvasDocumentContent(historyPresentRef.current);
     const requestId = crypto.randomUUID();
@@ -409,6 +427,7 @@ export function useCanvasGeneration(session: ReturnType<typeof useCanvasDocument
       updateContent(withSource, { replace: true }, documentId);
       await persistDocument(documentId, withSource);
       if (!mountedRef.current || !isDocumentReady(documentId)) return;
+      if (!historyPresentRef.current.generation_requests?.some(r => r.request_id === requestId && r.status === "pending")) return;
       submissionStarted = true;
       const result = await editImage({
         ...parameters,
@@ -422,7 +441,7 @@ export function useCanvasGeneration(session: ReturnType<typeof useCanvasDocument
             ? parameters.outputCompression
             : undefined,
         }),
-        prompt: submittedPrompt,
+        prompt: target ? parameters.prompt || submittedPrompt : submittedPrompt,
         clientRequestId: requestId,
         documentId,
         model,
@@ -531,7 +550,8 @@ export function useCanvasGeneration(session: ReturnType<typeof useCanvasDocument
     cancelRetry: () => setRetryReview(null),
     showRetryReview: !!retryReview && retryReview.documentId === selectedDocumentId && !!retryableRequest(retryReview.documentId, retryReview.requestId),
     handleGenerate,
-    handlePromoGenerate: (prompt: string, target: PromoTarget) => handleGenerate(undefined, { prompt, target }),
+    isPromoGenerating: (target: Pick<PromoTarget, "slotId" | "variantId">) => pendingFor(content, target),
+    handlePromoGenerate: (prompt: string, target: PromoTarget, options?: PromoGenerationOptions) => handleGenerate(undefined, { prompt, target, options }),
     isDesktopRuntime,
   };
 }

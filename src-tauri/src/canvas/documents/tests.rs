@@ -290,6 +290,7 @@ fn save_canvas_document_updates_json_and_preview() {
                 text_align: None,
                 letter_spacing: None,
                 line_height: None,
+                wrap_text: None,
                 head_size: None,
             }],
         }],
@@ -340,6 +341,11 @@ fn promo_document_roundtrip_preserves_assets_and_rejects_a_lossy_downgrade() {
        "schemaVersion":1,"layout":{"roles":{"hero":"hero"},"groups":[],"lockedIds":[]}, "activeVariantId":"front",
        "variants":[{"id":"front","slotId":"hero","label":"Front","source":{"id":"phone","path":"old-root/phone.png","width":10,"height":20}}]
     });
+    wire["promo"]["variants"][0]["productionDraft"] = serde_json::json!({
+        "mode":"preserve", "brief":"Warm light", "model":"gpt-image-2",
+        "providerProfileId":"studio", "output":"1536x1024",
+        "reference":{"id":"phone","path":"former-library/phone.png","width":10,"height":20}
+    });
     let saved = super::save(
         &db,
         &root,
@@ -356,6 +362,10 @@ fn promo_document_roundtrip_preserves_assets_and_rejects_a_lossy_downgrade() {
         saved_wire["promo"]["variants"][0]["source"]["path"],
         source.to_str().unwrap()
     );
+    let draft = &saved_wire["promo"]["variants"][0]["productionDraft"];
+    assert_eq!(draft["reference"]["path"], source.to_str().unwrap());
+    assert_eq!(draft["brief"], "Warm light");
+    assert_eq!(draft["providerProfileId"], "studio");
     let count: i64 = db
         .connection()
         .unwrap()
@@ -365,7 +375,7 @@ fn promo_document_roundtrip_preserves_assets_and_rejects_a_lossy_downgrade() {
             |r| r.get(0),
         )
         .unwrap();
-    assert_eq!(count, 1);
+    assert_eq!(count, 2);
     saved_wire["promo"]["schemaVersion"] = 2.into();
     std::fs::write(
         &saved.document_path,
@@ -388,5 +398,64 @@ fn promo_document_roundtrip_preserves_assets_and_rejects_a_lossy_downgrade() {
     )
     .is_err());
     std::fs::remove_dir_all(root).unwrap();
+    remove_temp_test_db(db_path);
+}
+
+#[test]
+fn independent_design_retains_assets_and_does_not_adopt_jobs_from_the_original() {
+    let (db, db_path) = temp_test_db("design-copy");
+    let root = db_path.with_extension("assets");
+    let source = create(&db, &root, None, Some("Original")).unwrap();
+    let mut wire: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../../shared/fixtures/promo-document.v1.json"
+    ))
+    .unwrap();
+    wire["layers"][0]["objects"][1]["wrapText"] = true.into();
+    wire["generation_requests"] = serde_json::json!([{"request_id":"old","status":"pending"}]);
+    let image = root.join("approved.png");
+    fs::write(&image, b"registered fixture").unwrap();
+    db.connection()
+        .unwrap()
+        .execute(
+            "INSERT INTO canvas_assets(id,file_path) VALUES('accepted',?1)",
+            [image.to_string_lossy().as_ref()],
+        )
+        .unwrap();
+    wire["promo"]["variants"][0]["accepted"] =
+        serde_json::json!({"id":"accepted","path":"approved.png","width":2,"height":3});
+    wire["promo"]["variants"][0]["acceptedRequestId"] = "old".into();
+    let saved = save(
+        &db,
+        &root,
+        &source.id,
+        serde_json::from_value(wire).unwrap(),
+        None,
+        0,
+        &|_| Ok(false),
+    )
+    .unwrap();
+    assert!(duplicate_design(&db, &root, &source.id, "Stale", 0).is_err());
+    let new = duplicate_design(&db, &root, &source.id, "Independent", saved.revision).unwrap();
+    assert_ne!(source.id, new.id);
+    let cloned = load(&db, &root, &new.id).unwrap().content;
+    let original = load(&db, &root, &source.id).unwrap().content;
+    assert_eq!(original.generation_requests.len(), 1);
+    assert!(cloned.generation_requests.is_empty());
+    let variant = &cloned.promo.unwrap()["variants"][0];
+    assert!(variant.get("acceptedRequestId").is_none());
+    assert_eq!(variant["accepted"]["id"], "accepted");
+    assert_eq!(cloned.layers[0].objects[1].wrap_text, Some(true));
+    let refs: i64 = db
+        .connection()
+        .unwrap()
+        .query_row(
+            "SELECT COUNT(DISTINCT document_id) FROM promo_asset_refs WHERE asset_id='accepted'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(refs, 2);
+    drop(db);
+    fs::remove_dir_all(root).unwrap();
     remove_temp_test_db(db_path);
 }

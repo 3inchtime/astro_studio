@@ -45,10 +45,18 @@ fn valid_asset(value: &Value) -> bool {
         && positive(&value["height"])
 }
 fn valid_crop(value: &Value) -> bool {
-    matches!(value["fit"].as_str(), Some("cover" | "contain"))
+    matches!(value["fit"].as_str(), Some("cover" | "contain" | "fill"))
         && ["x", "y"]
             .iter()
             .all(|k| value[k].as_f64().is_some_and(|n| (0.0..=1.0).contains(&n)))
+}
+fn valid_production_draft(draft: &Value) -> bool {
+    matches!(draft["mode"].as_str(), Some("preserve" | "concept"))
+        && draft["brief"].is_string()
+        && ["model", "providerProfileId", "output", "resolution"]
+            .iter()
+            .all(|key| draft.get(*key).is_none_or(valid_id))
+        && draft.get("reference").is_none_or(valid_asset)
 }
 fn valid_target(target: &Value) -> bool {
     valid_id(&target["slotId"])
@@ -148,7 +156,7 @@ pub(super) fn validate(content: &CanvasDocumentContent) -> Result<(), AppError> 
             !objects.contains(id.as_str())
                 || !matches!(
                     role.as_str(),
-                    Some("hero" | "title" | "detail" | "body" | "logo" | "shape")
+                    Some("hero" | "title" | "detail" | "body" | "logo" | "shape" | "image")
                 )
         }) {
             return Err(invalid("Unknown poster role target"));
@@ -179,6 +187,9 @@ pub(super) fn validate(content: &CanvasDocumentContent) -> Result<(), AppError> 
     for variant in value["variants"].as_array().unwrap() {
         if !variant["label"].is_string()
             || !variant.get("crop").is_none_or(valid_crop)
+            || !variant
+                .get("productionDraft")
+                .is_none_or(valid_production_draft)
             || !["source", "foreground", "accepted"]
                 .iter()
                 .all(|k| variant.get(*k).is_none_or(valid_asset))

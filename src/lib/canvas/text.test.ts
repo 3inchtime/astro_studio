@@ -219,3 +219,11 @@ describe("canvas typography", () => {
     expect(restored.rotation).toBe(0);
   });
 });
+
+it("wraps fixed-width design text at words and CJK graphemes and preserves explicit blank lines", () => {
+  const obj = {...text,wrapText:true,width:3,text:"AB CD\n\n测试甲乙"};
+  const result=layoutCanvasText(obj,value=>Array.from(value).length);
+  expect(result.runs.map(r=>r.text)).toEqual(["AB","CD","","测试甲","乙"]);
+  expect(result.width).toBe(3);
+  expect(layoutCanvasText({...obj,wrapText:false},value=>Array.from(value).length).runs.map(r=>r.text)).toEqual(["AB CD","","测试甲乙"]);
+});

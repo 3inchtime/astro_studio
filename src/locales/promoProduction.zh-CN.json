@@ -43,5 +43,20 @@
   "features": "关键特征",
   "queued": "排队中",
   "cancelGeneration": "取消生成",
-  "cancelling": "已请求取消"
+  "cancelling": "已请求取消",
+  "model": "图像模型",
+  "provider": "服务配置",
+  "output": "输出画幅",
+  "resolution": "分辨率",
+  "auto": "自动匹配",
+  "providerError": "无法读取服务配置。",
+  "setupHint": "请先配置此服务，再生成主视觉。",
+  "configure": "配置图像服务",
+  "refLimit": "此模型仅支持底图，请移除风格参考。",
+  "allVersions": "全部版本",
+  "reuse": "用作新版本",
+  "version": "版本",
+  "softness": "笔刷柔边",
+  "previewMask": "预览抠图",
+  "unavailable": "已不可用"
 }

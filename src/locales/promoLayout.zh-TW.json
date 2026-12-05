@@ -67,5 +67,22 @@
   "contain": "顯示完整圖片",
   "anchorX": "水平位置 %",
   "anchorY": "垂直位置 %",
-  "cropNext": "新取景用於下一次生圖，目前顯示已採用的圖。"
+  "cropNext": "新取景用於下一次生圖，目前顯示已採用的圖。",
+  "exportSeries": "匯出所有版本（ZIP）",
+  "seriesTooLarge": "這組圖片超過 128 MB，請分別匯出。",
+  "startFrom": "從現有素材開始",
+  "fromPhoto": "產品照片",
+  "fromViews": "視圖或草圖",
+  "fromGlb": "3D 模型（GLB）",
+  "insertElement": "新增元素",
+  "elementActions": "編輯選取範圍",
+  "image": "圖片",
+  "ungroup": "取消群組",
+  "removeView": "刪除目前版本",
+  "format": "外觀",
+  "copyName": "副本",
+  "wrapText": "依文字框寬度換行",
+  "textSettings": "設定文字模型",
+  "useCanvas": "沿用目前畫布排版",
+  "stretch": "拉伸至區塊"
 }

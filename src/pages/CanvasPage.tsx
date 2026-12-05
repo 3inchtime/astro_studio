@@ -80,7 +80,14 @@ export default function CanvasPage() {
     }
   }, [compactPanel, dockLayout]);
   const { activeProjectId } = useLayoutContext();
-  const session = useCanvasDocumentSession(activeProjectId);
+  const [returnTabAvailable, setReturnTabAvailable] = useState(true);
+  const [returnView] = useState(() => {
+    const search = new URLSearchParams(window.location.search);
+    const tab = search.get("promo");
+    return (tab === "generate" || tab === "layout") ? {id:search.get("document"),tab} as const : null;
+  });
+  const returnDocument = returnView?.id ?? null;
+  const session = useCanvasDocumentSession(activeProjectId, returnDocument);
   const {
     selectedDocumentId,
     loadedDocumentId,
@@ -147,8 +154,8 @@ export default function CanvasPage() {
   useEffect(() => {
     if (!loadedDocumentId || loadedDocumentId !== selectedDocumentId || openedDocument.current === loadedDocumentId) return;
     openedDocument.current = loadedDocumentId;
-    if (content.promo?.schemaVersion === 1) setPromoOpen(true);
-  }, [loadedDocumentId,selectedDocumentId,content.promo?.schemaVersion]);
+    if (content.promo?.schemaVersion === 1 || (returnTabAvailable && loadedDocumentId === returnDocument)) setPromoOpen(true);
+  }, [loadedDocumentId,selectedDocumentId,content.promo?.schemaVersion,returnDocument,returnTabAvailable]);
   const readOnlyPromo = session.isReadOnlyPromo;
   const previewPath = documents.find(entry => entry.id === selectedDocumentId)?.preview_path;
   const visualContent = useMemo(() => readOnlyPromo ? content : projectPromoVariant(content), [content,readOnlyPromo]);
@@ -636,7 +643,7 @@ export default function CanvasPage() {
 
   if (promoOpen && selectedDocumentId && isEditorReady && !readOnlyPromo) {
     return <Suspense fallback={<div role="status">{t("canvas.loading")}</div>}>
-      <PromoWorkspace key={selectedDocumentId} session={session} generation={generation} onClose={() => setPromoOpen(false)} />
+      <PromoWorkspace key={selectedDocumentId} initialTab={returnTabAvailable && selectedDocumentId === returnDocument ? returnView?.tab : "layout"} session={session} generation={generation} onClose={() => { setReturnTabAvailable(false); setPromoOpen(false); }} />
     </Suspense>;
   }
   return (

@@ -67,5 +67,22 @@
   "contain": "Mostrar imagen completa",
   "anchorX": "Horizontal %",
   "anchorY": "Vertical %",
-  "cropNext": "El encuadre se aplica a la próxima generación. Se muestra la imagen aceptada."
+  "cropNext": "El encuadre se aplica a la próxima generación. Se muestra la imagen aceptada.",
+  "exportSeries": "Exportar todas las vistas (ZIP)",
+  "seriesTooLarge": "La serie supera los 128 MB. Exporta cada vista por separado.",
+  "startFrom": "Empezar con un recurso",
+  "fromPhoto": "Foto del producto",
+  "fromViews": "Vistas o bocetos",
+  "fromGlb": "Modelo 3D (GLB)",
+  "insertElement": "Añadir elemento",
+  "elementActions": "Editar selección",
+  "image": "Imagen",
+  "ungroup": "Desagrupar",
+  "removeView": "Eliminar esta vista",
+  "format": "Apariencia",
+  "copyName": "Copia",
+  "wrapText": "Ajustar texto al cuadro",
+  "textSettings": "Configurar modelo de texto",
+  "useCanvas": "Usar el diseño del lienzo",
+  "stretch": "Estirar al bloque"
 }

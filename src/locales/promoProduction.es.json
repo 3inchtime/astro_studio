@@ -43,5 +43,20 @@
   "features": "Rasgos clave",
   "queued": "En cola",
   "cancelGeneration": "Cancelar generación",
-  "cancelling": "Cancelación solicitada"
+  "cancelling": "Cancelación solicitada",
+  "model": "Modelo de imagen",
+  "provider": "Proveedor",
+  "output": "Formato de salida",
+  "resolution": "Resolución",
+  "auto": "Automático",
+  "providerError": "No se pudo cargar la configuración del proveedor.",
+  "setupHint": "Configura este proveedor para generar imágenes.",
+  "configure": "Configurar proveedor",
+  "refLimit": "Quita la referencia de estilo para usar este modelo.",
+  "allVersions": "Todas las versiones",
+  "reuse": "Usar como nueva versión",
+  "version": "Versión",
+  "softness": "Suavidad del pincel",
+  "previewMask": "Ver recorte",
+  "unavailable": "No disponible"
 }

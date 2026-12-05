@@ -1,6 +1,7 @@
 // Coordinates use a right-handed Y-up frame. All six view directions share the subject origin.
 export type Vec2 = readonly [number, number];
 export type Vec3 = [number, number, number];
+export type Axis = "x" | "y" | "z";
 export type Direction = "front" | "right" | "left" | "rear" | "top" | "plan";
 export type Shape = "box" | "cylinder" | "extrude" | "lathe" | "hull";
 export type Primitive = "chair" | "building" | "bottle" | "block";
@@ -15,6 +16,7 @@ export interface ReferenceView {
   quarterTurns: number;
   mirrored: boolean;
   origin: Vec2;
+  originMarked?: boolean;
   ruler?: { a: Vec2; b: Vec2; length: number };
   level: string;
   sourceSize?: Vec2;
@@ -287,6 +289,7 @@ function validReference(ref: ReferenceView): boolean {
       ref.direction,
     ) ||
     !["orthographic", "sketch"].includes(ref.projection) ||
+    (ref.originMarked !== undefined && typeof ref.originMarked !== "boolean") ||
     !hasId(ref.image?.assetId) ||
     typeof ref.image?.path !== "string" ||
     typeof ref.level !== "string" ||

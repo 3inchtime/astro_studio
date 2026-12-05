@@ -109,7 +109,7 @@ export function adoptCandidate(
  * landscape. Prefer similar area when two presets share the same aspect. */
 export function targetGenerationSize(
   caps: import("../../types").ImageModelCatalogEntry["parameterCapabilities"],
-  target: PromoTarget,
+  target: Pick<PromoTarget, "width" | "height">,
 ) {
   const ratio = target.width / target.height;
   const closest = <T extends string>(
@@ -130,4 +130,75 @@ export function targetGenerationSize(
     return { aspectRatio: closest(caps.aspectRatios, ":") };
   const size = closest(caps.sizes, "x");
   return size ? { size } : {};
+}
+
+/** An earlier candidate can become the source of a new version of the current slot. */
+export function reuseCandidate(
+  content: CanvasDocumentContent,
+  destination: Pick<PromoVariant, "id" | "slotId">,
+  candidate: import("./types").PromoCandidate,
+  source: PromoAsset,
+  id: string,
+  label: string,
+): CanvasDocumentContent {
+  const promo = content.promo;
+  const current = promo?.variants.find((v) => v.id === destination.id);
+  if (
+    !promo ||
+    !current ||
+    current.slotId !== destination.slotId ||
+    promo.activeVariantId !== destination.id ||
+    !findSlot(content, current.slotId) ||
+    promo.layout.lockedIds.includes(current.slotId) ||
+    content.layers.some(
+      (l) => l.locked && l.objects.some((o) => o.id === current.slotId),
+    ) ||
+    !content.generation_requests?.some(
+      (r) =>
+        r.request_id === candidate.requestId &&
+        r.promoCandidates?.some(
+          (c) =>
+            c.imageId === candidate.imageId &&
+            c.image.id === candidate.image.id,
+        ),
+    )
+  )
+    return content;
+  return {
+    ...content,
+    promo: {
+      ...promo,
+      activeVariantId: id,
+      variants: [
+        ...promo.variants,
+        { id, slotId: current.slotId, label, source },
+      ],
+    },
+  };
+}
+
+export function promoProviderPrompt(
+  content: CanvasDocumentContent,
+  target: PromoTarget,
+  brief: string,
+) {
+  const notes: string[] = [];
+  if (target.mode === "preserve") {
+    notes.push(
+      "Create a background plate using the first image for camera angle, framing and the subject’s position. Leave out the foreground subject; its original cutout will be composited separately.",
+    );
+  } else {
+    const features = content.promo?.model?.revisions.find(
+      (rev) => rev.id === target.modelRevision,
+    )?.features;
+    if (features?.length)
+      notes.push(
+        "Retain these features of the subject: " + features.join(", ") + ".",
+      );
+  }
+  if (target.styleReference)
+    notes.push(
+      "Use the second image as a style reference. Keep the framing of the first image.",
+    );
+  return [brief, ...notes].join("\n\n");
 }

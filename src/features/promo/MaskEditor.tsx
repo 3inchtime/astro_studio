@@ -26,6 +26,8 @@ export function MaskEditor({
   const [radius, setRadius] = useState(
     Math.max(2, Math.round(source.width / 35)),
   );
+  const [softness, setSoftness] = useState(0);
+  const [preview, setPreview] = useState<string>();
   const [erase, setErase] = useState(false);
   const [kind, setKind] = useState<"luminance" | "alpha">("luminance");
   const [error, setError] = useState("");
@@ -93,6 +95,7 @@ export function MaskEditor({
           if (active) setBusy(false);
         });
     }
+    setPreview(undefined);
     return () => {
       active = false;
     };
@@ -101,7 +104,7 @@ export function MaskEditor({
   function paint(event: React.PointerEvent<HTMLCanvasElement>) {
     const canvas = event.currentTarget;
     const ctx = canvas.getContext("2d");
-    if (!ctx || busy) return;
+    if (!ctx || busy || preview) return;
     const rect = canvas.getBoundingClientRect();
     const x = ((event.clientX - rect.left) * canvas.width) / rect.width;
     const y = ((event.clientY - rect.top) * canvas.height) / rect.height;
@@ -110,7 +113,27 @@ export function MaskEditor({
     ctx.lineCap = "round";
     ctx.lineWidth = radius * 2;
     ctx.beginPath();
-    if (last.current) {
+    if (softness > 0) {
+      const start = last.current ?? { x, y };
+      const distance = Math.hypot(x - start.x, y - start.y);
+      const steps = Math.max(1, Math.ceil(distance / Math.max(1, radius / 3)));
+      for (let i = 1; i <= steps; i++) {
+        const px = start.x + ((x - start.x) * i) / steps;
+        const py = start.y + ((y - start.y) * i) / steps;
+        const gradient = ctx.createRadialGradient(
+          px,
+          py,
+          radius * (1 - softness),
+          px,
+          py,
+          radius,
+        );
+        gradient.addColorStop(0, "white");
+        gradient.addColorStop(1, "rgba(255,255,255,0)");
+        ctx.fillStyle = gradient;
+        ctx.fillRect(px - radius, py - radius, radius * 2, radius * 2);
+      }
+    } else if (last.current) {
       ctx.moveTo(last.current.x, last.current.y);
       ctx.lineTo(x, y);
       ctx.stroke();
@@ -136,10 +159,10 @@ export function MaskEditor({
 
   return (
     <section className="production-mask">
-      <div className="production-mask-stage">
+      <div className="production-mask-stage" data-preview={!!preview}>
         <img
-          src={toAssetUrl(source.path)}
-          alt={copy.source}
+          src={preview ?? toAssetUrl(source.path)}
+          alt={preview ? copy.foreground : copy.source}
           draggable={false}
         />
         <canvas
@@ -180,6 +203,29 @@ export function MaskEditor({
             onChange={(e) => setRadius(Number(e.target.value))}
           />
         </label>
+        <label>
+          {copy.softness}
+          <input
+            type="range"
+            min="0"
+            max="100"
+            value={Math.round(softness * 100)}
+            onChange={(e) => setSoftness(Number(e.target.value) / 100)}
+          />
+        </label>
+        <button
+          aria-pressed={!!preview}
+          disabled={busy}
+          onClick={() =>
+            void run(async () => {
+              if (preview) setPreview(undefined);
+              else if (ref.current)
+                setPreview(await extractSubject(source, ref.current));
+            })
+          }
+        >
+          {copy.previewMask}
+        </button>
         <select
           aria-label={copy.loadMask}
           value={kind}
@@ -193,8 +239,10 @@ export function MaskEditor({
           onClick={() =>
             void run(async () => {
               const picked = await pickPromoImage();
-              if (picked && ref.current)
+              if (picked && ref.current) {
                 putMask(ref.current, await loadImage(picked.path), kind);
+                setPreview(undefined);
+              }
             })
           }
         >

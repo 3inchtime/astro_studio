@@ -1,4 +1,13 @@
-import type { ModelDraft, Evidence, ReferenceView, Vec2, Vec3 } from "./types";
+import type {
+  ModelDraft,
+  ModelPart,
+  Axis,
+  Direction,
+  Evidence,
+  ReferenceView,
+  Vec2,
+  Vec3,
+} from "./types";
 export function orientedSize(ref: ReferenceView): Vec2 {
   const [, , w, h] = ref.crop;
   return ref.quarterTurns % 2 ? [h, w] : [w, h];
@@ -53,7 +62,7 @@ export function reviseTransform(
     modelUnitsPerPixel: undefined,
   };
   const [w, h] = orientedSize(next);
-  return { ...next, origin: [w / 2, h] };
+  return { ...next, origin: [w / 2, h], originMarked: undefined };
 }
 export function imageTransform(
   ref: ReferenceView,
@@ -134,6 +143,7 @@ export function fitPartToDrawing(
   const absolute = calibrate(view);
   const scale =
     absolute ??
+    view.modelUnitsPerPixel ??
     (part.axisEvidence?.[axisY === 1 ? "y" : "z"]
       ? part.dimensions[axisY] / py
       : part.dimensions[axisX] / px);
@@ -168,4 +178,60 @@ export function fitPartToDrawing(
     [keys[axisY]]: evidence,
   };
   return updated;
+}
+
+/** Opposite and floor-plan views share a projection plane; neither adds the missing axis. */
+export function missingOrthographicView(
+  views: ReferenceView[],
+): Direction | undefined {
+  if (!views.length) return;
+  function plane(direction: Direction) {
+    if (direction === "left" || direction === "right") return "side";
+    if (direction === "top" || direction === "plan") return "top";
+    return "front";
+  }
+  const planes = new Set(
+    views
+      .filter((v) => v.projection === "orthographic")
+      .map((v) => plane(v.direction)),
+  );
+  if (planes.size >= 2) return;
+  const known = planes.values().next().value ?? plane(views[0].direction);
+  return known === "front" ? "right" : "front";
+}
+
+const coordinateAxes = ["x", "y", "z"] as const;
+export function fitDimensionConflicts(
+  before: ModelDraft,
+  proposed: ModelDraft,
+  partId: string,
+): Axis[] {
+  if (before.unit !== proposed.unit) return [];
+  const original = before.parts.find((p) => p.id === partId);
+  const fitted = proposed.parts.find((p) => p.id === partId);
+  if (!original || !fitted) return [];
+  return coordinateAxes.filter(
+    (axis, i) =>
+      original.axisEvidence?.[axis] &&
+      scaleConflicts(original.dimensions[i], fitted.dimensions[i]),
+  );
+}
+
+/** Retaining an earlier dimension also retains its matching center and source drawing. */
+export function chooseFitDimensions(
+  proposed: ModelDraft,
+  previous: ModelPart,
+  retain: Axis[],
+): ModelDraft {
+  const result = structuredClone(proposed);
+  const fitted = result.parts.find((p) => p.id === previous.id);
+  if (!fitted) return result;
+  fitted.axisEvidence ??= {};
+  for (const axis of retain) {
+    const index = coordinateAxes.indexOf(axis);
+    fitted.dimensions[index] = previous.dimensions[index];
+    fitted.position[index] = previous.position[index];
+    fitted.axisEvidence[axis] = previous.axisEvidence?.[axis];
+  }
+  return result;
 }

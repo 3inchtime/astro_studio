@@ -63,6 +63,21 @@ export async function createCanvasDocument(
   });
 }
 
+export async function duplicateDesignDocument(sourceId: string, name: string, expectedRevision: number): Promise<CanvasDocument> {
+  if (hasTauriRuntime()) return invoke("duplicate_design_document", {sourceId,name,expectedRevision});
+  const original = await getCanvasDocument(sourceId);
+  if (original.revision !== expectedRevision || !original.content.promo) throw Error("stale");
+  const id = crypto.randomUUID();
+  const timestamp = new Date().toISOString();
+  const content = original.content;
+  content.generation_requests = [];
+  for (const view of content.promo!.variants) {
+    delete view.acceptedRequestId;
+    delete view.acceptedImageId;
+  }
+  return editBrowserDocument(id, ()=>({...original,id,name,content,document_path:id,revision:0,created_at:timestamp,updated_at:timestamp}));
+}
+
 export async function listCanvasDocuments(
   projectId?: string | null,
 ): Promise<CanvasDocument[]> {

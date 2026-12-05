@@ -67,5 +67,22 @@
   "contain": "显示完整图片",
   "anchorX": "水平位置 %",
   "anchorY": "垂直位置 %",
-  "cropNext": "新取景用于下次出图，当前显示已采纳图。"
+  "cropNext": "新取景用于下次出图，当前显示已采纳图。",
+  "exportSeries": "导出全部版本（ZIP）",
+  "seriesTooLarge": "这组图片超过 128 MB，请分别导出。",
+  "startFrom": "从已有素材开始",
+  "fromPhoto": "产品照片",
+  "fromViews": "视图或草稿",
+  "fromGlb": "3D 模型（GLB）",
+  "insertElement": "添加元素",
+  "elementActions": "编辑选区",
+  "image": "图片",
+  "ungroup": "取消编组",
+  "removeView": "删除当前版本",
+  "format": "外观",
+  "copyName": "副本",
+  "wrapText": "按文本框宽度换行",
+  "textSettings": "配置文本模型",
+  "useCanvas": "沿用当前画布排版",
+  "stretch": "拉伸至区块"
 }

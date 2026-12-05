@@ -50,6 +50,65 @@ pub(crate) fn write_poster_export(destination: Option<&Path>, png: &str) -> Resu
     Ok(true)
 }
 
+#[derive(serde::Deserialize)]
+pub(crate) struct PosterExportEntry {
+    name: String,
+    png: String,
+}
+
+pub(crate) fn write_poster_series(
+    destination: &Path,
+    entries: &[PosterExportEntry],
+) -> Result<(), AppError> {
+    use std::{
+        collections::HashSet,
+        io::{Cursor, Write},
+    };
+    let invalid = || AppError::Validation {
+        message: "Invalid poster PNG series.".into(),
+    };
+    let mut names = HashSet::new();
+    let mut size = 0usize;
+    if entries.is_empty() {
+        return Err(invalid());
+    }
+    let mut archive = zip::ZipWriter::new(Cursor::new(Vec::new()));
+    let options =
+        zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    for entry in entries {
+        if entry.name.len() > 240
+            || !entry.name.ends_with(".png")
+            || entry.name.starts_with('.')
+            || entry
+                .name
+                .chars()
+                .any(|c| c.is_control() || "/\\:*?\"<>|".contains(c))
+            || !names.insert(entry.name.to_lowercase())
+        {
+            return Err(invalid());
+        }
+        let png = crate::canvas_assets::decode_poster_png(&entry.png)?;
+        size = size.checked_add(png.len()).ok_or_else(invalid)?;
+        if size > 128 * 1024 * 1024 {
+            return Err(invalid());
+        }
+        archive
+            .start_file(&entry.name, options)
+            .map_err(|e| AppError::FileSystem {
+                message: e.to_string(),
+            })?;
+        archive.write_all(&png)?;
+    }
+    let bytes = archive
+        .finish()
+        .map_err(|e| AppError::FileSystem {
+            message: e.to_string(),
+        })?
+        .into_inner();
+    crate::storage::atomic_write(destination, &bytes)
+        .map_err(|message| AppError::FileSystem { message })
+}
+
 fn write_registered_canvas_export(
     file_path: &Path,
     bytes: &[u8],

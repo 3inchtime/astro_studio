@@ -1,7 +1,13 @@
 import { BufferGeometry, Float32BufferAttribute } from "three";
-import { calibrate, imageToWorld, orientedSize } from "./calibration";
+import {
+  calibrate,
+  imageToWorld,
+  orientedSize,
+  scaleConflicts,
+} from "./calibration";
 import {
   createPart,
+  type Axis,
   type ModelPart,
   type ReferenceView,
   type Vec3,
@@ -84,7 +90,7 @@ export function silhouetteMask({ width: w, height: h, data }: Raster): Mask {
     bounds: [x0, y0, x1 - x0, y1 - y0],
   };
 }
-interface Sample {
+export interface HullSample {
   view: ReferenceView;
   mask: Mask;
 }
@@ -101,7 +107,17 @@ function axes(v: ReferenceView): [number, number] {
   if (v.direction === "right" || v.direction === "left") return [2, 1];
   return [0, 1];
 }
-export function makeHull(samples: Sample[], name: string) {
+export type AxisSources = Partial<Record<Axis, string>>;
+export interface AxisConflict {
+  axis: Axis;
+  readings: { viewId: string; value: number }[];
+}
+
+export function makeHull(
+  samples: HullSample[],
+  name: string,
+  sources: AxisSources = {},
+) {
   if (!samples.length) throw new Error("addReference");
   const views = samples.some((s) => s.view.projection === "orthographic")
     ? samples.filter((s) => s.view.projection === "orthographic")
@@ -114,11 +130,9 @@ export function makeHull(samples: Sample[], name: string) {
   );
   const physical = ordered.some(({ view }) => !!calibrate(view));
   const evidence: ModelPart["axisEvidence"] = {};
-  const measured = new Map<number, { dim: number; viewId: string }>();
-  const conflicts: string[] = [],
-    viewScales: Record<string, number> = {};
-  // Anchor each view at its silhouette for visual intersection. Preserve the numeric
-  // registration separately for the part center and independently measured extents.
+  const measured = new Map<Axis, AxisConflict["readings"]>();
+  const viewScales: Record<string, number> = {};
+  // Calibrated views establish physical axes before unmeasured views inherit a shared scale.
   for (const { view, mask } of ordered) {
     const [ax, ay] = axes(view),
       [x, y, w, h] = mask.bounds,
@@ -146,27 +160,13 @@ export function makeHull(samples: Sample[], name: string) {
       [ax, pw * scale],
       [ay, ph * scale],
     ]) {
-      const prior = measured.get(axis);
-      if (
-        userScale &&
-        prior &&
-        Math.abs(prior.dim - value) > Math.max(prior.dim, value) * 0.03
-      )
-        conflicts.push(
-          "XYZ"[axis] +
-            " · " +
-            prior.viewId.slice(0, 6) +
-            " " +
-            Number(prior.dim.toFixed(2)) +
-            " / " +
-            view.id.slice(0, 6) +
-            " " +
-            Number(value.toFixed(2)) +
-            " mm",
-        );
-      if (userScale && !prior)
-        measured.set(axis, { dim: value, viewId: view.id });
-      if (!dimensions[axis]) {
+      const key = (["x", "y", "z"] as const)[axis];
+      if (userScale) {
+        const readings = measured.get(key) ?? [];
+        readings.push({ viewId: view.id, value });
+        measured.set(key, readings);
+      }
+      if (!dimensions[axis] || (userScale && sources[key] === view.id)) {
         dimensions[axis] = value;
         position[axis] = center[axis];
         evidence[(["x", "y", "z"] as const)[axis]] = {
@@ -183,6 +183,31 @@ export function makeHull(samples: Sample[], name: string) {
   const maximum = Math.max(...dimensions);
   for (let i = 0; i < 3; i++)
     if (!dimensions[i]) dimensions[i] = maximum * 0.45;
+  // An explicitly placed origin registers a drawing to model space. Until it is
+  // placed, fit the silhouette bounds so unregistered scans can still be studied.
+  const samplingWindows = views.map(({ view, mask }) => {
+    const window = [...mask.bounds];
+    if (view.originMarked && view.projection === "orthographic") {
+      const [ax, ay] = axes(view);
+      const signs = [
+        view.direction === "right" || view.direction === "rear" ? -1 : 1,
+        ay === 2 ? 1 : -1,
+      ];
+      const size = orientedSize(view);
+      [ax, ay].forEach((axis, i) => {
+        const selected = sources[(["x", "y", "z"] as const)[axis]];
+        if (selected && selected !== view.id && calibrate(view)) return;
+        const ratio = (i === 0 ? mask.width : mask.height) / size[i];
+        const scale = viewScales[view.id];
+        const span = (dimensions[axis] / scale) * ratio;
+        const center =
+          (view.origin[i] + (signs[i] * position[axis]) / scale) * ratio;
+        window[i] = center - span / 2;
+        window[i + 2] = span;
+      });
+    }
+    return { view, mask, window };
+  });
   const resolution = 24,
     bytes = new Uint8Array(resolution ** 3 / 8);
   let occupied = 0;
@@ -192,7 +217,7 @@ export function makeHull(samples: Sample[], name: string) {
         const nx = (x + 0.5) / resolution,
           ny = (y + 0.5) / resolution,
           nz = (z + 0.5) / resolution;
-        const filled = views.every(({ view, mask }) => {
+        const filled = samplingWindows.every(({ view, mask, window }) => {
           let u = nx,
             v = 1 - ny;
           if (view.direction === "right") u = 1 - nz;
@@ -200,11 +225,14 @@ export function makeHull(samples: Sample[], name: string) {
           else if (view.direction === "rear") u = 1 - nx;
           else if (view.direction === "top" || view.direction === "plan")
             v = nz;
-          const [x0, y0, w, h] = mask.bounds;
+          const ix = Math.floor(window[0] + u * window[2]);
+          const iy = Math.floor(window[1] + v * window[3]);
           return (
-            mask.solid[
-              (y0 + Math.floor(v * h)) * mask.width + x0 + Math.floor(u * w)
-            ] === 1
+            ix >= 0 &&
+            iy >= 0 &&
+            ix < mask.width &&
+            iy < mask.height &&
+            mask.solid[iy * mask.width + ix] === 1
           );
         });
         if (filled) {
@@ -221,7 +249,12 @@ export function makeHull(samples: Sample[], name: string) {
   return {
     part,
     unit: physical ? ("mm" as const) : ("relative" as const),
-    conflicts,
+    conflicts: [...measured].flatMap(([axis, readings]) => {
+      const values = readings.map((r) => r.value);
+      return scaleConflicts(Math.min(...values), Math.max(...values))
+        ? [{ axis, readings }]
+        : [];
+    }),
     viewScales,
   };
 }

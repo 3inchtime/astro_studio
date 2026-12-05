@@ -43,5 +43,20 @@
   "features": "Caractéristiques clés",
   "queued": "En attente",
   "cancelGeneration": "Annuler la génération",
-  "cancelling": "Annulation demandée"
+  "cancelling": "Annulation demandée",
+  "model": "Modèle d’image",
+  "provider": "Fournisseur",
+  "output": "Format de sortie",
+  "resolution": "Résolution",
+  "auto": "Automatique",
+  "providerError": "Impossible de charger les paramètres du fournisseur.",
+  "setupHint": "Configurez ce fournisseur pour générer des images.",
+  "configure": "Configurer le fournisseur",
+  "refLimit": "Retirez la référence de style pour utiliser ce modèle.",
+  "allVersions": "Toutes les versions",
+  "reuse": "Utiliser comme nouvelle version",
+  "version": "Version",
+  "softness": "Douceur du pinceau",
+  "previewMask": "Aperçu du détourage",
+  "unavailable": "Indisponible"
 }

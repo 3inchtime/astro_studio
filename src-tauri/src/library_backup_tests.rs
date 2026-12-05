@@ -877,6 +877,10 @@ fn promo_archive_restores_model_camera_refs_and_inputs_under_new_root() {
     let original = fixture._root.0.join("chair.glb");
     fs::write(&original, &glb).unwrap();
     let model = model_assets::import(&fixture.db, &fixture.paths.assets, &original).unwrap();
+    assert_eq!(
+        serde_json::to_value(&model).unwrap()["original_name"],
+        "chair.glb"
+    );
     fs::remove_file(original).unwrap();
     let image = fixture.image("assets/images/shot.png", [50, 80, 75, 255]);
     fixture.add_generation("capture");
@@ -890,7 +894,11 @@ fn promo_archive_restores_model_camera_refs_and_inputs_under_new_root() {
     .unwrap();
     let asset = json!({"id":"capture-img","path":image,"width":320,"height":160});
     content["layers"][0]["objects"] = json!([{"type":"rectangle","id":"hero"}]);
-    content["promo"] = json!({"schemaVersion":1,"layout":{"roles":{"hero":"hero"},"groups":[],"lockedIds":[]},"activeVariantId":"front","variants":[{"id":"front","label":"Front","slotId":"hero","cameraRevision":"camera-1","source":asset}],"model":{"references":[],"revisions":[],"cameras":[],"features":[],"draft":{"parts":[],"upAxis":"Y","heading":0,"scale":1,"grounded":true,"unit":"relative","source":{"modelAssetId":model.id,"path":model.file_path}}}});
+    content["promo"] = json!({"schemaVersion":1,"layout":{"roles":{"hero":"hero"},"groups":[],"lockedIds":[]},"activeVariantId":"front","variants":[{"id":"front","label":"Front","slotId":"hero","cameraRevision":"camera-1","source":asset}],"model":{"references":[],"revisions":[],"cameras":[],"features":[],"draft":{"parts":[],"upAxis":"Y","heading":0,"scale":1,"grounded":true,"unit":"relative","source":{"modelAssetId":model.id,"path":model.file_path,"name":model.original_name}}}});
+    content["promo"]["variants"][0]["productionDraft"] = json!({
+        "mode": "preserve", "brief": "Soft afternoon light", "model":"nano-banana",
+        "providerProfileId":"studio", "output":"4:5", "resolution":"2K", "reference":asset
+    });
     content["generation_requests"] = json!([{"request_id":"job","promoTarget":{"slotId":"hero","variantId":"front","mode":"concept","width":320,"height":160,"source":asset}}]);
     documents::save(
         &fixture.db,
@@ -923,8 +931,14 @@ fn promo_archive_restores_model_camera_refs_and_inputs_under_new_root() {
     assert!(reopened.missing_assets.is_empty());
     let poster = reopened.content.promo.unwrap();
     assert_eq!(poster["model"]["draft"]["source"]["path"], copy.file_path);
+    assert_eq!(poster["model"]["draft"]["source"]["name"], "chair.glb");
     assert_eq!(poster["variants"][0]["cameraRevision"], "camera-1");
     let asset_path = poster["variants"][0]["source"]["path"].as_str().unwrap();
+    let draft = &poster["variants"][0]["productionDraft"];
+    assert_eq!(draft["reference"]["path"], asset_path);
+    assert_eq!(draft["reference"]["id"], "capture-img");
+    assert_eq!(draft["brief"], "Soft afternoon light");
+    assert_eq!(draft["providerProfileId"], "studio");
     assert!(Path::new(asset_path).starts_with(&root));
     assert_eq!(
         reopened.content.generation_requests[0]["promoTarget"]["source"]["path"],

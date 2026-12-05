@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  createCanvasDocumentContent,
-  createCanvasLayer,
-} from "../../../lib/canvas/document";
+import { createCanvasDocumentContent, createCanvasLayer } from "../../../lib/canvas/document";
 import {
   applyPatch,
   attachLayout,
@@ -38,10 +35,7 @@ describe("campaign layout", () => {
   it("rejects duplicate ids, nonfinite dimensions, unknown image assets and invalid groups", () => {
     const spec = localBlueprint("title", labels);
     expect(() =>
-      validateBlueprint(
-        { ...spec, objects: [...spec.objects, spec.objects[0]] },
-        [],
-      ),
+      validateBlueprint({ ...spec, objects: [...spec.objects, spec.objects[0]] }, []),
     ).toThrow();
     expect(() => validateBlueprint({ ...spec, width: Infinity }, [])).toThrow();
     expect(() =>
@@ -83,9 +77,9 @@ describe("campaign layout", () => {
       layers: original.layers.map((l) => ({ ...l, id: l.id + "old" })),
     };
     const next = attachLayout(base, localBlueprint("New", labels), labels);
-    expect(
-      new Set(next.layers.flatMap((l) => l.objects.map((o) => o.id))).size,
-    ).toBe(next.layers.flatMap((l) => l.objects).length);
+    expect(new Set(next.layers.flatMap((l) => l.objects.map((o) => o.id))).size).toBe(
+      next.layers.flatMap((l) => l.objects).length,
+    );
     expect(next.layers.slice(-base.layers.length)).toEqual(base.layers);
   });
   it("moves the whole group in one operation and refuses any locked member", () => {
@@ -120,9 +114,10 @@ describe("campaign layout", () => {
       { id: "other", slotId: "hero", label: "Other" },
     ];
     const projected = projectPromoVariant(next);
-    expect(
-      projected.layers.flatMap((l) => l.objects).find((o) => o.id === "hero"),
-    ).toMatchObject({ type: "image", image_path: "final.png" });
+    expect(projected.layers.flatMap((l) => l.objects).find((o) => o.id === "hero")).toMatchObject({
+      type: "image",
+      image_path: "final.png",
+    });
     expect(
       projectPromoVariant(next, "other")
         .layers.flatMap((l) => l.objects)
@@ -151,12 +146,8 @@ it("preserves the last hero and locked objects across keyboard edits in the ordi
       objects: l.objects.filter((o) => o.id !== id),
     })),
   });
-  expect(() => reconcileCanvasEdit(content, drop("hero"))).toThrow(
-    "requiredHero",
-  );
-  expect(
-    reconcileCanvasEdit(content, drop("date")).promo?.layout.roles.date,
-  ).toBeUndefined();
+  expect(() => reconcileCanvasEdit(content, drop("hero"))).toThrow("requiredHero");
+  expect(reconcileCanvasEdit(content, drop("date")).promo?.layout.roles.date).toBeUndefined();
   content.promo!.layout.lockedIds = ["date"];
   expect(() => reconcileCanvasEdit(content, drop("date"))).toThrow("locked");
   expect(localChange("信息区整体上移 24 像素")).toEqual({ dy: -24 });
@@ -164,15 +155,16 @@ it("preserves the last hero and locked objects across keyboard edits in the ordi
 
 import { placeImage, slotCrop } from "./layout";
 it("keeps all pixels when fitting and applies explicit crop alignment to a source only", () => {
-  expect(
-    placeImage(100, 200, 100, 100, { fit: "contain", x: 1, y: 0 }),
-  ).toEqual({
+  expect(placeImage(100, 200, 100, 100, { fit: "contain", x: 1, y: 0 })).toEqual({
     src: { x: 0, y: 0, width: 100, height: 200 },
     dst: { x: 50, y: 0, width: 50, height: 100 },
   });
-  expect(
-    placeImage(100, 200, 100, 100, { fit: "cover", x: 0.5, y: 1 }).src,
-  ).toEqual({ x: 0, y: 100, width: 100, height: 100 });
+  expect(placeImage(100, 200, 100, 100, { fit: "cover", x: 0.5, y: 1 }).src).toEqual({
+    x: 0,
+    y: 100,
+    width: 100,
+    height: 100,
+  });
   const doc = create();
   const v = doc.promo!.variants[0];
   v.crop = { fit: "cover", x: 1, y: 0 };
@@ -184,11 +176,7 @@ it("keeps all pixels when fitting and applies explicit crop alignment to a sourc
 import { bindLayoutImage, existingLayoutAssets } from "./layout";
 it("binds an imported Logo to the shared layout while retaining its independent position and lock", () => {
   const base = createCanvasDocumentContent();
-  const draft = attachLayout(
-    base,
-    localBlueprint("“手机” Logo 900 × 1200", labels),
-    labels,
-  );
+  const draft = attachLayout(base, localBlueprint("“手机” Logo 900 × 1200", labels), labels);
   const asset = {
     id: "official-logo",
     path: "/logos/official.png",
@@ -196,10 +184,79 @@ it("binds an imported Logo to the shared layout while retaining its independent 
     height: 100,
   };
   const updated = bindLayoutImage(draft, "logo", asset);
-  expect(
-    updated.layers.flatMap((l) => l.objects).find((o) => o.id === "logo"),
-  ).toMatchObject({ type: "image", asset_id: asset.id });
+  expect(updated.layers.flatMap((l) => l.objects).find((o) => o.id === "logo")).toMatchObject({
+    type: "image",
+    asset_id: asset.id,
+  });
   expect(existingLayoutAssets(updated)).toEqual([asset]);
   updated.promo!.layout.lockedIds = ["logo"];
   expect(() => bindLayoutImage(updated, "logo", asset)).toThrow("locked");
+});
+
+it("applies targeted changes to a selected block as one proposal, rejecting any outside ID", async () => {
+  const { previewLayoutChanges } = await import("./layout");
+  const doc = create();
+  const proposal = {
+    patches: [
+      { ids: ["title"], patch: { text: "Revised title" } },
+      { ids: ["date"], patch: { fontSize: 36, dy: 12 } },
+    ],
+  };
+  const { result } = previewLayoutChanges(doc, ["title", "date"], proposal);
+  expect(result.layers[0].objects.find((o) => o.id === "title")).toMatchObject({
+    text: "Revised title",
+  });
+  expect(result.layers[0].objects.find((o) => o.id === "date")).toMatchObject({ fontSize: 36 });
+  expect(() => previewLayoutChanges(doc, ["title"], proposal)).toThrow("invalidPatch");
+  expect(doc.layers[0].objects.find((o) => o.id === "title")).toMatchObject({ text: "Open House" });
+});
+
+it("keeps numeric formatting instructions out of user copy", () => {
+  expect(localChange("字号改成 36", "text")).toEqual({ fontSize: 36 });
+  expect(localChange("颜色改为 #aabbcc", "text")).toEqual({ color: "#aabbcc" });
+  expect(localChange("填充色改为 #aabbcc", "rectangle")).toEqual({ fill: "#aabbcc" });
+  expect(localChange("up 24 px and change the font", "text")).toBeUndefined();
+});
+
+it("uses supplied copy and an explicit image column while offline", () => {
+  const plan = localBlueprint(
+    "1600 × 900；标题：椅子的结构；日期：12 月 18 日；地址：上海；主视觉靠右",
+    labels,
+  );
+  const hero = plan.objects.find((o) => o.role === "hero")!;
+  expect(hero.x).toBeGreaterThan(0);
+  expect(hero.x + hero.width).toBe(1600);
+  expect(plan.objects.find((o) => o.role === "detail")?.text).toBe("12 月 18 日");
+  expect(plan.objects.find((o) => o.role === "body")?.text).toBe("上海");
+  const title = plan.objects.find((o) => o.role === "title")!;
+  expect(title.text).toBe("椅子的结构");
+  expect(title.x + title.width).toBeLessThanOrEqual(hero.x);
+});
+
+it("retains the original frame, stacking, and image stretch when upgrading existing artwork", async () => {
+  const { useExistingArtwork, placeImage, slotCrop } = await import("./layout");
+  const { createImageObject } = await import("../../../lib/canvas/document");
+  const original = createCanvasDocumentContent();
+  const image = createImageObject({
+    id: "original-photo",
+    asset_id: "a",
+    image_path: "photos/a.png",
+    width: 75,
+    height: 90,
+    original_width: 80,
+    original_height: 50,
+  });
+  original.layers[0].objects.push(image);
+  const upgraded = useExistingArtwork(original, labels, [image.id]);
+  expect(upgraded.layers).toBe(original.layers);
+  expect(upgraded.frame).toBe(original.frame);
+  expect(upgraded.promo!.variants[0].slotId).toBe(image.id);
+  expect(placeImage(80, 50, 75, 90, slotCrop(upgraded, image.id))).toEqual({
+    src: { x: 0, y: 0, width: 80, height: 50 },
+    dst: { x: 0, y: 0, width: 75, height: 90 },
+  });
+  original.layers[0].locked = true;
+  const locked = useExistingArtwork(original, labels, []);
+  expect(locked.layers[0]).toBe(original.layers[0]);
+  expect(locked.promo!.variants[0].slotId).not.toBe(image.id);
 });

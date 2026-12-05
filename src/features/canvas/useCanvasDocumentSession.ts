@@ -1,3 +1,4 @@
+import { duplicateDesignDocument } from "./commands";
 import { readablePromo } from "../promo/validate";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -10,7 +11,7 @@ import { reconcileSelectedObjectIds } from "../../lib/canvas/selection";
 import { useCanvasDocumentsQuery } from "../../lib/queries/canvasDocuments";
 import type { CanvasDocumentContent, CanvasMissingAsset } from "../../types";
 
-export function useCanvasDocumentSession(activeProjectId: string | null) {
+export function useCanvasDocumentSession(activeProjectId: string | null, initialDocumentId?: string | null) {
   const { t } = useTranslation();
   const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(
     null,
@@ -97,7 +98,7 @@ export function useCanvasDocumentSession(activeProjectId: string | null) {
       currentDocumentId &&
       documents.some((document) => document.id === currentDocumentId)
         ? currentDocumentId
-        : (documents[0]?.id ?? null);
+        : (documents.find(document => document.id === initialDocumentId)?.id ?? documents[0]?.id ?? null);
 
     if (nextDocumentId !== currentDocumentId) {
       void transitionToDocument(nextDocumentId).catch(() => {});
@@ -509,6 +510,18 @@ export function useCanvasDocumentSession(activeProjectId: string | null) {
     await persistDocument(documentId, rebased);
   }
 
+  async function duplicateDesign(name: string) {
+    const source = loadedDocumentIdRef.current;
+    if (!isDocumentReady(source)) throw Error("stale");
+    const snapshot = historyPresentRef.current;
+    clearSaveTimer();
+    if (isDirtyRef.current) await persistDocument(source, snapshot);
+    if (!isDocumentReady(source) || snapshot !== historyPresentRef.current) throw Error("stale");
+    const copy = await duplicateDesignDocument(source,name,revisionsRef.current.get(source) ?? 0);
+    await refetch();
+    if (isDocumentReady(source)) await transitionToDocument(copy.id);
+  }
+
   async function handleSaveCopy() {
     const sourceId = loadedDocumentIdRef.current;
     if (!sourceId || !isDocumentReady(sourceId)) return;
@@ -614,6 +627,7 @@ export function useCanvasDocumentSession(activeProjectId: string | null) {
     handleUndo,
     handleRedo,
     handleSaveCopy,
+    duplicateDesign,
     handleCreateDocument,
     handleRetrySave,
     handleRetryLoad,

@@ -57,7 +57,8 @@ export async function preparePromoInputs(
   documentId: string,
   target: import("./types").PromoTarget,
 ) {
-  if (target.inputImage) return target;
+  if (target.inputImage && (!target.foreground || target.inputForeground))
+    return target;
   const { frameImage } = await import("./composite");
   const w = Math.max(1, Math.round(target.width)),
     h = Math.max(1, Math.round(target.height));
@@ -69,8 +70,9 @@ export async function preparePromoInputs(
       : savePromoImage(documentId, await frameImage(asset, w, h, target.crop));
   }
   const [inputImage, inputForeground] = await Promise.all([
-    rasterize(target.source),
-    target.foreground ? rasterize(target.foreground) : undefined,
+    target.inputImage ?? rasterize(target.source),
+    target.inputForeground ??
+      (target.foreground ? rasterize(target.foreground) : undefined),
   ]);
   return { ...target, inputImage, inputForeground };
 }

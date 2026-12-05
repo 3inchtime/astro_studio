@@ -65,7 +65,19 @@ function textureSize(image: DataView, mime: string): [number, number] {
   }
   return invalid();
 }
+export interface PortableModel {
+  unit: "relative" | "mm";
+  grounded: boolean;
+  studioEnvironment: boolean;
+}
 interface GlbMetadata {
+  scene?: number;
+  scenes?: {
+    extras?: {
+      astroStudioModel?: Partial<PortableModel> & { version?: number };
+    };
+  }[];
+
   asset: { version: string };
   buffers?: { uri?: string; byteLength: number }[];
   bufferViews?: { buffer: number; byteOffset?: number; byteLength: number }[];
@@ -160,5 +172,18 @@ export function checkEmbeddedGlb(bytes: ArrayBuffer) {
       (pixels += w * h) > 64 * 1024 * 1024
     )
       throw new Error("imageBudget");
+  }
+  const info = json.scenes?.[json.scene ?? 0]?.extras?.astroStudioModel;
+  if (
+    info?.version === 1 &&
+    (info.unit === "relative" || info.unit === "mm") &&
+    typeof info.grounded === "boolean" &&
+    typeof info.studioEnvironment === "boolean"
+  ) {
+    return {
+      unit: info.unit,
+      grounded: info.grounded,
+      studioEnvironment: info.studioEnvironment,
+    } satisfies PortableModel;
   }
 }

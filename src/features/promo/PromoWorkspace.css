@@ -13,8 +13,7 @@
 .promo-workspace :where(button, select, input, textarea) {
   font: inherit;
 }
-.promo-workspace
-  :where(button, select, .promo-field input, .promo-field textarea) {
+.promo-workspace :where(button, select, .promo-field input, .promo-field textarea) {
   border: 1px solid var(--color-control-border, var(--color-border));
   border-radius: 8px;
   background: var(--color-surface);
@@ -446,4 +445,42 @@
   .promo-tabs button {
     min-height: 36px;
   }
+}
+
+.promo-start-sources {
+  display: grid;
+  gap: 8px;
+}
+.promo-start-sources > span {
+  color: var(--color-muted);
+}
+.promo-inline-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-block: 4px;
+}
+.promo-inline-tools select {
+  min-width: 0;
+}
+.promo-actions > button.promo-series {
+  width: auto;
+  padding-inline: 8px;
+}
+@container (max-width: 760px) {
+  .promo-actions > .promo-series span {
+    display: none;
+  }
+}
+.promo-format summary {
+  cursor: pointer;
+  padding-block: 4px;
+}
+.promo-format[open] > .promo-grid-fields {
+  margin-block: 8px;
+}
+.promo-settings-link {
+  color: var(--color-primary);
+  text-decoration: underline;
 }

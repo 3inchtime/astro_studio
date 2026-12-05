@@ -518,6 +518,8 @@ pub struct CanvasObject {
         skip_serializing_if = "Option::is_none"
     )]
     pub line_height: Option<f64>,
+    #[serde(default, rename = "wrapText", skip_serializing_if = "Option::is_none")]
+    pub wrap_text: Option<bool>,
     #[serde(default, rename = "headSize")]
     pub head_size: Option<f64>,
 }

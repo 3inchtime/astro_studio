@@ -105,7 +105,7 @@ export default function SettingsPage() {
   const requestedModel = IMAGE_MODEL_CATALOG.find(entry => entry.id === routeQuery.get("model"))?.id;
   const requestedProvider = routeQuery.get("provider");
   const returnTo = routeQuery.get("returnTo");
-  const safeReturnTo = returnTo && (returnTo === "/generate" || returnTo.startsWith("/projects/")) ? returnTo : null;
+  const safeReturnTo = returnTo && (returnTo === "/generate" || returnTo.startsWith("/projects/") || returnTo.startsWith("/canvas?document=")) ? returnTo : null;
   const { checkForUpdates, updateSupported } = useLayoutContext();
   const [savingSettings, setSavingSettings] = useState(false);
   const [saveError, setSaveError] = useState(false);

@@ -67,5 +67,22 @@
   "contain": "전체 이미지 맞춤",
   "anchorX": "가로 위치 %",
   "anchorY": "세로 위치 %",
-  "cropNext": "새 구도는 다음 생성에 사용됩니다. 현재 채택된 이미지가 표시됩니다."
+  "cropNext": "새 구도는 다음 생성에 사용됩니다. 현재 채택된 이미지가 표시됩니다.",
+  "exportSeries": "전체 뷰 내보내기 (ZIP)",
+  "seriesTooLarge": "이미지 합계가 128MB를 초과합니다. 각 뷰를 따로 내보내세요.",
+  "startFrom": "자료로 시작",
+  "fromPhoto": "제품 사진",
+  "fromViews": "도면 또는 스케치",
+  "fromGlb": "3D 모델 (GLB)",
+  "insertElement": "요소 추가",
+  "elementActions": "선택 항목 편집",
+  "image": "이미지",
+  "ungroup": "그룹 해제",
+  "removeView": "현재 뷰 삭제",
+  "format": "모양",
+  "copyName": "사본",
+  "wrapText": "텍스트 상자에 맞춰 줄 바꿈",
+  "textSettings": "텍스트 모델 설정",
+  "useCanvas": "현재 캔버스 레이아웃 사용",
+  "stretch": "블록에 맞춰 늘이기"
 }

@@ -67,5 +67,22 @@
   "contain": "Ganzes Bild zeigen",
   "anchorX": "Horizontal %",
   "anchorY": "Vertikal %",
-  "cropNext": "Der neue Ausschnitt gilt für die nächste Generierung. Das übernommene Bild wird angezeigt."
+  "cropNext": "Der neue Ausschnitt gilt für die nächste Generierung. Das übernommene Bild wird angezeigt.",
+  "exportSeries": "Alle Ansichten exportieren (ZIP)",
+  "seriesTooLarge": "Diese Serie überschreitet 128 MB. Exportiere die Ansichten einzeln.",
+  "startFrom": "Mit einer Vorlage beginnen",
+  "fromPhoto": "Produktfoto",
+  "fromViews": "Ansichten oder Skizzen",
+  "fromGlb": "3D-Modell (GLB)",
+  "insertElement": "Element hinzufügen",
+  "elementActions": "Auswahl bearbeiten",
+  "image": "Bild",
+  "ungroup": "Gruppierung aufheben",
+  "removeView": "Ansicht löschen",
+  "format": "Darstellung",
+  "copyName": "Kopie",
+  "wrapText": "Am Textrahmen umbrechen",
+  "textSettings": "Textmodell konfigurieren",
+  "useCanvas": "Vorhandenes Layout verwenden",
+  "stretch": "Auf Blockgröße strecken"
 }

@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { CanvasDocumentContent } from "../types";
 import CanvasPage from "./CanvasPage";
+import * as settingsCommands from "../features/settings/commands";
 import { useCanvasGeneration } from "../features/canvas/useCanvasGeneration";
 import { makeTarget } from "../features/promo/generation";
 import promoFixture from "../../shared/fixtures/promo-document.v1.json";
@@ -2070,6 +2071,65 @@ it("flushes a dirty mounted canvas while its autosave timer is pending", async (
       { wrapper: TestWrapper },
     );
   }
+
+  it("offers settings for the selected model and return document; configured output reaches the job", async () => {
+    stubTwoPromoRequests("failed");
+    const provider = vi.spyOn(settingsCommands, "getModelProviderProfiles").mockImplementation(async model => ({
+      active_provider_id:"studio",
+      profiles:[{id:"studio",name:"Studio",api_key:"",api_key_configured: model === "nano-banana",
+        endpoint_settings:{mode:"base_url",base_url:"",generation_url:"",edit_url:""}}]
+    }));
+    try {
+      render(<CanvasPage />, {wrapper:TestWrapper});
+      fireEvent.click(await screen.findByRole("button", {name:"promoLayout.generate"}));
+      const settings = await screen.findByRole("link", {name:"promoProduction.configure"});
+      expect(new URL((settings as HTMLAnchorElement).href).searchParams.get("returnTo")).toBe("/canvas?document=canvas-1&promo=generate");
+      const brief = screen.getByRole("textbox", {name:"promoProduction.prompt"});
+      fireEvent.change(brief, {target:{value:"Limestone in morning sun"}});
+      expect(screen.getByRole("button", {name:"promoProduction.generate"})).toBeDisabled();
+      fireEvent.change(screen.getByLabelText("promoProduction.model"), {target:{value:"nano-banana"}});
+      await waitFor(() => expect(screen.getByRole("button", {name:"promoProduction.generate"})).toBeEnabled());
+      fireEvent.change(screen.getByLabelText("promoProduction.output"), {target:{value:"3:4"}});
+      fireEvent.click(screen.getByRole("button", {name:"promoProduction.generate"}));
+      await waitFor(() => expect(editImage).toHaveBeenCalledTimes(1));
+      expect(editImage.mock.calls[0][0]).toMatchObject({model:"nano-banana",providerProfileId:"studio",aspectRatio:"3:4",prompt:"Limestone in morning sun",sourceImagePaths:["/street.png"]});
+    } finally { provider.mockRestore(); }
+  });
+  it("keeps provider inputs isolated per version while two jobs finish in reverse order", async () => {
+    const { result } = twoPromoRequests("failed");
+    await waitFor(() => expect(result.current.session.isEditorReady).toBe(true));
+    const street = result.current.session.content.generation_requests![0].promoTarget!;
+    const entry = result.current.session.content.generation_requests![1].promoTarget!;
+    const deferred = createDeferred<unknown>();
+    const picture = (id: string) => ({id, file_path: "/" + id + ".png", width: 1024, height: 1024});
+    editImage.mockReturnValueOnce(deferred.promise).mockResolvedValueOnce({generation_id: "entry-gen", images: [picture("entry-output")]});
+    act(() => result.current.generation.setGenerationParameters({model:"gpt-image-2.6-flare", prompt:"ordinary", advancedOptions:{maskPath:"/unrelated-mask.png"}}));
+    let first: Promise<void>;
+    act(() => { first = result.current.generation.handlePromoGenerate("Street brief", street, {
+      model:"gpt-image-2.6-flare", providerProfileId:"street-provider", size:"1536x1024"
+    }); });
+    await waitFor(() => expect(editImage).toHaveBeenCalledTimes(1));
+    expect(editImage.mock.calls[0][0]).toMatchObject({prompt:"Street brief", providerProfileId:"street-provider", size:"1536x1024", sourceImagePaths:["/street.png"]});
+    expect(editImage.mock.calls[0][0].advancedOptions).not.toHaveProperty("maskPath");
+    await act(async () => { await result.current.generation.handlePromoGenerate("Duplicate", street); });
+    expect(editImage).toHaveBeenCalledTimes(1);
+    act(() => {
+      const doc = result.current.session.content;
+      result.current.session.updateContent({...doc, promo:{...doc.promo!, activeVariantId:"entry"}});
+    });
+    expect(result.current.generation.isPromoGenerating(entry)).toBe(false);
+    const ref = {id:"ref",path:"/style.png",width:128,height:128};
+    await act(async () => { await result.current.generation.handlePromoGenerate("Entry brief", {...entry, styleReference:ref}, {
+      model:"nano-banana", providerProfileId:"entry-provider", aspectRatio:"9:16"
+    }); });
+    expect(editImage.mock.calls[1][0]).toMatchObject({model:"nano-banana", aspectRatio:"9:16", providerProfileId:"entry-provider", sourceImagePaths:["/entry.png", "/style.png"]});
+    await act(async () => { deferred.resolve({generation_id:"street-gen", images:[picture("street-output")]}); await first; });
+    const jobs = result.current.session.content.generation_requests!.slice(2);
+    expect(jobs.map(r => [r.prompt, r.promoTarget?.variantId, r.promoCandidates?.[0].imageId])).toEqual([
+      ["Street brief", "street","street-output"], ["Entry brief","entry","entry-output"]
+    ]);
+    expect(result.current.session.content.promo!.activeVariantId).toBe("entry");
+  });
 
   it("retries the selected promotion request with its own prompt, scoped input and fresh ID", async () => {
     const { result } = twoPromoRequests("failed");

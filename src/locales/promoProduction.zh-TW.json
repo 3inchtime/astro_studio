@@ -43,5 +43,20 @@
   "features": "關鍵特徵",
   "queued": "排隊中",
   "cancelGeneration": "取消生成",
-  "cancelling": "已要求取消"
+  "cancelling": "已要求取消",
+  "model": "影像模型",
+  "provider": "服務設定",
+  "output": "輸出尺寸",
+  "resolution": "解析度",
+  "auto": "自動匹配",
+  "providerError": "無法讀取服務設定。",
+  "setupHint": "請先設定此服務，再生成主視覺。",
+  "configure": "設定影像服務",
+  "refLimit": "此模型僅支援底圖，請移除風格參考。",
+  "allVersions": "所有版本",
+  "reuse": "用作新版本",
+  "version": "版本",
+  "softness": "筆刷柔邊",
+  "previewMask": "預覽去背圖",
+  "unavailable": "已無法使用"
 }

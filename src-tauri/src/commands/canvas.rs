@@ -32,6 +32,24 @@ pub(crate) fn create_canvas_document(
 }
 
 #[tauri::command]
+pub(crate) fn duplicate_design_document(
+    app: tauri::AppHandle,
+    db: State<'_, Database>,
+    source_id: String,
+    name: String,
+    expected_revision: i64,
+) -> Result<CanvasDocument, AppError> {
+    let _operation = crate::storage::write_operation::<AppError>()?;
+    documents::duplicate_design(
+        &db,
+        &asset_root(&app)?,
+        &source_id,
+        &name,
+        expected_revision,
+    )
+}
+
+#[tauri::command]
 pub(crate) fn list_canvas_documents(
     db: State<'_, Database>,
     project_id: Option<String>,
@@ -143,7 +161,7 @@ pub(crate) fn get_canvas_generation_status(
 #[tauri::command]
 pub(crate) async fn pick_promo_model(
     app: tauri::AppHandle,
-) -> Result<Option<crate::storage::assets::ImageAsset>, AppError> {
+) -> Result<Option<crate::canvas::model_assets::ImportedModel>, AppError> {
     let Some(picked) = rfd::AsyncFileDialog::new()
         .add_filter("glTF Binary", &["glb"])
         .pick_file()
@@ -177,14 +195,10 @@ pub(crate) fn resolve_promo_model(
     crate::canvas::model_assets::resolve(&db, &asset_root(&app)?, id)
 }
 
-#[tauri::command]
-pub(crate) async fn export_promo_png(
-    png_base64: String,
-    suggested_name: String,
-) -> Result<bool, AppError> {
-    // The frontend supplies the suggestion. Only the native picker supplies a destination.
+async fn poster_destination(suggested_name: &str, extension: &str) -> Option<std::path::PathBuf> {
     let stem: String = suggested_name
-        .trim_end_matches(".png")
+        .strip_suffix(&format!(".{extension}"))
+        .unwrap_or(suggested_name)
         .chars()
         .take(140)
         .map(|c| {
@@ -196,13 +210,40 @@ pub(crate) async fn export_promo_png(
         })
         .collect();
     let stem = stem.trim_matches(&['.', ' '][..]);
-    let name = format!("{}.png", if stem.is_empty() { "poster" } else { stem });
-    let destination = rfd::AsyncFileDialog::new()
-        .add_filter("PNG", &["png"])
+    let name = format!(
+        "{}.{extension}",
+        if stem.is_empty() { "poster" } else { stem }
+    );
+    rfd::AsyncFileDialog::new()
+        .add_filter(extension.to_uppercase(), &[extension])
         .set_file_name(name)
         .save_file()
         .await
-        .map(|f| f.path().to_owned());
+        .map(|f| f.path().to_owned())
+}
+
+#[tauri::command]
+pub(crate) async fn export_promo_series(
+    entries: Vec<exports::PosterExportEntry>,
+    suggested_name: String,
+) -> Result<bool, AppError> {
+    let Some(destination) = poster_destination(&suggested_name, "zip").await else {
+        return Ok(false);
+    };
+    tokio::task::spawn_blocking(move || exports::write_poster_series(&destination, &entries))
+        .await
+        .map_err(|e| AppError::FileSystem {
+            message: e.to_string(),
+        })??;
+    Ok(true)
+}
+
+#[tauri::command]
+pub(crate) async fn export_promo_png(
+    png_base64: String,
+    suggested_name: String,
+) -> Result<bool, AppError> {
+    let destination = poster_destination(&suggested_name, "png").await;
     tokio::task::spawn_blocking(move || {
         exports::write_poster_export(destination.as_deref(), &png_base64)
     })

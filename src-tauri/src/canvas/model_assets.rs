@@ -31,7 +31,7 @@ fn integer(value: &Value, key: &str) -> Result<usize, AppError> {
         .and_then(|v| usize::try_from(v).ok())
         .ok_or_else(|| invalid(format!("Invalid GLB {key}")))
 }
-fn validate(bytes: &[u8]) -> Result<(), AppError> {
+pub(crate) fn validate(bytes: &[u8]) -> Result<(), AppError> {
     if bytes.len() > MAX_FILE
         || bytes.get(..4) != Some(b"glTF")
         || number(bytes, 4) != Some(2)
@@ -134,7 +134,19 @@ fn validate(bytes: &[u8]) -> Result<(), AppError> {
     Ok(())
 }
 
-pub(crate) fn import(db: &Database, root: &Path, source: &Path) -> Result<ImageAsset, AppError> {
+#[derive(serde::Serialize)]
+pub(crate) struct ImportedModel {
+    pub id: String,
+    pub file_path: String,
+    pub original_name: String,
+}
+
+pub(crate) fn import(db: &Database, root: &Path, source: &Path) -> Result<ImportedModel, AppError> {
+    let original_name = source
+        .file_name()
+        .ok_or_else(|| invalid("Missing model filename"))?
+        .to_string_lossy()
+        .into_owned();
     let file = fs::File::open(source)?;
     if file.metadata()?.len() > MAX_FILE as u64 {
         return Err(invalid("GLB exceeds 64 MiB"));
@@ -163,7 +175,11 @@ pub(crate) fn import(db: &Database, root: &Path, source: &Path) -> Result<ImageA
         let _ = fs::remove_file(&path);
         return Err(e);
     }
-    Ok(ImageAsset { id, file_path })
+    Ok(ImportedModel {
+        id,
+        file_path,
+        original_name,
+    })
 }
 
 pub(crate) fn resolve(db: &Database, root: &Path, id: String) -> Result<ImageAsset, AppError> {

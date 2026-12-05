@@ -43,5 +43,20 @@
   "features": "Prüfmerkmale",
   "queued": "In Warteschlange",
   "cancelGeneration": "Generierung abbrechen",
-  "cancelling": "Abbruch angefordert"
+  "cancelling": "Abbruch angefordert",
+  "model": "Bildmodell",
+  "provider": "Anbieter",
+  "output": "Ausgabeformat",
+  "resolution": "Auflösung",
+  "auto": "Automatisch",
+  "providerError": "Anbietereinstellungen konnten nicht geladen werden.",
+  "setupHint": "Richten Sie diesen Anbieter für die Bildgenerierung ein.",
+  "configure": "Anbieter einrichten",
+  "refLimit": "Entfernen Sie die Stilreferenz für dieses Modell.",
+  "allVersions": "Alle Versionen",
+  "reuse": "Als neue Version verwenden",
+  "version": "Version",
+  "softness": "Pinselweichheit",
+  "previewMask": "Freistellung ansehen",
+  "unavailable": "Nicht verfügbar"
 }

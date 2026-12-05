@@ -43,5 +43,20 @@
   "features": "주요 특징",
   "queued": "대기 중",
   "cancelGeneration": "생성 취소",
-  "cancelling": "취소 요청됨"
+  "cancelling": "취소 요청됨",
+  "model": "이미지 모델",
+  "provider": "공급자",
+  "output": "출력 비율",
+  "resolution": "해상도",
+  "auto": "자동",
+  "providerError": "공급자 설정을 불러올 수 없습니다.",
+  "setupHint": "이미지를 생성하려면 공급자를 설정하세요.",
+  "configure": "공급자 설정",
+  "refLimit": "이 모델을 사용하려면 스타일 참조를 제거하세요.",
+  "allVersions": "모든 버전",
+  "reuse": "새 버전으로 사용",
+  "version": "버전",
+  "softness": "브러시 부드러움",
+  "previewMask": "누끼 미리보기",
+  "unavailable": "사용할 수 없음"
 }

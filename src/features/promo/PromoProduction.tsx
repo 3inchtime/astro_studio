@@ -1,10 +1,22 @@
 import { lazy, Suspense, useState } from "react";
 import { ImagePlus, Layers2, Scan, WandSparkles } from "lucide-react";
 import type { useCanvasDocumentSession } from "../canvas/useCanvasDocumentSession";
+import { Link, useInRouterContext, useNavigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { getModelProviderProfiles } from "../settings/commands";
+import { flushCanvasSaves } from "../../lib/canvas/persistence";
+import {
+  IMAGE_MODEL_CATALOG,
+  findImageModel,
+  DEFAULT_IMAGE_MODEL,
+  getImageModelCatalogEntry,
+} from "../../lib/modelCatalog";
 import type { useCanvasGeneration } from "../canvas/useCanvasGeneration";
 import type {
   CanvasDocumentContent,
   CanvasGenerationRequest,
+  ImageModel,
+  ImageSize,
 } from "../../types";
 import { toAssetUrl } from "../../lib/desktop";
 import { generationErrorMessage } from "../../lib/generationMessages";
@@ -15,18 +27,58 @@ import {
   findSlot,
   makeTarget,
   targetStatus,
+  targetGenerationSize,
+  reuseCandidate,
 } from "./generation";
 import { MaskEditor } from "./MaskEditor";
 import type { CapturedView } from "./model/types";
 import { useProductionCopy } from "./productionCopy";
 import type {
-  PromoAsset,
+  ProductionDraft,
   PromoCandidate,
-  PromoRenderMode,
   PromoTarget,
   PromoVariant,
 } from "./types";
 import "./production.css";
+
+function ProviderSettings({
+  href,
+  label,
+  run,
+}: {
+  href: string;
+  label: string;
+  run: (action: () => Promise<void>) => Promise<void>;
+}) {
+  const navigate = useNavigate();
+  return (
+    <Link
+      to={href}
+      onClick={(e) => {
+        e.preventDefault();
+        void run(async () => {
+          await flushCanvasSaves();
+          navigate(href);
+        });
+      }}
+    >
+      {label}
+    </Link>
+  );
+}
+
+function providerSettingsHref(
+  documentId: string,
+  model: ImageModel,
+  profile?: string,
+) {
+  const returnTo =
+    "/canvas?" +
+    new URLSearchParams({ document: documentId, promo: "generate" });
+  const query = new URLSearchParams({ tab: "model", model, returnTo });
+  if (profile) query.set("provider", profile);
+  return "/settings?" + query;
+}
 
 const ModelStudio = lazy(() => import("./model/ModelStudio"));
 
@@ -61,19 +113,80 @@ function ProductionPanel({
 }: Props & { documentId: string; variant: PromoVariant }) {
   const c = useProductionCopy();
   const { content, historyPresentRef } = session;
-  const [mode, setMode] = useState<PromoRenderMode>("concept");
-  const [brief, setBrief] = useState("");
+  const draft: ProductionDraft = variant.productionDraft ?? {
+    mode: "concept",
+    brief: "",
+  };
+  const { mode, brief, reference } = draft;
+  function changeDraft(patch: Partial<ProductionDraft>) {
+    const doc = current();
+    const active = doc.promo!.variants.find((v) => v.id === variant.id)!;
+    const next: ProductionDraft = {
+      mode: "concept",
+      brief: "",
+      model: requestedModel,
+      providerProfileId: profileId,
+      ...active.productionDraft,
+      ...patch,
+    };
+    session.updateContent(
+      {
+        ...doc,
+        promo: {
+          ...doc.promo!,
+          variants: doc.promo!.variants.map((v) =>
+            v.id === variant.id ? { ...v, productionDraft: next } : v,
+          ),
+        },
+      },
+      { replace: true },
+      documentId,
+    );
+  }
+  const inRouter = useInRouterContext();
+  const requestedModel = draft.model ?? generation.imageModel;
+  const selectedModel = findImageModel(requestedModel);
+  const catalog =
+    selectedModel ?? getImageModelCatalogEntry(DEFAULT_IMAGE_MODEL);
+  const profiles = useQuery({
+    queryKey: ["settings", "provider-profiles", catalog.id],
+    queryFn: () => getModelProviderProfiles(catalog.id),
+    enabled:
+      generation.isDesktopRuntime && tab === "generate" && !!selectedModel,
+    retry: false,
+  });
+  const profileId =
+    draft.providerProfileId ?? profiles.data?.active_provider_id;
+  const profile = profiles.data?.profiles.find((p) => p.id === profileId);
+  const configured = !!selectedModel && !!profile?.api_key_configured;
+  const refSupported = (catalog.maxReferenceImages ?? 16) >= 2;
+  const caps = catalog.parameterCapabilities;
+  const settingsHref = providerSettingsHref(documentId, catalog.id, profileId);
+  const [retrySetup, setRetrySetup] = useState<{ id: string; href: string }>();
+  const [allVersions, setAllVersions] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [maskOpen, setMaskOpen] = useState(false);
-  const [reference, setReference] = useState<PromoAsset>();
+
   const [compare, setCompare] = useState<string>();
   const slot = findSlot(content, variant.slotId);
+  const automatic = targetGenerationSize(caps, slot ?? content.frame);
+  const choices = caps.aspectRatios?.length
+    ? caps.aspectRatios
+    : caps.sizes.filter((s) => s !== "auto");
+  const hasOther = content.generation_requests?.some(
+    (r) => r.promoTarget && r.promoTarget.variantId !== variant.id,
+  );
+  const pending = generation.isPromoGenerating({
+    variantId: variant.id,
+    slotId: variant.slotId,
+  });
   const requests = (content.generation_requests ?? [])
     .filter(
       (r) =>
         r.promoTarget &&
-        (r.promoTarget.variantId === variant.id ||
+        (allVersions ||
+          r.promoTarget.variantId === variant.id ||
           targetStatus(content, r.promoTarget) === "missing"),
     )
     .slice()
@@ -99,7 +212,7 @@ function ProductionPanel({
     return doc;
   }
 
-  function applyVariant(
+  function patchedVariant(
     doc: CanvasDocumentContent,
     patch: Partial<PromoVariant>,
   ) {
@@ -111,23 +224,27 @@ function ProductionPanel({
       )
     )
       throw new Error(c.locked);
-    session.updateContent(
-      {
-        ...doc,
-        promo: {
-          ...promo,
-          variants: promo.variants.map((v) =>
-            v.id === variant.id ? { ...v, ...patch } : v,
-          ),
-        },
+    return {
+      ...doc,
+      promo: {
+        ...promo,
+        variants: promo.variants.map((v) =>
+          v.id === variant.id ? { ...v, ...patch } : v,
+        ),
       },
-      undefined,
-      documentId,
-    );
+    };
+  }
+  function applyVariant(
+    doc: CanvasDocumentContent,
+    patch: Partial<PromoVariant>,
+  ) {
+    session.updateContent(patchedVariant(doc, patch), undefined, documentId);
   }
 
   async function capture(shot: CapturedView) {
-    const previous = current().promo!.variants.find((v) => v.id === variant.id);
+    const before = current();
+    const previous = before.promo!.variants.find((v) => v.id === variant.id);
+    const originalSlot = findSlot(before, variant.slotId);
     const [rgb, foreground] = await Promise.all([
       savePromoImage(documentId, shot.rgbPng),
       savePromoImage(documentId, shot.rgbaPng),
@@ -137,7 +254,12 @@ function ProductionPanel({
     if (
       !active ||
       active.source?.id !== previous?.source?.id ||
-      active.cameraRevision !== previous?.cameraRevision
+      active.cameraRevision !== previous?.cameraRevision ||
+      active.foreground?.id !== previous?.foreground?.id ||
+      doc.promo!.model?.activeRevision !==
+        before.promo!.model?.activeRevision ||
+      findSlot(doc, variant.slotId)?.width !== originalSlot?.width ||
+      findSlot(doc, variant.slotId)?.height !== originalSlot?.height
     )
       throw new Error(c.mismatch);
     applyVariant(doc, {
@@ -166,15 +288,36 @@ function ProductionPanel({
     }
   }
 
+  async function retry(request: CanvasGenerationRequest) {
+    const model = request.parameters?.model;
+    if (model) {
+      const saved = await getModelProviderProfiles(model).catch(
+        () => undefined,
+      );
+      const id =
+        request.parameters?.providerProfileId ?? saved?.active_provider_id;
+      if (!saved?.profiles.find((p) => p.id === id)?.api_key_configured) {
+        setRetrySetup({
+          id: request.request_id,
+          href: providerSettingsHref(documentId, model, id),
+        });
+        return;
+      }
+    }
+    setRetrySetup(undefined);
+    await generation.retryGeneration(request.request_id);
+  }
+
   function snapshot() {
     const target = makeTarget(current(), variant, mode);
     return reference ? { ...target, styleReference: reference } : target;
   }
 
   async function importCandidate() {
-    const target = await preparePromoInputs(documentId, snapshot());
+    const original = snapshot();
     const image = await pickPromoImage();
     if (!image) return;
+    const target = await preparePromoInputs(documentId, original);
     const doc = current();
     const requestId = crypto.randomUUID();
     const req: CanvasGenerationRequest = {
@@ -200,22 +343,45 @@ function ProductionPanel({
     );
   }
 
+  async function renderCandidate(
+    target: PromoTarget,
+    candidate: PromoCandidate,
+  ) {
+    if (target.mode !== "preserve" || !target.foreground)
+      return candidate.image;
+    const prepared = await preparePromoInputs(documentId, target);
+    return savePromoImage(
+      documentId,
+      await composeSubject(prepared.inputForeground!, candidate.image),
+    );
+  }
+
+  async function reuse(target: PromoTarget, candidate: PromoCandidate) {
+    current();
+    const image = await renderCandidate(target, candidate);
+    current();
+    const id = crypto.randomUUID();
+    await session.commitReviewedEdit(documentId, (doc) => {
+      const next = reuseCandidate(
+        doc,
+        variant,
+        candidate,
+        image,
+        id,
+        c.version + " " + ((doc.promo?.variants.length ?? 0) + 1),
+      );
+      if (next === doc) throw new Error(c.mismatch);
+      return next;
+    });
+  }
+
   async function adopt(target: PromoTarget, candidate: PromoCandidate) {
     const original = current().promo!.variants.find(
       (v) => v.id === target.variantId,
     );
     if (targetStatus(current(), target) !== "current")
       throw new Error(c.mismatch);
-    const image =
-      target.mode === "preserve" && target.foreground
-        ? await savePromoImage(
-            documentId,
-            await composeSubject(
-              target.inputForeground ?? target.foreground,
-              candidate.image,
-            ),
-          )
-        : candidate.image;
+    const image = await renderCandidate(target, candidate);
     current();
     await session.commitReviewedEdit(documentId, (doc) => {
       const active = doc.promo?.variants.find((v) => v.id === target.variantId);
@@ -280,6 +446,7 @@ function ProductionPanel({
   const ready =
     !!source &&
     !!slot &&
+    !staleModel &&
     !locked &&
     (mode === "concept" || !!variant.foreground);
   return (
@@ -318,14 +485,14 @@ function ProductionPanel({
         >
           <button
             aria-pressed={mode === "concept"}
-            onClick={() => setMode("concept")}
+            onClick={() => changeDraft({ mode: "concept" })}
           >
             <WandSparkles size={15} />
             {c.concept}
           </button>
           <button
             aria-pressed={mode === "preserve"}
-            onClick={() => setMode("preserve")}
+            onClick={() => changeDraft({ mode: "preserve" })}
           >
             <Layers2 size={15} />
             {c.preserve}
@@ -349,13 +516,19 @@ function ProductionPanel({
             onClose={() => setMaskOpen(false)}
             onSave={async (png) => {
               const foreground = await savePromoImage(documentId, png);
-              const doc = current();
-              if (
-                doc.promo!.variants.find((v) => v.id === variant.id)?.source
-                  ?.id !== source.id
-              )
-                throw new Error(c.mismatch);
-              applyVariant(doc, { foreground });
+              current();
+              await session.commitReviewedEdit(documentId, (doc) => {
+                const active = doc.promo?.variants.find(
+                  (v) => v.id === variant.id,
+                );
+                if (
+                  doc.promo?.activeVariantId !== variant.id ||
+                  active?.source?.id !== source.id ||
+                  active.foreground?.id !== variant.foreground?.id
+                )
+                  throw new Error(c.mismatch);
+                return patchedVariant(doc, { foreground });
+              });
               setMaskOpen(false);
             }}
           />
@@ -364,17 +537,127 @@ function ProductionPanel({
           {c.prompt}
           <textarea
             value={brief}
-            onChange={(e) => setBrief(e.target.value)}
+            onChange={(e) => changeDraft({ brief: e.target.value })}
             rows={3}
           />
         </label>
+        <div className="production-options">
+          <label>
+            {c.model}
+            <select
+              value={requestedModel}
+              onChange={(e) =>
+                changeDraft({
+                  model: e.target.value as ImageModel,
+                  providerProfileId: undefined,
+                  output: undefined,
+                  resolution: undefined,
+                })
+              }
+            >
+              {!selectedModel && (
+                <option disabled value={requestedModel}>
+                  {requestedModel} · {c.unavailable}
+                </option>
+              )}
+              {IMAGE_MODEL_CATALOG.filter((m) => m.supportsEdit).map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {generation.isDesktopRuntime && !!profiles.data?.profiles.length && (
+            <label>
+              {c.provider}
+              <select
+                value={profileId}
+                onChange={(e) =>
+                  changeDraft({ providerProfileId: e.target.value })
+                }
+              >
+                {profileId && !profile && (
+                  <option disabled value={profileId}>
+                    {c.unavailable}
+                  </option>
+                )}
+                {profiles.data.profiles.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          <label>
+            {c.output}
+            <select
+              value={draft.output ?? ""}
+              onChange={(e) =>
+                changeDraft({ output: e.target.value || undefined })
+              }
+            >
+              <option value="">
+                {c.auto}
+                {automatic.aspectRatio || automatic.size
+                  ? " · " + (automatic.aspectRatio ?? automatic.size)
+                  : ""}
+              </option>
+              {choices.map((choice) => (
+                <option key={choice} value={choice}>
+                  {choice}
+                </option>
+              ))}
+            </select>
+          </label>
+          {!!caps.resolutions?.length && (
+            <label>
+              {c.resolution}
+              <select
+                value={
+                  draft.resolution ??
+                  catalog.parameterDefaults.resolution ??
+                  caps.resolutions[0]
+                }
+                onChange={(e) => changeDraft({ resolution: e.target.value })}
+              >
+                {caps.resolutions.map((choice) => (
+                  <option key={choice} value={choice}>
+                    {choice}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+        {generation.isDesktopRuntime && !profiles.isPending && !configured && (
+          <div className="production-setup">
+            <p>{profiles.isError ? c.providerError : c.setupHint}</p>
+            {inRouter ? (
+              <ProviderSettings
+                href={settingsHref}
+                label={c.configure}
+                run={run}
+              />
+            ) : (
+              <a href={settingsHref}>{c.configure}</a>
+            )}
+          </div>
+        )}
         <div className="production-actions">
           <button
-            disabled={!source || busy}
+            disabled={!source || busy || !refSupported}
             onClick={() =>
               void run(async () => {
                 const asset = await pickPromoImage();
-                if (asset) setReference(asset);
+                if (asset) {
+                  const active = current().promo!.variants.find(
+                    (v) => v.id === variant.id,
+                  );
+                  if (active?.productionDraft?.reference?.id !== reference?.id)
+                    throw new Error(c.mismatch);
+                  changeDraft({ reference: asset });
+                }
               })
             }
           >
@@ -383,7 +666,7 @@ function ProductionPanel({
           {reference && (
             <button
               className="production-thumb"
-              onClick={() => setReference(undefined)}
+              onClick={() => changeDraft({ reference: undefined })}
               aria-label={c.remove}
             >
               <img src={toAssetUrl(reference.path)} alt="" /> ×
@@ -400,29 +683,71 @@ function ProductionPanel({
             className="production-primary"
             disabled={
               !generation.isDesktopRuntime ||
+              !configured ||
+              (!!reference && !refSupported) ||
               !ready ||
               !brief.trim() ||
               busy ||
-              generation.isGenerating
+              pending
             }
             onClick={() =>
-              void run(() => generation.handlePromoGenerate(brief, snapshot()))
+              void generation
+                .handlePromoGenerate(brief, snapshot(), {
+                  model: catalog.id,
+                  providerProfileId: profileId,
+                  ...(draft.output &&
+                    (caps.aspectRatios?.length
+                      ? { aspectRatio: draft.output }
+                      : { size: draft.output as ImageSize })),
+                  ...(caps.resolutions?.length && {
+                    resolution:
+                      draft.resolution ??
+                      catalog.parameterDefaults.resolution ??
+                      caps.resolutions[0],
+                  }),
+                })
+                .catch((e) =>
+                  setError(generationErrorMessage(e) ?? c.saveError),
+                )
             }
           >
-            {generation.isGenerating ? c.processing : c.generate}
+            {pending ? c.processing : c.generate}
           </button>
         </div>
+        {reference && !refSupported && (
+          <small role="status">{c.refLimit}</small>
+        )}
         {!generation.isDesktopRuntime && <small>{c.missingProvider}</small>}
         {locked && <small>{c.locked}</small>}
         {error && <p role="alert">{error}</p>}
       </div>
       <div className="production-results">
-        <h3>{c.candidates}</h3>
+        <div className="production-list-head">
+          <h3>{c.candidates}</h3>
+          {hasOther && (
+            <label>
+              <input
+                type="checkbox"
+                checked={allVersions}
+                onChange={(e) => setAllVersions(e.target.checked)}
+              />{" "}
+              {c.allVersions}
+            </label>
+          )}
+        </div>
         {!requests.length && <p>{c.empty}</p>}
         {requests.map((req) => {
           const target = req.promoTarget!;
           const job = generation.activeJobs[req.request_id];
           const status = targetStatus(content, target);
+          const here =
+            target.variantId === variant.id && target.slotId === variant.slotId;
+          const origin = content.promo?.variants.find(
+            (v) => v.id === target.variantId,
+          )?.label;
+          const camera = content.promo?.model?.cameras.find(
+            (cam) => cam.id === target.cameraRevision,
+          )?.name;
           const features = content.promo?.model?.revisions.find(
             (r) => r.id === target.modelRevision,
           )?.features;
@@ -430,6 +755,19 @@ function ProductionPanel({
             <div className="production-request" key={req.request_id}>
               <div className="production-status">
                 <strong>{req.prompt}</strong>
+                <small>
+                  {[
+                    origin ?? c.missing,
+                    camera,
+                    req.parameters?.model &&
+                      (findImageModel(req.parameters.model)?.label ??
+                        req.parameters.model),
+                    req.parameters?.aspectRatio ?? req.parameters?.size,
+                    req.parameters?.resolution,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </small>
                 {req.locallyImported && req.prompt !== c.offline && (
                   <small>{c.offline}</small>
                 )}
@@ -467,15 +805,27 @@ function ProductionPanel({
                 generation.isDesktopRuntime && (
                   <button
                     disabled={
-                      generation.isGenerating || status !== "current" || locked
+                      !here || pending || status !== "current" || locked
                     }
-                    onClick={() =>
-                      void generation.retryGeneration(req.request_id)
-                    }
+                    onClick={() => void run(() => retry(req))}
                   >
                     {c.retry}
                   </button>
                 )}
+              {retrySetup?.id === req.request_id && (
+                <div className="production-setup" role="status">
+                  <p>{c.setupHint}</p>
+                  {inRouter ? (
+                    <ProviderSettings
+                      href={retrySetup.href}
+                      label={c.configure}
+                      run={run}
+                    />
+                  ) : (
+                    <a href={retrySetup.href}>{c.configure}</a>
+                  )}
+                </div>
+              )}
               {generation.showRetryReview &&
                 generation.retryReviewRequestId === req.request_id && (
                   <div role="alert">
@@ -487,6 +837,15 @@ function ProductionPanel({
               {req.promoCandidates?.map((candidate) => {
                 const key = req.request_id + "/" + candidate.imageId;
                 const showSource = compare === key;
+                const rawCrop = {
+                  objectFit: target.crop?.fit ?? ("cover" as const),
+                  objectPosition:
+                    (target.crop?.x ?? 0.5) * 100 +
+                    "% " +
+                    (target.crop?.y ?? 0.5) * 100 +
+                    "%",
+                };
+
                 const applied =
                   variant.acceptedRequestId === req.request_id &&
                   variant.acceptedImageId === candidate.imageId;
@@ -508,6 +867,9 @@ function ProductionPanel({
                             ? (target.inputImage ?? target.source).path
                             : candidate.image.path,
                         )}
+                        style={
+                          showSource && !target.inputImage ? rawCrop : undefined
+                        }
                         alt={showSource ? c.original : c.result}
                       />
                       {!showSource &&
@@ -519,6 +881,7 @@ function ProductionPanel({
                               (target.inputForeground ?? target.foreground)
                                 .path,
                             )}
+                            style={target.inputForeground ? undefined : rawCrop}
                             alt={c.foreground}
                           />
                         )}
@@ -543,11 +906,21 @@ function ProductionPanel({
                       </button>
                       <button
                         disabled={
-                          applied || locked || busy || status !== "current"
+                          !here ||
+                          applied ||
+                          locked ||
+                          busy ||
+                          status !== "current"
                         }
                         onClick={() => void run(() => adopt(target, candidate))}
                       >
                         {applied ? c.accepted : c.adopt}
+                      </button>
+                      <button
+                        disabled={locked || busy || !slot}
+                        onClick={() => void run(() => reuse(target, candidate))}
+                      >
+                        {c.reuse}
                       </button>
                     </div>
                   </div>

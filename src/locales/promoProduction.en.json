@@ -43,5 +43,20 @@
   "features": "Key features",
   "queued": "Queued",
   "cancelGeneration": "Cancel generation",
-  "cancelling": "Cancellation requested"
+  "cancelling": "Cancellation requested",
+  "model": "Image model",
+  "provider": "Provider",
+  "output": "Output frame",
+  "resolution": "Resolution",
+  "auto": "Automatic",
+  "providerError": "Could not load provider settings.",
+  "setupHint": "Configure this provider to generate images.",
+  "configure": "Configure provider",
+  "refLimit": "Remove the style reference to use this model.",
+  "allVersions": "All versions",
+  "reuse": "Use as new version",
+  "version": "Version",
+  "softness": "Brush softness",
+  "previewMask": "Preview cutout",
+  "unavailable": "Unavailable"
 }

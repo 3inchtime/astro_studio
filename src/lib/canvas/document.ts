@@ -199,6 +199,7 @@ function sanitizeCanvasObject(object: CanvasObject): CanvasObject {
       height: object.height ?? 30,
       rotation: object.rotation ?? 0,
       text: object.text ?? "",
+      ...(object.wrapText !== undefined && {wrapText: object.wrapText === true}),
       fontSize: object.fontSize ?? 24,
       color: object.color ?? DEFAULT_BRUSH_COLOR,
       opacity: object.opacity ?? 1,

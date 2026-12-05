@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import {
   Box,
   Camera,
+  Download,
   Check,
   Focus,
   ImagePlus,
@@ -17,12 +18,20 @@ import {
   calibrate,
   cropFromPoints,
   fitPartToDrawing,
+  missingOrthographicView,
   orientedSize,
   reviseTransform,
-  scaleConflicts,
+  chooseFitDimensions,
+  fitDimensionConflicts,
 } from "./calibration";
-import { pickGlb, pickReferenceImages } from "./modelAssets";
-import { makeHull, silhouetteMask } from "./silhouette";
+import { draftFromGlb, pickGlb, pickReferenceImages } from "./modelAssets";
+import {
+  makeHull,
+  silhouetteMask,
+  type HullSample,
+  type AxisSources,
+  type AxisConflict,
+} from "./silhouette";
 import { referenceCanvas } from "./ReferenceImage";
 import { proposeParts } from "./proposal";
 import { SceneView, type SceneApi } from "./SceneView";
@@ -34,6 +43,7 @@ import {
   createReference,
   createSubject,
   validateParts,
+  type Axis,
   type CameraRecipe,
   type CapturedView,
   type Direction,
@@ -64,6 +74,41 @@ const directions: Direction[] = [
   "plan",
 ];
 
+function MeasurementChoice({
+  axis,
+  value,
+  prompt,
+  options,
+  onChoose,
+}: {
+  axis: Axis;
+  value?: string;
+  prompt: string;
+  options: { id: string; source: string; value: number; unit: string }[];
+  onChoose: (id: string) => void;
+}) {
+  return (
+    <label className="model-field">
+      <span>
+        {axis.toUpperCase()} · {prompt}
+      </span>
+      <select
+        value={value ?? ""}
+        onChange={(event) => onChoose(event.target.value)}
+      >
+        <option value="" disabled>
+          {prompt}
+        </option>
+        {options.map((o) => (
+          <option key={o.id} value={o.id}>
+            {o.source} · {Number(o.value.toFixed(2))} {o.unit}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 export default function ModelStudio({
   documentId,
   subject: stored,
@@ -81,7 +126,7 @@ export default function ModelStudio({
     }),
     subject = stored ?? initial;
   const [mode, setMode] = useState<"review" | "shoot">("review"),
-    [refId, setRefId] = useState(""),
+    [refId, setRefId] = useState(subject.references[0]?.id ?? ""),
     [selected, setSelected] = useState("");
   const [mark, setMark] = useState<Mark>(),
     [points, setPoints] = useState<Vec2[]>([]),
@@ -95,6 +140,17 @@ export default function ModelStudio({
       draft: ModelDraft;
       message: string;
       viewScales?: Record<string, number>;
+      manual?: {
+        previous: ModelPart;
+        viewId: string;
+        axes: Axis[];
+        choices: Partial<Record<Axis, "previous" | "proposed">>;
+      };
+      hull?: {
+        samples: HullSample[];
+        sources: AxisSources;
+        conflicts: AxisConflict[];
+      };
     }>(),
     [poseId, setPoseId] = useState(""),
     [poseName, setPoseName] = useState("");
@@ -105,7 +161,7 @@ export default function ModelStudio({
   const [error, setError] = useState(""),
     [status, setStatus] = useState(""),
     [busy, setBusy] = useState(false),
-    [ready, setReady] = useState(false);
+    [readyView, setReadyView] = useState<object>();
   const view = subject.references.find((r) => r.id === refId);
   const part =
     subject.draft.parts.find((p) => p.id === selected) ??
@@ -147,7 +203,12 @@ export default function ModelStudio({
     commit({
       ...subject,
       activeRevision: undefined,
-      references: subject.references.map((v) => (v.id === next.id ? next : v)),
+      references: subject.references.map((v) => {
+        const ref = v.id === next.id ? next : v;
+        return ref.modelUnitsPerPixel === undefined
+          ? ref
+          : { ...ref, modelUnitsPerPixel: undefined };
+      }),
     });
     setPoseId("");
   }
@@ -185,12 +246,14 @@ export default function ModelStudio({
       if (mounted.current) setBusy(false);
     }
   }
-  function addRefs() {
+  function addRefs(firstDirection?: Direction) {
     void run(pickReferenceImages, (items) => {
       if (!items.length) return;
       const refs = items.map(({ image, width: w, height: h }, i) =>
         createReference(
-          directions[(subject.references.length + i) % directions.length],
+          i === 0 && firstDirection
+            ? firstDirection
+            : directions[(subject.references.length + i) % directions.length],
           image,
           w,
           h,
@@ -208,7 +271,7 @@ export default function ModelStudio({
   function markPoint(point: Vec2) {
     if (!view || !mark) return;
     if (mark === "origin") {
-      updateView({ ...view, origin: point });
+      updateView({ ...view, origin: point, originMarked: true });
       setMark(undefined);
       setPoints([]);
       return;
@@ -231,22 +294,18 @@ export default function ModelStudio({
         );
       } else if (part) {
         const draft = fitPartToDrawing(subject.draft, part.id, view, a, point);
-        const result = draft.parts.find((p) => p.id === part.id)!;
-        const axes = ["x", "y", "z"] as const;
-        const conflicts = axes.flatMap((key, i) =>
-          part.axisEvidence?.[key] &&
-          scaleConflicts(part.dimensions[i], result.dimensions[i])
-            ? [
-                key.toUpperCase() +
-                  " " +
-                  Number(part.dimensions[i].toFixed(2)) +
-                  " → " +
-                  Number(result.dimensions[i].toFixed(2)),
-              ]
-            : [],
-        );
+        const conflicts = fitDimensionConflicts(subject.draft, draft, part.id);
         if (conflicts.length)
-          setPendingFit({ draft, message: conflicts.join(" · ") });
+          setPendingFit({
+            draft,
+            message: part.name,
+            manual: {
+              previous: part,
+              viewId: view.id,
+              axes: conflicts,
+              choices: {},
+            },
+          });
         else editDraft(draft);
       }
     } catch (e) {
@@ -306,12 +365,61 @@ export default function ModelStudio({
     }
   }
   const draft = shooting && revision ? revision.draft : subject.draft;
+  const review = shooting ? undefined : view;
+  const savedPose = shooting ? saved : undefined;
+  const viewIdentity = useMemo(
+    () => ({}),
+    [draft, shooting, review, savedPose, poseKey, width, height, fov],
+  );
+  const currentView = useRef(viewIdentity);
+  currentView.current = viewIdentity;
+  const notifyReady = useCallback(
+    (available: boolean) => {
+      if (currentView.current === viewIdentity)
+        setReadyView(available ? viewIdentity : undefined);
+    },
+    [viewIdentity],
+  );
+  const ready = readyView === viewIdentity;
   const evidence = view?.ruler ? [view.ruler.a, view.ruler.b] : [];
+  function viewLabel(id?: string) {
+    const index = subject.references.findIndex((v) => v.id === id);
+    if (index < 0) return t.measured;
+    const ref = subject.references[index];
+    return [String(index + 1), t[ref.direction], ref.level]
+      .filter(Boolean)
+      .join(" · ");
+  }
+  function previewHull(samples: HullSample[], sources: AxisSources = {}) {
+    const { part, unit, conflicts, viewScales } = makeHull(
+      samples,
+      t.hull,
+      sources,
+    );
+    const draft = { ...createSubject().draft, parts: [part], unit };
+    setPendingFit({
+      draft,
+      viewScales,
+      hull: { samples, sources, conflicts },
+      message:
+        t.hullPreview +
+        " · " +
+        part.dimensions.map((d) => Number(d.toFixed(2))).join(" × ") +
+        " " +
+        (unit === "mm" ? "mm" : t.relative),
+    });
+  }
+  const supplement = missingOrthographicView(subject.references);
   function localHull() {
     void run(
       async () => {
         const samples = [];
-        for (const ref of subject.references) {
+        const orthographic = subject.references.filter(
+          (r) => r.projection === "orthographic",
+        );
+        for (const ref of orthographic.length
+          ? orthographic
+          : subject.references.slice(0, 1)) {
           const canvas = await referenceCanvas(ref, 192);
           const ctx = canvas.getContext("2d");
           if (!ctx) throw new Error("missingReference");
@@ -322,24 +430,16 @@ export default function ModelStudio({
             ),
           });
         }
-        return makeHull(samples, t.hull);
+        return samples;
       },
-      ({ part, unit, conflicts, viewScales }) => {
-        const draft = { ...createSubject().draft, parts: [part], unit };
-        setPendingFit({
-          draft,
-          viewScales,
-          message: conflicts.length
-            ? t.measured + " · " + conflicts.join(" · ")
-            : t.hullPreview +
-              " · " +
-              part.dimensions.map((d) => Number(d.toFixed(2))).join(" × ") +
-              " " +
-              (unit === "mm" ? "mm" : t.relative),
-        });
-      },
+      (samples) => previewHull(samples),
     );
   }
+  const manual = pendingFit?.manual,
+    hull = pendingFit?.hull;
+  const unresolved =
+    manual?.axes.some((axis) => !manual.choices[axis]) ||
+    hull?.conflicts.some(({ axis }) => !hull.sources[axis]);
   const proposalActive = partsProposal.length > 0;
   const quality = subject.draft.unit === "mm" ? "mm" : t.relative;
   return (
@@ -386,11 +486,11 @@ export default function ModelStudio({
           draft={draft}
           width={width}
           height={height}
-          review={shooting ? undefined : view}
+          review={review}
           opacity={opacity}
           light={light}
           fov={fov}
-          saved={shooting ? saved : undefined}
+          saved={savedPose}
           poseKey={poseKey}
           markers={mark ? points : evidence}
           marking={!!mark}
@@ -400,7 +500,8 @@ export default function ModelStudio({
             if (shooting && saved) setDirtyPose(true);
           }}
           onError={onError}
-          readyChange={setReady}
+          viewIdentity={viewIdentity}
+          readyChange={notifyReady}
           words={t}
         />
         <div className="model-caption">
@@ -451,7 +552,7 @@ export default function ModelStudio({
             <div className="model-section">
               <div className="model-section-title">
                 <h4>{t.references}</h4>
-                <button disabled={busy} onClick={addRefs}>
+                <button disabled={busy} onClick={() => addRefs()}>
                   <ImagePlus size={15} />
                   {t.add}
                 </button>
@@ -469,6 +570,15 @@ export default function ModelStudio({
                   </option>
                 ))}
               </select>
+              {supplement && (
+                <div className="model-supplement">
+                  <small>{t.missingSide}</small>
+                  <button disabled={busy} onClick={() => addRefs(supplement)}>
+                    <ImagePlus size={14} />
+                    {t.supplement} · {t[supplement]}
+                  </button>
+                </div>
+              )}
               {view && (
                 <>
                   <div className="model-inline">
@@ -611,7 +721,12 @@ export default function ModelStudio({
                       <small>
                         {calibrate(view)
                           ? Number(calibrate(view)!.toFixed(4)) + " mm/px"
-                          : t.relative}
+                          : view.modelUnitsPerPixel &&
+                              subject.draft.unit === "mm"
+                            ? Number(view.modelUnitsPerPixel.toFixed(4)) +
+                              " mm/px · " +
+                              t.transferred
+                            : t.relative}
                       </small>
                     </>
                   )}
@@ -626,7 +741,7 @@ export default function ModelStudio({
                   onClick={() =>
                     void run(pickGlb, (source) => {
                       if (source) {
-                        editDraft({ ...subject.draft, parts: [], source });
+                        editDraft(draftFromGlb(source));
                         selectView("");
                       }
                     })
@@ -670,11 +785,87 @@ export default function ModelStudio({
               {pendingFit && (
                 <div className="model-fit-result">
                   <small>{pendingFit.message}</small>
+                  {manual?.axes.map((axis) => {
+                    const index = ["x", "y", "z"].indexOf(axis);
+                    const old = manual.previous,
+                      next = pendingFit.draft.parts.find(
+                        (p) => p.id === old.id,
+                      )!;
+                    const previousView = old.axisEvidence?.[axis]?.viewId;
+                    const unit =
+                      pendingFit.draft.unit === "mm" ? "mm" : t.relative;
+                    return (
+                      <MeasurementChoice
+                        key={axis}
+                        axis={axis}
+                        prompt={t.resolveMeasure}
+                        value={manual.choices[axis]}
+                        options={[
+                          {
+                            id: "previous",
+                            source: previousView
+                              ? viewLabel(previousView)
+                              : t.user,
+                            value: old.dimensions[index],
+                            unit,
+                          },
+                          {
+                            id: "proposed",
+                            source: viewLabel(manual.viewId),
+                            value: next.dimensions[index],
+                            unit,
+                          },
+                        ]}
+                        onChoose={(id) =>
+                          setPendingFit({
+                            ...pendingFit,
+                            manual: {
+                              ...manual,
+                              choices: {
+                                ...manual.choices,
+                                [axis]:
+                                  id === "previous" ? "previous" : "proposed",
+                              },
+                            },
+                          })
+                        }
+                      />
+                    );
+                  })}
+                  {hull?.conflicts.map(({ axis, readings }) => (
+                    <MeasurementChoice
+                      key={axis}
+                      axis={axis}
+                      prompt={t.resolveMeasure}
+                      value={hull.sources[axis]}
+                      options={readings.map((r) => ({
+                        id: r.viewId,
+                        source: viewLabel(r.viewId),
+                        value: r.value,
+                        unit: "mm",
+                      }))}
+                      onChoose={(id) =>
+                        previewHull(hull.samples, {
+                          ...hull.sources,
+                          [axis]: id,
+                        })
+                      }
+                    />
+                  ))}
                   <button
+                    disabled={unresolved}
                     onClick={() => {
                       commit({
                         ...subject,
-                        draft: pendingFit.draft,
+                        draft: manual
+                          ? chooseFitDimensions(
+                              pendingFit.draft,
+                              manual.previous,
+                              manual.axes.filter(
+                                (axis) => manual.choices[axis] === "previous",
+                              ),
+                            )
+                          : pendingFit.draft,
                         activeRevision: undefined,
                         references: subject.references.map((v) =>
                           pendingFit.viewScales?.[v.id]
@@ -686,7 +877,11 @@ export default function ModelStudio({
                         ),
                       });
                       setPoseId("");
-                      setSelected(pendingFit.draft.parts[0]?.id ?? "");
+                      setSelected(
+                        manual?.previous.id ??
+                          pendingFit.draft.parts[0]?.id ??
+                          "",
+                      );
                       setMark(undefined);
                     }}
                   >
@@ -918,11 +1113,9 @@ export default function ModelStudio({
                   ))}
                 </select>
               </label>
-              {revision &&
-                revision.references.length > 0 &&
-                (revision.references.every((v) => v.projection === "sketch") ||
-                  new Set(revision.references.map((v) => v.direction)).size <
-                    2) && <small>{t.missingSide}</small>}
+              {revision && missingOrthographicView(revision.references) && (
+                <small>{t.missingSide}</small>
+              )}
               {revision ? (
                 <p className="model-source">
                   <Layers3 size={14} />
@@ -932,6 +1125,27 @@ export default function ModelStudio({
                 </p>
               ) : (
                 <p>{t.needRevision}</p>
+              )}
+              {revision && (
+                <button
+                  disabled={busy}
+                  onClick={() =>
+                    void run(
+                      async () => {
+                        const { exportReviewedModel } = await import(
+                          "./exportModel"
+                        );
+                        return exportReviewedModel(revision);
+                      },
+                      (saved) => {
+                        if (saved) setStatus(t.modelExported);
+                      },
+                    )
+                  }
+                >
+                  <Download size={14} />
+                  {t.exportGlb}
+                </button>
               )}
               <button
                 disabled={!ready || !revision || busy}

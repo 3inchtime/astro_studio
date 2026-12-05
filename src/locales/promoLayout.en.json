@@ -67,5 +67,22 @@
   "contain": "Fit full image",
   "anchorX": "Horizontal %",
   "anchorY": "Vertical %",
-  "cropNext": "Framing applies to the next generation. The adopted image is displayed."
+  "cropNext": "Framing applies to the next generation. The adopted image is displayed.",
+  "exportSeries": "Export all views (ZIP)",
+  "seriesTooLarge": "This set exceeds 128 MB. Export individual views.",
+  "startFrom": "Start with a source",
+  "fromPhoto": "Photo",
+  "fromViews": "Reference views or sketches",
+  "fromGlb": "3D model (GLB)",
+  "insertElement": "Add element",
+  "elementActions": "Edit selection",
+  "image": "Image",
+  "ungroup": "Ungroup",
+  "removeView": "Delete this view",
+  "format": "Appearance",
+  "copyName": "Copy",
+  "wrapText": "Wrap to text box",
+  "textSettings": "Configure text model",
+  "useCanvas": "Use current canvas layout",
+  "stretch": "Stretch to block"
 }

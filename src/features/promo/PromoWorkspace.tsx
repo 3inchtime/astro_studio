@@ -1,4 +1,5 @@
-import { lazy, Suspense, useRef, useState } from "react";
+import { Link, useInRouterContext } from "react-router-dom";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   Box,
@@ -16,12 +17,12 @@ import {
   WandSparkles,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { invoke } from "@tauri-apps/api/core";
+import { exportDesign } from "./layout/exportSeries";
+import { editElements, insertElement, type InsertElement, type EditElements } from "./layout/elements";
 import type { useCanvasDocumentSession } from "../canvas/useCanvasDocumentSession";
 import type { useCanvasGeneration } from "../canvas/useCanvasGeneration";
-import { hasTauriRuntime } from "../../lib/desktop";
 import { generationErrorMessage } from "../../lib/generationMessages";
-import { exportCanvasFrame } from "../../lib/canvas/export";
+
 import { SelectionFields } from "./layout/SelectionFields";
 import { getCombinedCanvasBounds } from "../../lib/canvas/bounds";
 import { pickPromoImage, proposePromo } from "./commands";
@@ -32,10 +33,12 @@ import {
   attachLayout,
   localBlueprint,
   validateBlueprint,
-  validatePatch,
+  previewLayoutChanges,
+  type TargetPatch,
   withVariantAsset,
+  useExistingArtwork,
 } from "./layout/layout";
-import type { PromoCrop } from "./types";
+import type { PromoAsset, PromoCrop } from "./types";
 import { changeLock, groupSelection, localChange } from "./layout/layoutEditing";
 import PromoHtmlPreview from "./layout/PromoHtmlPreview";
 import type { CanvasDocumentContent } from "../../types";
@@ -51,6 +54,7 @@ interface Props {
   session: Session;
   generation: Generation;
   onClose: () => void;
+  initialTab?: Tab;
 }
 type Tab = "layout" | "model" | "generate";
 
@@ -60,7 +64,7 @@ const layoutSchema = {
   objects: [
     {
       id: "unique slug",
-      role: "exactly one hero plus title/detail/body/logo/shape",
+      role: "exactly one hero plus title/detail/body/logo/image/shape",
       type: "text, rectangle or image (image requires assetId from supplied assets)",
       x: "px",
       y: "px",
@@ -90,10 +94,18 @@ const patchSchema = {
     fontSize: "optional pixels",
     color: "optional #RRGGBB",
     fill: "optional #RRGGBB",
+    textAlign: "optional left, center or right",
+    fontWeight: "optional normal or bold",
+    fontStyle: "optional normal or italic",
+    wrapText: "optional boolean; wrap lines to fit text area",
+    rotation: "optional degrees between -360 and 360",
+    opacity: "optional 0..1",
+    lineHeight: "optional 0.5..5",
+    letterSpacing: "optional -32..128 pixels",
   },
 };
 
-export default function PromoWorkspace({ session, generation, onClose }: Props) {
+export default function PromoWorkspace({ session, generation, onClose, initialTab = "layout" }: Props) {
   const { t, i18n } = useTranslation();
   const msg = (key: string) => t(`promoLayout.${key}`);
   const {
@@ -105,9 +117,37 @@ export default function PromoWorkspace({ session, generation, onClose }: Props) 
   } = session;
   const promo = content.promo;
   const version = promo?.variants.find((v) => v.id === promo.activeVariantId);
-  const [tab, setTab] = useState<Tab>("layout");
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [method, setMethod] = useState<"local" | "connected">("local");
-  const [brief, setBrief] = useState("");
+  const inRouter = useInRouterContext();
+  const briefKey = "astro-studio.design-brief." + selectedDocumentId;
+  const [brief, setBrief] = useState(() => {
+    try {
+      return localStorage.getItem(briefKey) ?? "";
+    } catch {
+      return "";
+    }
+  });
+  useEffect(() => {
+    try {
+      if (promo || !brief) localStorage.removeItem(briefKey);
+      else localStorage.setItem(briefKey, brief);
+    } catch {
+      /* The unfinished brief remains editable if the storage quota is full. */
+    }
+  }, [briefKey, brief, promo]);
+  const textSettings =
+    "/settings?" +
+    new URLSearchParams({
+      tab: "model",
+      returnTo:
+        "/canvas?" + new URLSearchParams({ document: selectedDocumentId ?? "", promo: "layout" }),
+    });
+  const configureText = inRouter && (
+    <Link className="promo-settings-link" to={textSettings}>
+      {msg("textSettings")}
+    </Link>
+  );
   const [instruction, setInstruction] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -116,7 +156,8 @@ export default function PromoWorkspace({ session, generation, onClose }: Props) 
   const [preview, setPreview] = useState<{
     source: CanvasDocumentContent;
     ids: string[];
-    patch: LayoutPatch;
+    edits: TargetPatch[];
+    result: CanvasDocumentContent;
   } | null>(null);
   const textRef = useRef<HTMLTextAreaElement>(null);
   const labels = {
@@ -128,7 +169,9 @@ export default function PromoWorkspace({ session, generation, onClose }: Props) 
     version: msg("version") + " 1",
   };
   const doc = session.documents.find((d) => d.id === selectedDocumentId);
-  const current = content.layers.flatMap((l) => l.objects).find((o) => ids.length === 1 && o.id === ids[0]);
+  const current = content.layers
+    .flatMap((l) => l.objects)
+    .find((o) => ids.length === 1 && o.id === ids[0]);
   const bounds = getCombinedCanvasBounds(content, ids);
   const selectedGroup = promo?.layout.groups.find(
     (g) => g.objectIds.length === ids.length && g.objectIds.every((id) => ids.includes(id)),
@@ -138,7 +181,8 @@ export default function PromoWorkspace({ session, generation, onClose }: Props) 
     : undefined;
   const locks = promo?.layout.lockedIds ?? [];
   const locked = ids.some(
-    (id) => locks.includes(id) || content.layers.some((l) => l.locked && l.objects.some((o) => o.id === id)),
+    (id) =>
+      locks.includes(id) || content.layers.some((l) => l.locked && l.objects.some((o) => o.id === id)),
   );
   const allExplicitlyLocked = ids.length > 0 && ids.every((id) => locks.includes(id));
   const unsupported = Boolean(promo && promo.schemaVersion !== 1);
@@ -146,7 +190,15 @@ export default function PromoWorkspace({ session, generation, onClose }: Props) 
     const message = generationErrorMessage(e) ?? "saveError";
     if (message === "Save cancelled") return;
     setError(
-      ["invalidLayout", "invalidPatch", "locked", "stale", "requiredHero", "saveError"].includes(message)
+      [
+        "invalidLayout",
+        "invalidPatch",
+        "locked",
+        "stale",
+        "requiredHero",
+        "seriesTooLarge",
+        "saveError",
+      ].includes(message)
         ? msg(message)
         : message,
     );
@@ -185,7 +237,11 @@ export default function PromoWorkspace({ session, generation, onClose }: Props) 
     setPreview(null);
     setError("");
     setIds((prev) =>
-      extend || multi ? (prev.includes(id) ? prev.filter((other) => other !== id) : [...prev, id]) : [id],
+      extend || multi
+        ? prev.includes(id)
+          ? prev.filter((other) => other !== id)
+          : [...prev, id]
+        : [id],
     );
   }
   function selectTab(next: Tab) {
@@ -194,15 +250,39 @@ export default function PromoWorkspace({ session, generation, onClose }: Props) 
     setPreview(null);
     setError("");
   }
-  function draft() {
+  function draft(input?: "photo" | "views" | "glb") {
     void run(async () => {
       const snapshot = historyPresentRef.current;
+      let photo: PromoAsset | undefined;
+      let model: import("./model/types").PromoModel | undefined;
+      if (input === "photo") {
+        photo = await pickPromoImage();
+        if (!photo) return;
+      } else if (input) {
+        const { pickReferenceImages, pickGlb, draftFromGlb } = await import("./model/modelAssets");
+        const { createSubject, createReference } = await import("./model/types");
+        model = createSubject();
+        if (input === "glb") {
+          const source = await pickGlb();
+          if (!source) return;
+          model.draft = draftFromGlb(source);
+        } else {
+          const views = await pickReferenceImages();
+          if (!views.length) return;
+          const directions = ["front", "right", "top", "rear", "left", "plan"] as const;
+          model.references = views.map((v, i) =>
+            createReference(directions[i % directions.length], v.image, v.width, v.height),
+          );
+        }
+      }
       const assets = existingLayoutAssets(snapshot);
+      if (photo) assets.push(photo);
+      const description = brief.trim() || labels.title;
       const data =
         method === "local"
-          ? localBlueprint(brief, labels)
+          ? localBlueprint(description, labels)
           : validateBlueprint(
-              await proposePromo("layout", brief, {
+              await proposePromo("layout", description, {
                 responseSchema: layoutSchema,
                 language: i18n.language,
                 defaultSize: [1080, 1440],
@@ -215,9 +295,13 @@ export default function PromoWorkspace({ session, generation, onClose }: Props) 
               assets,
             );
       completeIfCurrent(snapshot);
-      const next = attachLayout(snapshot, data, labels, assets);
+      let next = attachLayout(snapshot, data, labels, assets);
+      if (photo) next = withVariantAsset(next, next.promo!.activeVariantId, photo);
+      if (model) next = { ...next, promo: { ...next.promo!, model } };
+      if (brief.trim()) next = { ...next, promo: { ...next.promo!, brief: brief.trim() } };
       commit(next);
       setIds([next.promo!.variants[0].slotId]);
+      if (model) selectTab("model");
     });
   }
   function choosePhoto() {
@@ -237,25 +321,26 @@ export default function PromoWorkspace({ session, generation, onClose }: Props) 
   function previewChange() {
     void run(async () => {
       const snapshot = historyPresentRef.current;
-      const local = localChange(instruction);
-      const supplied =
-        local ??
-        (
-          await proposePromo<{ patch: unknown }>("patch", instruction, {
-            responseSchema: patchSchema,
+      const local = localChange(instruction, current?.type);
+      const supplied = local
+        ? { patch: local }
+        : await proposePromo("patch", instruction, {
+            responseSchema:
+              ids.length === 1
+                ? patchSchema
+                : { patches: [{ ids: ["one or more supplied IDs"], patch: patchSchema.patch }] },
             language: i18n.language,
             targets: snapshot.layers
               .flatMap((l) => l.objects.filter((o) => ids.includes(o.id)))
               .map((o) => ({
                 ...o,
+                role: snapshot.promo?.layout.roles[o.id],
                 ...(o.type === "image" && { image_path: undefined }),
               })),
-          })
-        ).patch;
-      const patch = validatePatch(supplied);
-      applyPatch(snapshot, ids, patch);
+          });
+      const proposed = previewLayoutChanges(snapshot, ids, supplied);
       completeIfCurrent(snapshot);
-      setPreview({ source: snapshot, ids: [...ids], patch });
+      setPreview({ source: snapshot, ids: [...ids], ...proposed });
     });
   }
   function duplicate() {
@@ -294,28 +379,32 @@ export default function PromoWorkspace({ session, generation, onClose }: Props) 
       },
     });
   }
-  function exportPng() {
+  function exportPng(series = false) {
     if (!version || !selectedDocumentId) return;
     void run(async () => {
-      const png = await exportCanvasFrame(content, { variantId: version.id });
-      const name =
-        [doc?.name ?? msg("workspace"), version.label]
-          .join(" – ")
-          .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "_")
-          .slice(0, 140) + ".png";
-      if (hasTauriRuntime()) {
-        const saved = await invoke<boolean>("export_promo_png", { pngBase64: png, suggestedName: name });
-        if (!saved) return;
-      } else {
-        const link = document.createElement("a");
-        link.href = png;
-        link.download = name;
-        document.body.append(link);
-        link.click();
-        link.remove();
-      }
-      setNotice(msg("exported"));
+      if (await exportDesign(content, doc?.name ?? msg("workspace"), series)) setNotice(msg("exported"));
     });
+  }
+  function addElement(kind: InsertElement) {
+    void run(async () => {
+      const snapshot = historyPresentRef.current;
+      const needsImage = kind === "image" || kind === "logo";
+      const asset = needsImage ? await pickPromoImage() : undefined;
+      if (needsImage && !asset) return;
+      completeIfCurrent(snapshot);
+      const result = insertElement(snapshot, kind, msg("body"), asset);
+      commit(result.content);
+      setIds(result.ids);
+    });
+  }
+  function alterElements(action: EditElements) {
+    try {
+      const result = editElements(historyPresentRef.current, ids, action);
+      commit(result.content);
+      setIds(result.ids);
+    } catch (e) {
+      showError(e);
+    }
   }
   return (
     <div
@@ -391,12 +480,25 @@ export default function PromoWorkspace({ session, generation, onClose }: Props) 
           >
             <Redo2 size={16} />
           </button>
+          {promo && promo.variants.length > 1 && (
+            <button
+              className="promo-series"
+              type="button"
+              disabled={busy}
+              onClick={() => exportPng(true)}
+              title={msg("exportSeries")}
+              aria-label={msg("exportSeries")}
+            >
+              <Layers size={16} />
+              <span>{msg("exportSeries")}</span>
+            </button>
+          )}
           {promo && !unsupported && (
             <button
               type="button"
               className="promo-primary"
               disabled={busy}
-              onClick={exportPng}
+              onClick={() => exportPng()}
               aria-label={msg("export")}
               title={msg("export")}
             >
@@ -441,11 +543,43 @@ export default function PromoWorkspace({ session, generation, onClose }: Props) 
                 <option value="local">{msg("local")}</option>
                 <option value="connected">{msg("connected")}</option>
               </select>
-              <button type="submit" disabled={busy || !brief.trim()} className="promo-primary">
+              <button
+                type="submit"
+                disabled={busy || (method === "connected" && !brief.trim())}
+                className="promo-primary"
+              >
                 <WandSparkles size={16} />
                 {busy ? msg("busy") : msg("create")}
               </button>
             </div>
+            {content.layers.some((layer) => layer.objects.length > 0) && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  try {
+                    const next = useExistingArtwork(historyPresentRef.current, labels, ids);
+                    commit(next);
+                    setIds([next.promo!.variants[0].slotId]);
+                  } catch (e) {
+                    showError(e);
+                  }
+                }}
+              >
+                {msg("useCanvas")}
+              </button>
+            )}
+            <div className="promo-start-sources" role="group" aria-label={msg("startFrom")}>
+              <span>{msg("startFrom")}</span>
+              <div className="promo-inline-tools">
+                {(["photo", "views", "glb"] as const).map((kind, i) => (
+                  <button key={kind} type="button" disabled={busy} onClick={() => draft(kind)}>
+                    {msg(["fromPhoto", "fromViews", "fromGlb"][i])}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {method === "connected" && configureText}
             {method === "local" && <p className="promo-hint">{msg("templateHint")}</p>}
             {error && (
               <p role="alert" className="promo-error">
@@ -461,7 +595,12 @@ export default function PromoWorkspace({ session, generation, onClose }: Props) 
               {(["layout", "model", "generate"] as const).map((key, i) => {
                 const Icon = [LayoutTemplate, Box, ImagePlus][i];
                 return (
-                  <button key={key} type="button" aria-pressed={key === tab} onClick={() => selectTab(key)}>
+                  <button
+                    key={key}
+                    type="button"
+                    aria-pressed={key === tab}
+                    onClick={() => selectTab(key)}
+                  >
                     <Icon size={16} />
                     {msg(key)}
                   </button>
@@ -519,7 +658,7 @@ export default function PromoWorkspace({ session, generation, onClose }: Props) 
                   </span>
                 </div>
                 <PromoHtmlPreview
-                  content={content}
+                  content={preview?.source === content ? preview.result : content}
                   selection={ids}
                   onSelect={select}
                   onMove={(sel, dx, dy) => change(sel, { dx, dy })}
@@ -545,6 +684,48 @@ export default function PromoWorkspace({ session, generation, onClose }: Props) 
                     >
                       <Layers size={15} />
                     </button>
+                  </div>
+                  <div className="promo-inline-tools">
+                    <select
+                      aria-label={msg("insertElement")}
+                      value=""
+                      disabled={busy}
+                      onChange={(e) => addElement(e.target.value as InsertElement)}
+                    >
+                      <option value="" disabled>
+                        {msg("insertElement")}
+                      </option>
+                      <option value="text">{t("canvas.tool.text")}</option>
+                      <option value="rectangle">{t("canvas.tool.rectangle")}</option>
+                      <option value="image">{msg("image")}</option>
+                      <option value="logo">{msg("logo")}</option>
+                    </select>
+                    {ids.length > 0 && (
+                      <select
+                        aria-label={msg("elementActions")}
+                        value=""
+                        disabled={busy || locked}
+                        onChange={(e) => alterElements(e.target.value as EditElements)}
+                      >
+                        <option value="" disabled>
+                          {msg("elementActions")}
+                        </option>
+                        <option value="forward">{t("canvas.bringForward")}</option>
+                        <option value="backward">{t("canvas.sendBackward")}</option>
+                        <option
+                          value="duplicate"
+                          disabled={promo.variants.some((v) => ids.includes(v.slotId))}
+                        >
+                          {t("canvas.duplicateSelection")}
+                        </option>
+                        <option
+                          value="remove"
+                          disabled={promo.variants.some((v) => ids.includes(v.slotId))}
+                        >
+                          {t("canvas.deleteSelection")}
+                        </option>
+                      </select>
+                    )}
                   </div>
                   <div className="promo-object-list">
                     {content.layers
@@ -581,6 +762,26 @@ export default function PromoWorkspace({ session, generation, onClose }: Props) 
                         </button>
                       ))}
                     </div>
+                  )}
+                  {selectedGroup && (
+                    <button
+                      type="button"
+                      disabled={locked}
+                      onClick={() => {
+                        commit({
+                          ...content,
+                          promo: {
+                            ...promo,
+                            layout: {
+                              ...promo.layout,
+                              groups: promo.layout.groups.filter((g) => g.id !== selectedGroup.id),
+                            },
+                          },
+                        });
+                      }}
+                    >
+                      {msg("ungroup")}
+                    </button>
                   )}
                   {ids.length > 1 && !selectedGroup && (
                     <button
@@ -659,24 +860,30 @@ export default function PromoWorkspace({ session, generation, onClose }: Props) 
                       ) : (
                         <div className="promo-patch">
                           <dl>
-                            {Object.entries(preview.patch).map(([k, value]) => (
-                              <div key={k}>
-                                <dt>
-                                  {msg(
-                                    (
-                                      {
-                                        dx: "x",
-                                        dy: "y",
-                                        text: "edit",
-                                        fontSize: "size",
-                                        fill: "color",
-                                      } as Record<string, string>
-                                    )[k] ?? k,
-                                  )}
-                                </dt>
-                                <dd>{String(value)}</dd>
-                              </div>
-                            ))}
+                            {preview.edits.flatMap((edit, i) =>
+                              Object.entries(edit.patch).map(([k, value]) => (
+                                <div key={i + k}>
+                                  <dt>
+                                    {preview.edits.length > 1 &&
+                                      edit.ids
+                                        .map((id) => msg(promo.layout.roles[id] ?? "shape"))
+                                        .join(", ") + " · "}
+                                    {msg(
+                                      (
+                                        {
+                                          dx: "x",
+                                          dy: "y",
+                                          text: "edit",
+                                          fontSize: "size",
+                                          fill: "color",
+                                        } as Record<string, string>
+                                      )[k] ?? k,
+                                    )}
+                                  </dt>
+                                  <dd>{String(value)}</dd>
+                                </div>
+                              )),
+                            )}
                           </dl>
                           <button
                             type="button"
@@ -685,7 +892,7 @@ export default function PromoWorkspace({ session, generation, onClose }: Props) 
                               try {
                                 completeIfCurrent(preview.source);
                                 if (preview.ids.join() !== ids.join()) throw Error("stale");
-                                commit(applyPatch(content, ids, preview.patch));
+                                commit(preview.result);
                                 setInstruction("");
                               } catch (e) {
                                 setPreview(null);
@@ -706,6 +913,33 @@ export default function PromoWorkspace({ session, generation, onClose }: Props) 
                 </section>
                 {version && (
                   <section className="promo-section">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        void run(() =>
+                          session.duplicateDesign(
+                            (doc?.name ?? msg("workspace")) + " – " + msg("copyName"),
+                          ),
+                        )
+                      }
+                    >
+                      {t("canvas.saveCopy")}
+                    </button>
+                    {promo.variants.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const variants = promo.variants.filter((v) => v.id !== version.id);
+                          commit({
+                            ...content,
+                            promo: { ...promo, variants, activeVariantId: variants[0].id },
+                          });
+                        }}
+                      >
+                        {msg("removeView")}
+                      </button>
+                    )}
                     <label className="promo-field">
                       {msg("viewName")}
                       <input

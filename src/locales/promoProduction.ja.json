@@ -43,5 +43,20 @@
   "features": "確認項目",
   "queued": "待機中",
   "cancelGeneration": "生成をキャンセル",
-  "cancelling": "キャンセルを要求しました"
+  "cancelling": "キャンセルを要求しました",
+  "model": "画像モデル",
+  "provider": "プロバイダー",
+  "output": "出力サイズ",
+  "resolution": "解像度",
+  "auto": "自動",
+  "providerError": "プロバイダー設定を読み込めませんでした。",
+  "setupHint": "画像を生成するにはプロバイダーを設定してください。",
+  "configure": "プロバイダーを設定",
+  "refLimit": "このモデルを使うにはスタイル参照を外してください。",
+  "allVersions": "すべてのバージョン",
+  "reuse": "新しいバージョンに使用",
+  "version": "バージョン",
+  "softness": "ブラシのぼかし",
+  "previewMask": "切り抜きをプレビュー",
+  "unavailable": "利用できません"
 }

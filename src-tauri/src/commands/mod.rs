@@ -3,6 +3,7 @@ pub(crate) mod conversations;
 pub(crate) mod generation;
 pub(crate) mod llm;
 pub(crate) mod logs;
+pub(crate) mod model_export;
 pub(crate) mod projects;
 pub(crate) mod prompt_agent;
 pub(crate) mod prompts;

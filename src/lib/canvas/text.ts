@@ -90,13 +90,51 @@ const segmenter = new (
   }
 ).Segmenter(undefined, { granularity: "grapheme" });
 
+// Find the longest line that fits. Prefer whitespace boundaries in prose and
+// break oversized words or CJK text at whole graphemes, including emoji sequences.
+function wrapParagraph(paragraph: string, width: number, measure: (value:string)=>number): string[] {
+  if (!paragraph || measure(paragraph) <= width) return [paragraph];
+  const glyphs = Array.from(segmenter.segment(paragraph), part=>part.segment);
+  const result: string[] = [];
+  for (let start=0; start<glyphs.length;) {
+    // Exponential probing avoids scanning the entire remaining paragraph for each short line.
+    let fit = start + 1;
+    let upper = fit;
+    while (upper < glyphs.length && measure(glyphs.slice(start, upper+1).join("")) <= width) {
+      fit = upper + 1;
+      upper = Math.min(glyphs.length, start + (fit-start)*2);
+    }
+    let high = Math.min(glyphs.length, upper+1);
+    while (fit < high) {
+      const mid = Math.ceil((fit+high)/2);
+      if (measure(glyphs.slice(start,mid).join("")) <= width) fit=mid;
+      else high=mid-1;
+    }
+    let end = fit;
+    if (end < glyphs.length && !/\s/u.test(glyphs[end])) {
+      for (let i=end-1; i>start; --i) if (/\s/u.test(glyphs[i])) { end=i; break; }
+    }
+    result.push(glyphs.slice(start,end).join(""));
+    start=end;
+    while (start < glyphs.length && /[ \t]/u.test(glyphs[start])) start++;
+  }
+  return result;
+}
+
 export function layoutCanvasText(
   object: CanvasTextObject,
   measure = textMeasure(object),
 ) {
   const style = normalizeTextStyle(object);
   const wholeLine = measure.nativeTracking || style.letterSpacing === 0;
-  const lines = object.text.split("\n").map((line) => {
+  const paragraphs = object.text.split("\n");
+  const measureForWrap = (text: string) => {
+    if (wholeLine) return measure(text);
+    const glyphs = Array.from(segmenter.segment(text), item=>item.segment);
+    return glyphs.reduce((sum,g)=>sum+measure(g),0) + Math.max(0,glyphs.length-1) * style.letterSpacing;
+  };
+  const rows = object.wrapText ? paragraphs.flatMap(line=>wrapParagraph(line,object.width,measureForWrap)) : paragraphs;
+  const lines = rows.map((line) => {
     const glyphs = Array.from(segmenter.segment(line), (part) => part.segment);
     const widths = wholeLine ? [] : glyphs.map(measure);
     let pen = 0,
@@ -137,7 +175,7 @@ export function layoutCanvasText(
   // and drawing identical without clipping negative advances.
   if (measure.nativeTracking && style.letterSpacing < 0 && measure.inkBounds) {
     const advances = lines.map((line) => Math.max(0, measure(line.line)));
-    const innerWidth = Math.max(1, ...advances);
+    const innerWidth = Math.max(object.wrapText ? object.width : 1, ...advances);
     const aligned = lines.map((line, index) => {
       const x =
         style.textAlign === "right"
@@ -194,7 +232,7 @@ export function layoutCanvasText(
 export function fitCanvasText(object: CanvasTextObject): CanvasTextObject {
   const next = { ...object, ...normalizeTextStyle(object) };
   const { width, height } = layoutCanvasText(next);
-  return { ...next, width, height };
+  return { ...next, width: object.wrapText ? object.width : width, height };
 }
 
 export function drawCanvasText(

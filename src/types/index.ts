@@ -134,6 +134,7 @@ export interface CanvasTextStyle {
 }
 
 export interface CanvasTextObject extends Partial<CanvasTextStyle> {
+  wrapText?: boolean;
   type: "text";
   id: string;
   x: number;
