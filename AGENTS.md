@@ -30,7 +30,7 @@ React calls native commands through the feature adapters in `src/features/*/comm
 - **Router**: react-router-dom v7 with routes: `/generate` (default), `/extract`, `/canvas`, `/projects`, `/projects/:projectId`, `/projects/:projectId/chat/:conversationId?`, `/gallery`, `/trash`, `/favorites`, `/settings`
 - **Layout**: `AppLayout.tsx` provides the navigation rail, a resizable context sidebar on supported routes, and the workspace via `<Outlet />`. Creation and collection screens own their toolbars and inspectors.
 - **State management**: `@tanstack/react-query` for server state (API data with caching/invalidation), `zustand` for UI-only state (lightbox, folder selector). React Query hooks are in `src/lib/queries/` — each file wraps a domain's API calls with useQuery/useMutation
-- **Styling**: Tailwind CSS v4 with semantic tokens in `src/styles/globals.css`. Day and night modes use neutral controls and image inspection surfaces. See `DESIGN.md` for the visual system.
+- **Styling**: Tailwind CSS v4 with semantic tokens in `src/styles/globals.css`. Shared typography, color, focus and motion tokens live alongside the day and night palettes.
 - **Animation**: Framer Motion for component transitions, CSS keyframe animations for ambient effects
 - **Font**: Local system sans and mono stacks with a user-adjustable scale.
 - **Class merging**: `cn()` utility using `clsx` + `tailwind-merge`; `class-variance-authority` for component variants

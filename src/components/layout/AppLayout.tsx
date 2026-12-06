@@ -1,3 +1,4 @@
+import ControlTooltip from "../common/ControlTooltip";
 import BackupOperationStatus from "../settings/BackupOperationStatus";
 import ExportStatus from "../gallery/ExportStatus";
 import {
@@ -10,16 +11,17 @@ import {
 } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
-  FolderKanban,
-  Heart,
-  Image,
-  LayoutTemplate,
-  MessageSquareText,
+  Folders,
+  Bookmark,
+  Images,
+  PanelsTopLeft,
+  ScanText,
   Moon,
   Sun,
   Settings,
   SkipForward,
-  Sparkles,
+  Aperture,
+  WandSparkles,
   Trash2,
   PanelLeftClose,
 } from "lucide-react";
@@ -28,7 +30,6 @@ import { useTheme } from "../../hooks/useTheme";
 import { useResizable } from "../../hooks/useResizable";
 import { IconButton } from "../common/IconButton";
 import { KeyboardActionHint } from "../common/KeyboardActionHint";
-import appLogo from "../../assets/logo.png";
 import { useDialogFocus } from "../../hooks/useDialogFocus";
 import ConversationList from "../sidebar/ConversationList";
 import ProjectsSidebar from "../projects/ProjectsSidebar";
@@ -80,13 +81,13 @@ export function useLayoutContext() {
 }
 
 type MainNavKey = (typeof MAIN_NAV_ROUTES)[number]["key"];
-const iconByKey: Record<MainNavKey, typeof Sparkles> = {
-  generate: Sparkles,
-  extract: MessageSquareText,
-  canvas: LayoutTemplate,
-  projects: FolderKanban,
-  gallery: Image,
-  favorites: Heart,
+const iconByKey: Record<MainNavKey, typeof Aperture> = {
+  generate: WandSparkles,
+  extract: ScanText,
+  canvas: PanelsTopLeft,
+  projects: Folders,
+  gallery: Images,
+  favorites: Bookmark,
 };
 
 const navItems = MAIN_NAV_ROUTES.map(({ key, to, labelKey }) => {
@@ -121,7 +122,7 @@ export default function AppLayout() {
     setWorkspaceDrawer(current => (typeof value === "function" ? value(current === "context") : value) ? "context" : null);
   };
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
-    try { return localStorage.getItem("astro-sidebar-collapsed-v1") === "true"; } catch { return false; }
+    try { return localStorage.getItem("astro-sidebar-collapsed-v1") !== "false"; } catch { return false; }
   });
   useEffect(() => {
     const media = window.matchMedia("(max-width: 1439px)");
@@ -392,28 +393,33 @@ export default function AppLayout() {
           <SkipForward size={18} aria-hidden="true" />
         </a>
         <header className="studio-nav-rail">
-          <NavLink to={ROUTES.generate} title="Astro Studio" aria-label="Astro Studio" className="studio-brand focus-ring">
-            <img src={appLogo} alt="" width={32} height={32} />
-          </NavLink>
+          <div className="studio-brand-row">
+            <NavLink to={ROUTES.generate} title="Astro Studio" aria-label="Astro Studio" className="studio-brand focus-ring">
+              <span className="studio-brand-mark"><Aperture size={20} aria-hidden="true" /></span>
+            </NavLink>
+          </div>
           <nav aria-label={t("studio.navigation", { defaultValue: "Main navigation" })} className="studio-destinations">
             {navItems.map(({ key, to, icon: Icon, labelKey }) => (
               <NavLink key={key} to={to} title={t(labelKey)} aria-label={t(labelKey)}
                 data-group-start={key === "projects" || undefined} className="studio-nav-item focus-ring">
-                <Icon size={17} strokeWidth={1.75} aria-hidden="true" />
+                <Icon size={18} aria-hidden="true" />
               </NavLink>
             ))}
             <NavLink to={ROUTES.trash} title={t("trash.title")} aria-label={t("trash.title")} className="studio-nav-item focus-ring">
-              <Trash2 size={17} strokeWidth={1.75} aria-hidden="true" />
+              <Trash2 size={18} aria-hidden="true" />
             </NavLink>
           </nav>
           <div className="studio-preferences">
-            <IconButton icon={ThemeIcon} label={switchThemeLabel} onClick={() => setTheme(nextTheme)} className="studio-nav-item" />
+            <button type="button" className="studio-nav-item focus-ring" title={switchThemeLabel}
+              aria-label={switchThemeLabel} onClick={() => setTheme(nextTheme)}>
+              <ThemeIcon size={18} aria-hidden="true" />
+            </button>
             <NavLink to={ROUTES.settings} title={t("nav.settings")} aria-label={t("nav.settings")} className="studio-nav-item focus-ring">
               <Settings size={18} aria-hidden="true" />
             </NavLink>
           </div>
         </header>
-        <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
+        <div className="studio-workspace-frame relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
         {!shouldHideSidebar && (
           <>
             {compact && sidebarOpen && <button type="button" aria-label={t("studio.closeSidebar", { defaultValue: "Close sidebar" })} className="studio-modal-backdrop absolute inset-0 z-30" onClick={() => setSidebarOpen(false)} />}
@@ -462,6 +468,7 @@ export default function AppLayout() {
           update={pendingUpdate}
           onClose={() => setUpdateDialogOpen(false)}
         />
+        <ControlTooltip />
         <KeyboardActionHint key={location.pathname} />
       </div>
     </LayoutContext.Provider>

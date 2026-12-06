@@ -1,3 +1,4 @@
+import { InspectorSummary } from "../InspectorSummary";
 import { IconButton } from "../../../components/common/IconButton";
 import { Check, Eraser, LoaderCircle, Pencil, ScanEye, WandSparkles, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -224,7 +225,7 @@ export function ReviewCorrection({
         )
       )}
       <details className="model-details" hidden={!!proposal}>
-        <summary aria-label={t.manualCorrection} title={t.manualCorrection} className="promo-disclosure"><Pencil size={16} aria-hidden="true" /></summary>
+        <InspectorSummary icon={Pencil} label={t.manualCorrection} />
         <form
           className="model-correction-manual"
           onSubmit={(event) => {

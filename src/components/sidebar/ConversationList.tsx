@@ -220,7 +220,8 @@ export default function ConversationList({
         <IconButton
           type="button"
           onClick={onNewConversation}
-          className="studio-control rounded-lg hover:studio-control-hover"
+          showLabel
+          className="studio-control-primary w-full"
           icon={Plus}
           label={t("sidebar.newConversation")}
         />
@@ -317,9 +318,9 @@ function ConversationRow({
   return (
     <motion.div
       data-active-conversation={active ? "true" : "false"}
-      className={`group relative border-s-2 transition-colors ${
+      className={`group relative rounded-xl border transition-colors ${
         active
-          ? "border-primary bg-surface shadow-card ring-1 ring-border"
+          ? "border-accent/25 bg-accent/8"
           : "border-transparent hover:bg-subtle"
       }`}
     >
@@ -331,7 +332,7 @@ function ConversationRow({
           title={conversation.title}
           className="focus-ring grid shrink-0 place-items-center rounded-sm after:absolute after:inset-0"
         >
-          <span className="h-[43px] w-[43px] shrink-0 overflow-hidden rounded-sm bg-subtle">
+          <span className="h-[43px] w-[43px] shrink-0 overflow-hidden rounded-lg bg-subtle">
             {conversation.latest_thumbnail ? (
               <img
                 src={toAssetUrl(conversation.latest_thumbnail)}
@@ -459,7 +460,7 @@ function ConversationRow({
 
 function ActionPopover({ children }: { children: ReactNode }) {
   return (
-    <div className="absolute right-0 top-7 z-20 flex w-max max-w-full max-h-60 flex-wrap gap-1 overflow-y-auto rounded-md border border-border bg-surface p-1 shadow-float">
+    <div className="absolute right-0 top-7 z-20 flex w-max max-w-full max-h-60 flex-col gap-1 overflow-y-auto rounded-md border border-border bg-surface p-1 shadow-float">
       {children}
     </div>
   );
@@ -481,11 +482,11 @@ function ActionButton({
       onClick={onClick}
       aria-label={label}
       title={label}
-      className={`focus-ring grid h-8 w-8 place-items-center rounded-md transition-colors ${
+      className={`focus-ring flex min-h-8 items-center gap-2 px-2 text-body-sm rounded-md transition-colors ${
         danger ? "text-error hover:bg-error/8" : "text-foreground hover:bg-subtle hover:text-foreground"
       }`}
     >
-      {icon}
+      {icon}<span>{label}</span>
     </button>
   );
 }

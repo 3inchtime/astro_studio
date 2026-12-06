@@ -197,6 +197,35 @@ describe("TrashPage", () => {
     expect(screen.getByTestId("empty-state")).toBeInTheDocument();
   });
 
+  it("returns focus to the search anchor after restoring a record", async () => {
+    render(<TrashPage />);
+    fireEvent.click(await screen.findByText("Select generation"));
+    const restore = screen.getByText("Restore image");
+    restore.focus();
+    fireEvent.click(restore);
+    await waitFor(() => expect(screen.getByPlaceholderText("trash.search")).toHaveFocus());
+  });
+
+  it("consumes restoration focus once and does not steal focus on later loading", async () => {
+    render(<TrashPage />);
+    fireEvent.click(await screen.findByText("Select generation"));
+    fireEvent.click(screen.getByText("Restore image"));
+    const search = screen.getByPlaceholderText("trash.search");
+    await waitFor(() => expect(search).toHaveFocus());
+    const submit = screen.getByRole("button", { name: "trash.search" });
+    submit.focus();
+    fireEvent.click(submit);
+    await waitFor(() => expect(searchGenerations).toHaveBeenCalledTimes(3));
+    await waitFor(() => expect(submit).toHaveFocus());
+    restoreGeneration.mockRejectedValueOnce(new Error("failed"));
+    fireEvent.click(await screen.findByText("Select generation"));
+    const restore = screen.getByText("Restore image");
+    restore.focus();
+    fireEvent.click(restore);
+    await screen.findByRole("alert");
+    expect(restore).toHaveFocus();
+  });
+
   it("refreshes the conversation history immediately after restoring", async () => {
     render(<TrashPage />);
 

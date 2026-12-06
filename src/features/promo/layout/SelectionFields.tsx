@@ -1,3 +1,4 @@
+import { InspectorSummary } from "../InspectorSummary";
 import { IconButton } from "../../../components/common/IconButton";
 import {
   createContext,
@@ -116,7 +117,7 @@ export function SelectionFields({
     <InvalidFieldsContext.Provider value={setInvalidFields}>
       {current && (
         <details className="promo-format" key={current.id}>
-          <summary aria-label={msg("format")} title={msg("format")} className="promo-disclosure"><Type size={16} aria-hidden="true" /></summary>
+          <InspectorSummary icon={Type} label={msg("format")} />
           <div className="promo-grid-fields">
             {"rotation" in current && (
               <Field

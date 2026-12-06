@@ -1,4 +1,5 @@
 {
+  "studio.compactNavigation": "간결한 탐색",
   "settings.llm.modelListFetch": "모델 가져오기",
   "settings.llm.modelListLoading": "가져오는 중…",
   "settings.llm.modelListChoose": "목록에서 모델 선택",

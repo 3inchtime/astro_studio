@@ -64,7 +64,7 @@ export default function GallerySearchBar({
         <div className="proof-filter-actions">
           <IconButton
             type="submit"
-            className="studio-control-primary focus-ring"
+            className="studio-control focus-ring"
             icon={Filter}
             label={config.applyFilters}
           />

@@ -19,6 +19,7 @@ export default function CollectionHeading({ title, total, subtitle, actions, lea
       <div className="proof-heading-intro">
         {leading}
         <div className="min-w-0">
+          {!section && <span aria-hidden="true" className="proof-heading-kicker">Astro Studio</span>}
           <div className="flex min-w-0 items-baseline gap-3">
             <Heading className={section ? "text-base font-medium" : "text-[20px] font-semibold"}>{title}</Heading>
             {total !== undefined && total > 0 && <span className="proof-count">{total}</span>}

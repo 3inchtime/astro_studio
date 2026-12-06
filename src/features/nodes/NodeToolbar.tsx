@@ -1,6 +1,6 @@
 import { IconButton } from "../../components/common/IconButton";
 import { useReactFlow, useViewport } from "@xyflow/react";
-import { Maximize, Minus, Plus, Undo2 } from "lucide-react";
+import { Scan, Minus, Plus, Undo2 } from "lucide-react";
 import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import type { NodeKind } from "./graph";
@@ -8,7 +8,7 @@ import { nodeIcons } from "./WorkflowCard";
 
 export const kinds: NodeKind[] = ["text", "reference", "generate"];
 export const dragFormat = "application/x-astro-workflow-node";
-export const fitOptions = { padding: 0.25, maxZoom: 1 };
+export const fitOptions = { padding: 0.12, maxZoom: 1 };
 
 function ZoomControls() {
   const { t } = useTranslation();
@@ -19,7 +19,7 @@ function ZoomControls() {
     <span>{Math.round(zoom * 100)}%</span>
     <button aria-label={t("nodes.zoomIn")} title={t("nodes.zoomIn")} disabled={zoom >= 2} onClick={() => void zoomIn()}><Plus size={16} /></button>
     <i aria-hidden="true" />
-    <button aria-label={t("nodes.fit")} title={t("nodes.fit")} onClick={() => void fitView(fitOptions)}><Maximize size={16} /></button>
+    <button aria-label={t("nodes.fit")} title={t("nodes.fit")} onClick={() => void fitView(fitOptions)}><Scan size={16} /></button>
   </div>;
 }
 
@@ -37,18 +37,19 @@ export default function NodeToolbar({ onAdd, onUndo, undoAvailable, undoButton }
           const Icon = nodeIcons[kind];
           const label = t(`nodes.types.${kind}`);
           return (
-            <IconButton
+            <button type="button" className="focus-ring workflow-add-node"
               key={kind}
-              icon={Icon}
-              label={label}
-              size={16}
+              aria-label={label}
+              title={label}
               draggable
               onDragStart={(event) => {
                 event.dataTransfer.setData(dragFormat, kind);
                 event.dataTransfer.effectAllowed = "copy";
               }}
               onClick={() => onAdd(kind)}
-            />
+            >
+              <Icon size={16} aria-hidden />
+            </button>
           );
         })}
       </div>

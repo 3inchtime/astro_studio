@@ -19,7 +19,8 @@ describe("workspace theme readability", () => {
       const colors = colorsIn(selector);
       for (const surface of ["background", "surface", "surface-elevated", "subtle", "rail", "canvas"]) {
         const background = colors[surface];
-        expect(background, surface).toMatch(/^#([0-9a-f]{2})\1\1$/i);
+        const channels = background.slice(1).match(/../g)!.map(value => parseInt(value, 16));
+        expect(Math.max(...channels) - Math.min(...channels), surface).toBeLessThanOrEqual(12);
         for (const ink of ["foreground", "muted", "primary", "success", "warning", "error"]) {
           expect(contrastRatio(colors[ink], background), `${ink} on ${surface}`).toBeGreaterThanOrEqual(4.5);
         }

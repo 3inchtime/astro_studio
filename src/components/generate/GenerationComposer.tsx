@@ -569,13 +569,14 @@ export default function GenerationComposer({
                   title={submitLabel}
                   whileHover={{ scale: 1.01 }}
                   whileTap={{ scale: 0.98 }}
-                  className="studio-icon-button studio-control-primary focus-ring flex h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
+                  className="proof-submit studio-control-primary focus-ring flex h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isGenerating || isPromptAgentRunning ? (
                     <Loader2 size={15} className="animate-spin" />
                   ) : (
-                    <ArrowUp size={15} />
+                    <ArrowUp size={16} aria-hidden />
                   )}
+                  <span>{submitLabel}</span>
                 </motion.button>
               </div>
 

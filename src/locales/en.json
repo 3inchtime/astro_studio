@@ -1,4 +1,5 @@
 {
+  "studio.compactNavigation": "Compact navigation",
   "generate.cancelTask": "Cancel generation",
   "generate.cancelledTask": "Generation cancelled",
   "generate.cancelTaskFailed": "Could not cancel generation. Try again.",
@@ -347,8 +348,8 @@
   "settings.endpoint": "API Endpoint",
   "settings.endpointDesc": "Choose base URL composition or explicit image request URLs",
   "settings.endpointModeHint": "API providers do not all use the same URL rules. Some use one base URL with create/edit paths appended, while others need separate full URLs for image creation and editing.",
-  "settings.endpointBaseUrlMode": "Base URL",
-  "settings.endpointFullUrlMode": "Full URLs",
+  "settings.endpointBaseUrlMode": "Base address: append the model’s create/edit path",
+  "settings.endpointFullUrlMode": "Complete address: use each URL exactly as entered",
   "settings.generationUrl": "Create image URL",
   "settings.editUrl": "Edit image URL",
   "settings.model": "Model",

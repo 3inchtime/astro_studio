@@ -261,7 +261,7 @@ export default function ProjectsPage() {
   }
 
   const newProjectButton = (
-    <IconButton
+    <IconButton showLabel
       type="button"
       onClick={() => {
         setCreateError(null);
@@ -274,19 +274,26 @@ export default function ProjectsPage() {
   );
 
   return (
-    <div className="proof-page flex h-full min-h-0 flex-col overflow-hidden">
+    <div className="proof-page projects-directory flex h-full min-h-0 flex-col overflow-hidden">
       <CollectionHeading
         title={t("studio.project.title", { defaultValue: "Projects" })}
-        subtitle={projects.length > 0 ? (
-          <div className="project-directory-meta">
-            <span>{stats.totalProjects} {t("projects.stats.projects")}</span>
-            <span>{stats.totalImages} {t("projects.stats.images")}</span>
-            <span>{stats.totalChats} {t("projects.stats.conversations")}</span>
-          </div>
-        ) : t("studio.project.subtitle", { defaultValue: "Keep your conversations and images together." })}
         leading={<ProjectContextToggle />}
         actions={newProjectButton}
       />
+      {projects.length > 0 && (
+        <dl className="project-totals">
+          {([
+            [Folders, "nav.projects", stats.totalProjects],
+            [Images, "favorites.imagesTab", stats.totalImages],
+            [MessageSquare, "studio.conversations", stats.totalChats],
+          ] as const).map(([Icon, key, count]) => (
+            <div key={key}>
+              <dt><Icon size={15} aria-hidden="true" />{t(key)}</dt>
+              <dd>{count.toLocaleString()}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       <div className="proof-tools flex flex-wrap items-center">
         <div className="proof-tabs">
           {(["all", "pinned", "mostImages", "recent"] as Filter[]).map((f) => (
@@ -335,10 +342,11 @@ export default function ProjectsPage() {
           />
         ) : (
           <div className="project-sheet-grid">
-            {filteredProjects.map((project) => (
+            {filteredProjects.map((project, projectIndex) => (
               <ProjectCard
                 key={project.id}
                 project={project}
+                first={projectIndex === 0}
                 busy={actionPending}
                 onOpen={() => navigate(ROUTES.projectHome(project.id))}
                 onAction={(action) => {
@@ -421,6 +429,7 @@ export default function ProjectsPage() {
    ============================================================ */
 
 interface ProjectCardProps {
+  first: boolean;
   project: ProjectWithImages;
   busy: boolean;
   onOpen: () => void;
@@ -429,6 +438,7 @@ interface ProjectCardProps {
 }
 
 function ProjectCard({
+  first,
   project,
   busy,
   onOpen,
@@ -490,7 +500,7 @@ function ProjectCard({
           <span className="project-contact" data-frames={images.length}>
             {images.length ? (
               images.map((path, index) => (
-                <img key={index} src={toAssetUrl(path)} alt="" loading="lazy" decoding="async" />
+                <img key={index} src={toAssetUrl(path)} alt="" loading={first && index === 0 ? "eager" : "lazy"} fetchPriority={first && index === 0 ? "high" : "auto"} decoding="async" />
               ))
             ) : (
               <span className="project-no-images" title={t("projects.noImages")}>

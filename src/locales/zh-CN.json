@@ -1,4 +1,5 @@
 {
+  "studio.compactNavigation": "紧凑导航",
   "generate.cancelTask": "取消生成",
   "generate.cancelledTask": "已取消生成",
   "generate.cancelTaskFailed": "取消生成失败，请重试。",
@@ -345,8 +346,8 @@
   "settings.endpoint": "API 端点",
   "settings.endpointDesc": "选择 Base URL 拼接或完整图像请求地址",
   "settings.endpointModeHint": "不同 API 提供商的 URL 规则不完全一样。有的使用统一 Base URL 自动拼接创建和编辑路径，有的需要分别填写完整的创建图片 URL 和编辑图片 URL。",
-  "settings.endpointBaseUrlMode": "Base URL",
-  "settings.endpointFullUrlMode": "完整 URL",
+  "settings.endpointBaseUrlMode": "基础地址：自动拼接模型的生成／编辑路径",
+  "settings.endpointFullUrlMode": "完整地址：直接使用填写的各个 URL",
   "settings.generationUrl": "创建图片 URL",
   "settings.editUrl": "编辑图片 URL",
   "settings.model": "模型",

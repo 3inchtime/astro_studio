@@ -1,145 +1,168 @@
-/* Hallmark · Astro Studio · image proofing workbench · frame and pasteboard */
-/* Keep the printable surface distinct from the tools and surrounding desktop. */
-/* Hallmark · waive 39b · Canvas image targets follow their displayed artwork bounds · The full document thumbnail opens its canvas, and a layout object needs its visible frame as the editing target. */
+/* Hallmark · full redesign · shape: app screen · canvas · floating tools and document index · v2.0.0 */
+/* Artwork has its own unobstructed stage. Document and inspector controls sit on separate surfaces. */
 :root {
-  /* Matches the opaque canvas export, including when the desktop uses dark mode. */
   --canvas-proof-paper: #f8f7f4;
   --canvas-proof-ink: #111111;
-  --canvas-grid-point: color-mix(in srgb, var(--color-muted) 32%, transparent);
-}
-
-.canvas-pasteboard,
-.promo-stage,
-.promo-start {
-  background-color: var(--color-rail);
-  background-image: radial-gradient(circle, var(--canvas-grid-point) 0.85px, transparent 1px);
-  background-size: 18px 18px;
-}
-
-.canvas-proof-frame {
-  background: var(--canvas-proof-paper);
-  box-shadow: var(--shadow-float);
-}
-
-:root {
-  --editor-matte: color-mix(in srgb, var(--color-canvas) 84%, var(--color-muted));
-  --editor-registration: color-mix(in srgb, var(--color-primary) 55%, var(--color-border));
-  --editor-grid: color-mix(in srgb, var(--color-muted) 20%, transparent);
+  --editor-matte: color-mix(in srgb, var(--color-canvas) 94%, var(--color-muted));
+  --editor-registration: var(--color-accent);
+  --editor-grid: color-mix(in srgb, var(--color-muted) 23%, transparent);
+  --editor-space: clamp(6px, .8vw, 12px);
+  --editor-radius: 16px;
 }
 .canvas-pasteboard, .promo-stage, .promo-start {
   background-color: var(--editor-matte);
-  background-image: radial-gradient(circle, var(--editor-grid) 1px, transparent 1px);
-  background-size: 20px 20px;
+  background-image: radial-gradient(circle, var(--editor-grid) .8px, transparent 1px);
+  background-size: 18px 18px;
+}
+.canvas-proof-frame { background: var(--canvas-proof-paper); box-shadow: var(--shadow-float); }
+:where(.canvas-studio, .promo-workspace) .studio-labelled-action svg { flex-shrink: 0; }
+:where(.canvas-studio, .promo-workspace) .studio-labelled-action span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .canvas-document-bar {
   display: flex;
   align-items: center;
   flex: none;
   gap: 12px;
-  min-height: 56px;
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--color-border);
+  min-height: 62px;
+  padding: 8px clamp(12px, 2vw, 28px);
+  background: var(--color-background);
+}
+.canvas-document-identity > svg {
+  box-sizing: content-box;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--editor-registration);
+}
+.canvas-document-name { font-size: clamp(1.08rem, 1.6vw, 1.5rem); font-weight: 650; letter-spacing: -.04em; }
+.canvas-document-identity > span { border: 0; }
+.canvas-layout { gap: var(--editor-space); padding: 0 var(--editor-space) var(--editor-space); }
+.canvas-stage-panel, #canvas-inspector, #canvas-documents {
+  overflow: hidden;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--editor-radius);
   background: var(--color-surface);
 }
-.canvas-document-name {
-  font-size: var(--text-base);
-  font-weight: 650;
-  letter-spacing: -.025em;
-}
-.canvas-live-stage { position: absolute; inset: 0 0 40px 46px; }
+.canvas-live-stage { position: absolute; inset: 0 0 48px 54px; }
+.canvas-editing-surface { background: var(--editor-matte); }
 .canvas-tool-rail {
   position: absolute;
-  inset: 0 auto 40px 0;
+  inset: 8px auto auto 6px;
   display: flex;
-  width: 46px;
+  width: 44px;
+  max-height: calc(100% - 66px);
   flex-direction: column;
   align-items: center;
   gap: 2px;
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 8px 4px;
-  border-inline-end: 1px solid var(--color-border);
+  padding: 4px 4px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 16px;
   background: var(--color-surface);
+  box-shadow: var(--shadow-card);
   pointer-events: auto;
   scrollbar-width: thin;
 }
+.canvas-tool-rail button, .canvas-viewbar button { border-radius: 10px; }
+.canvas-tool-rail button[aria-pressed="true"] { background: var(--color-foreground); color: var(--color-surface); }
 .canvas-viewbar {
   position: absolute;
-  inset: auto 0 0;
-  height: 40px;
+  inset: auto 8px 5px auto;
   display: flex;
+  max-width: calc(100% - 16px);
+  min-height: 38px;
   align-items: center;
   justify-content: flex-end;
-  padding-inline: 8px;
-  border-block-start: 1px solid var(--color-border);
+  padding-inline: 4px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 999px;
   background: var(--color-surface);
   pointer-events: auto;
 }
-.canvas-viewbar > span:first-of-type { margin-inline-end: auto; }
-.canvas-tool-rail button, .canvas-viewbar button { border-radius: var(--radius-badge, 6px); }
-.canvas-viewbar button:disabled {
-  cursor: not-allowed;
-  color: var(--color-muted);
-  background: var(--color-subtle);
-}
-.canvas-viewbar > :last-child { overflow: hidden; text-overflow: ellipsis; }
-
+.canvas-viewbar button:disabled { cursor: not-allowed; color: var(--color-muted); }
 .canvas-document-tile {
   position: relative;
   display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
   width: 100%;
-  gap: 8px;
   padding: 8px;
-  margin-block-end: 8px;
-  text-align: start;
   border: 1px solid transparent;
-  border-radius: var(--radius-button-sm, 6px);
-  color: var(--color-foreground);
+  border-radius: 12px;
+  text-align: start;
 }
 .canvas-document-tile:hover { background: var(--color-subtle); }
-.canvas-document-tile:has(:focus-visible) { outline: 2px solid var(--color-primary); outline-offset: 2px; }
-.canvas-document-tile:active { box-shadow: var(--shadow-inset); }
+.canvas-document-tile:has(:focus-visible) { outline: 2px solid var(--editor-registration); outline-offset: 1px; }
 .canvas-document-tile:has([aria-current]) {
-  border-color: var(--editor-registration);
   background: var(--color-surface-muted);
+  border-color: var(--color-border);
+  box-shadow: inset 3px 0 var(--editor-registration);
 }
-.canvas-document-thumbnail {
-  display: grid;
-  place-items: center;
-  height: 80px;
-  overflow: hidden;
-  background: var(--editor-matte);
-  color: var(--color-muted);
+.canvas-document-thumbnail { display: grid; height: 44px; place-items: center; overflow: hidden; border-radius: 7px; background: var(--editor-matte); color: var(--color-muted); }
+.canvas-document-meta { display: grid; min-width: 0; gap: 4px; font-size: var(--text-xs); }
+.canvas-documents-list { border: 0; }
+.canvas-studio #canvas-inspector [role="tablist"] {
+  gap: 2px;
+  padding: 4px;
+  margin: 4px 12px 12px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--color-subtle);
 }
-.canvas-document-meta {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 4px;
-  min-width: 0;
-  font-size: var(--text-label);
+.canvas-inspector-tab { flex: 1 1 0; flex-direction: column; gap: 4px; padding: 8px 4px; font-size: var(--text-xs); color: var(--color-muted); border-radius: 11px; }
+.canvas-inspector-tab span { max-width: 100%; }
+.canvas-inspector-tab[aria-selected="true"] { background: var(--color-surface); color: var(--color-foreground); box-shadow: var(--shadow-card); }
+.canvas-inspector-tab[aria-selected="true"] svg { color: var(--editor-registration); }
+.canvas-selection-summary { display: grid; gap: 20px; padding: 12px 16px 16px; }
+.canvas-frame-record { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 8px; margin: 0; }
+.canvas-frame-record > div { display: grid; gap: 4px; padding: 12px; border-radius: 10px; background: var(--color-surface-muted); color: var(--color-muted); font-size: var(--text-xs); }
+.canvas-frame-record dd { color: var(--color-foreground); font-weight: 650; font-variant-numeric: tabular-nums; }
+.canvas-empty-proof { color: var(--color-foreground); padding: clamp(20px, 3vw, 32px); border: 1px solid var(--color-border); border-radius: 20px; background: var(--color-surface); }
+.canvas-empty-proof > svg { color: var(--editor-registration); }
+@media (prefers-reduced-motion: no-preference) {
+  .canvas-document-tile, .canvas-tool-rail button, .canvas-inspector-tab { transition: background-color 150ms ease-out, color 150ms ease-out; }
+  .canvas-layout [data-layout="drawer"]:is([role="dialog"]) { animation: canvas-panel-arrive 150ms ease-out; }
+  @keyframes canvas-panel-arrive { from { opacity: .6; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 }
-.canvas-document-meta > :last-child { flex-shrink: 0; }
-.canvas-studio #canvas-inspector [role="tablist"] { padding-top: 0; }
-.canvas-selection-summary { padding: 16px; display: grid; gap: 16px; }
-.canvas-frame-record { margin: 0; border-block: 1px solid var(--color-border-subtle); }
-.canvas-frame-record > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  padding-block: 8px;
-  color: var(--color-muted);
-  font-size: var(--text-body-sm);
+@media (max-width: 600px) {
+  .canvas-layout { padding: 0; }
+  .canvas-stage-panel { border-radius: 0; }
+  .canvas-document-bar { gap: 4px; min-height: 48px; padding-inline: 8px; }
+  .canvas-document-bar .studio-labelled-action span { display: none; }
+  .canvas-viewbar { inset-inline-end: 3px; max-width: calc(100% - 6px); }
 }
-.canvas-frame-record dd { color: var(--color-foreground); font-variant-numeric: tabular-nums; }
-.canvas-empty-proof {
-  color: var(--color-foreground);
-  padding: clamp(16px, 3vw, 32px);
-  border: 1px solid var(--color-control-border);
-  background: var(--color-surface);
+
+.canvas-document-bar [aria-expanded="true"] { background: var(--color-surface); color: var(--color-foreground); }
+.canvas-layout > [data-layout="docked"][hidden] { display: none; }
+.canvas-layout[data-inspector-folded] { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 1440px) {
+  .canvas-layout[data-documents-folded] { grid-template-columns: minmax(0, 1fr) 300px; }
+  .canvas-layout[data-inspector-folded] { grid-template-columns: 220px minmax(0, 1fr); }
+  .canvas-layout[data-documents-folded][data-inspector-folded] { grid-template-columns: minmax(0, 1fr); }
 }
-@media (max-width: 520px) {
-  .canvas-document-bar { gap: 4px; padding-inline: 4px; }
-  .canvas-viewbar { padding-inline: 0; justify-content: center; }
-  .canvas-viewbar > span:first-of-type { margin-inline-end: 0; }
+.canvas-tool-rail button:active:not(:disabled),
+.canvas-viewbar button:active:not(:disabled),
+.canvas-inspector-tab:active {
+  box-shadow: var(--shadow-inset);
 }
+
+/* Keep the canvas itself neutral and unaffected by control styling. */
+.canvas-document-bar { background:var(--color-surface); border-block-end:1px solid var(--color-border-subtle); min-height:56px; }
+.canvas-document-name { font-size:clamp(16px,1.45vw,21px); font-weight:620; }
+.canvas-document-identity > svg { border-radius:50%; padding:7px; color:var(--color-foreground); background:var(--color-surface-muted); }
+.canvas-tool-rail button,.canvas-viewbar button { border-radius:50%; min-block-size:36px; }
+.canvas-tool-rail button[aria-pressed="true"] { background:radial-gradient(circle 14px at center,var(--color-signal) 13.7px,transparent 14px); color:var(--studio-on-signal); }
+.canvas-tool-rail button > svg,.canvas-viewbar button > svg { width:16px; height:16px; }
+.canvas-studio #canvas-inspector [role="tablist"] { border:1px solid var(--color-border); border-radius:999px; background:var(--color-surface); gap:3px; padding:3px; }
+.canvas-studio #canvas-inspector .canvas-inspector-tab { border-radius:999px; min-height:36px; padding-block:4px; }
+.canvas-studio #canvas-inspector .canvas-inspector-tab[aria-selected="true"] { color:var(--studio-on-signal); background:var(--color-signal); box-shadow:none; }
+.canvas-studio #canvas-inspector .canvas-inspector-tab[aria-selected="true"] svg { color:inherit; }
+.canvas-frame-record > div { border-radius:10px; }
+
+.canvas-tool-rail { width: 48px; } .canvas-tool-rail button { min-inline-size:36px; } .canvas-live-stage { inset-inline-start:58px; }

@@ -30,6 +30,8 @@ export default function TrashPage() {
   const selection = useCollectionSelection(selectable.map(row => row.generation.id));
   const [selectionMode, setSelectionMode] = useState(false);
   function clearSelection() { selection.clear(); setSelectionMode(false); }
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [restoreFinished, setRestoreFinished] = useState(false);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<GenerationResult | null>(null);
   const [retentionDays, setRetentionDays] = useState(30);
@@ -62,11 +64,13 @@ export default function TrashPage() {
     mutationBusyRef.current = true;
     setBusy(true);
     setActionError(null);
+    setRestoreFinished(false);
     try {
       await restoreGeneration(id);
       refreshConversations();
       await loadTrash(1, appliedQueryRef.current);
       setSelected(null);
+      setRestoreFinished(true);
     } catch {
       setActionError(
         t("studio.collection.actionError", {
@@ -78,6 +82,13 @@ export default function TrashPage() {
       setBusy(false);
     }
   }
+
+  useEffect(() => {
+    if (restoreFinished && !loading && !busy) {
+      setRestoreFinished(false);
+      searchRef.current?.focus();
+    }
+  }, [restoreFinished, loading, busy]);
 
   async function handlePermanentDelete() {
     if (!deleteTarget || mutationBusyRef.current) return;
@@ -109,7 +120,7 @@ export default function TrashPage() {
   const totalPages = Math.ceil(total / pageSize);
 
   return (
-    <div className="proof-page flex h-full overflow-hidden">
+    <div className="proof-page trash-register flex h-full overflow-hidden">
       <div className="flex min-w-0 flex-1 flex-col">
         <CollectionHeading title={t("trash.title")} total={total} subtitle={
           <div className="proof-retention">
@@ -125,7 +136,7 @@ export default function TrashPage() {
           onSubmit={(event) => { event.preventDefault(); handleSearch(); }}>
           <label className="proof-search">
             <Search size={15} />
-            <input aria-label={t("trash.search")} value={query} onChange={(event) => setQuery(event.target.value)}
+            <input ref={searchRef} aria-label={t("trash.search")} value={query} onChange={(event) => setQuery(event.target.value)}
               onKeyDown={(event) => { if (event.key === "Enter" && !event.nativeEvent.isComposing) { event.preventDefault(); handleSearch(); } }}
               placeholder={t("trash.search")} className="studio-input focus-ring" />
           </label>
@@ -179,6 +190,8 @@ export default function TrashPage() {
             <GenerationGrid
               results={results}
               viewMode="list"
+              onRestore={(id) => void handleRestore(id)}
+              restoreBusy={busy}
               showTrashedRecords
               inspectedId={selected?.generation.id}
               favoriteMode="hidden"

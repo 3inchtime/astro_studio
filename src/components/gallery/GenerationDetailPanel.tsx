@@ -259,7 +259,7 @@ export default function GenerationDetailPanel({
                 <IconButton
                   disabled={busy}
                   onClick={() => onRestore(generation.id)}
-                  className="studio-control focus-ring h-9 w-9 rounded-lg hover:studio-control-hover"
+                  className="studio-control focus-ring min-h-9 px-3 rounded-lg hover:studio-control-hover"
                   icon={RotateCcw}
                   label={restoreLabel || t("trash.restore")}
                 />

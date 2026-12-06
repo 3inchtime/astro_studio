@@ -1,4 +1,5 @@
 {
+  "studio.compactNavigation": "Kompakte Navigation",
   "settings.llm.modelListFetch": "Modelle abrufen",
   "settings.llm.modelListLoading": "Wird abgerufen…",
   "settings.llm.modelListChoose": "Modell aus Liste wählen",

@@ -1,5 +1,5 @@
 import { IconButton } from "../common/IconButton";
-import { FileImage, FilePlus2, PanelLeft, X } from "lucide-react";
+import { FileImage, FilePlus2, Files, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { toAssetUrl } from "../../lib/desktop";
 import type { CanvasDocument } from "../../types";
@@ -27,7 +27,7 @@ export default function CanvasAssetSidebar({
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-              <PanelLeft size={14} strokeWidth={1.8} />
+              <Files size={16} strokeWidth={1.8} />
               <span>{t("canvas.assetsTitle")}</span>
             </div>
             <div className="mt-1 text-xs text-muted">

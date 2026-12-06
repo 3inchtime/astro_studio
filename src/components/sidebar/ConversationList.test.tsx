@@ -167,7 +167,7 @@ describe("ConversationList", () => {
     expect(thumbnailImage?.parentElement).toHaveClass("h-[43px]", "w-[43px]");
   });
 
-  it("renders the active conversation as an elevated compact card", async () => {
+  it("distinguishes the selected conversation and exposes the selection to assistive technology", async () => {
     const { container } = render(
       <MemoryRouter>
         <ConversationList
@@ -190,7 +190,8 @@ describe("ConversationList", () => {
       "[data-active-conversation='true']",
     );
 
-    expect(activeRow).toHaveClass("bg-surface", "shadow-card", "ring-1");
+    expect(activeRow).toHaveClass("bg-accent/8", "border-accent/25");
+    expect(activeRow?.querySelector("button[aria-current=page]")).toHaveAccessibleName();
   });
 
   it("renames a conversation using the shared in-app dialog", async () => {

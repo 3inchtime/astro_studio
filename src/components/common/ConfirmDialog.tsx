@@ -73,14 +73,14 @@ export default function ConfirmDialog({
             ) : null}
 
             <div className="mt-5 flex flex-wrap justify-end gap-2 border-t border-border-subtle bg-surface-muted px-5 py-3">
-              <IconButton
+              <IconButton showLabel
                 icon={X}
                 label={cancelLabel}
                 onClick={onCancel}
                 disabled={loading}
                 className="studio-control"
               />
-              <IconButton
+              <IconButton showLabel
                 icon={loading ? LoaderCircle : Check}
                 label={confirmLabel}
                 onClick={onConfirm}

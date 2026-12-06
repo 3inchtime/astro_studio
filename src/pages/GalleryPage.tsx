@@ -162,7 +162,7 @@ export default function GalleryPage() {
   });
 
   return (
-    <div className="proof-page flex h-full overflow-hidden">
+    <div className="proof-page gallery-portfolio flex h-full overflow-hidden">
       <div className="flex min-w-0 flex-1 flex-col">
         <GallerySearchBar
           config={searchConfig}

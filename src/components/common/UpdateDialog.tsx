@@ -174,23 +174,23 @@ export default function UpdateDialog({ open, update, onClose }: UpdateDialogProp
             <div className="mt-5 flex justify-end gap-2">
               {status === "idle" && (
                 <>
-                  <IconButton icon={Clock} label={t("update.later")} onClick={handleClose} className="studio-control" />
-                  <IconButton icon={Download} label={t("update.download")} onClick={handleDownload} className="studio-control-primary" />
+                  <IconButton showLabel icon={Clock} label={t("update.later")} onClick={handleClose} className="studio-control" />
+                  <IconButton showLabel icon={Download} label={t("update.download")} onClick={handleDownload} className="studio-control-primary" />
                 </>
               )}
 
               {status === "downloading" && (
-                <IconButton icon={LoaderCircle} label={t("update.downloading")} disabled className="studio-control-primary" />
+                <IconButton showLabel icon={LoaderCircle} label={t("update.downloading")} disabled className="studio-control-primary" />
               )}
 
               {status === "finished" && (
-                <IconButton icon={Power} label={t("update.relaunch")} onClick={handleRelaunch} className="studio-control-primary" />
+                <IconButton showLabel icon={Power} label={t("update.relaunch")} onClick={handleRelaunch} className="studio-control-primary" />
               )}
 
               {status === "error" && (
                 <>
-                  <IconButton icon={X} label={t("update.close")} onClick={handleClose} className="studio-control" />
-                  <IconButton icon={RotateCw} label={t("update.retry")} onClick={handleDownload} className="studio-control-primary" />
+                  <IconButton showLabel icon={X} label={t("update.close")} onClick={handleClose} className="studio-control" />
+                  <IconButton showLabel icon={RotateCw} label={t("update.retry")} onClick={handleDownload} className="studio-control-primary" />
                 </>
               )}
             </div>

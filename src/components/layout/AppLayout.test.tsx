@@ -180,7 +180,7 @@ describe("AppLayout", () => {
     expect(screen.getByTitle("Generate")).toHaveAttribute("aria-current", "page");
     const rail = screen.getByRole("banner");
     for (const control of rail.querySelectorAll("a,button")) {
-      expect(control.textContent).toBe("");
+      expect(control.textContent?.trim()).toBe("");
       expect(control).toHaveAccessibleName();
       expect(control.getAttribute("title")).toBeTruthy();
       expect(control.querySelector("svg,img")).not.toBeNull();

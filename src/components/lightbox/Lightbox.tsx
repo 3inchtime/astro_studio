@@ -205,12 +205,19 @@ export default function Lightbox({
           e.target.closest("input,textarea,select"))
       )
         return;
-      if (e.key === "ArrowLeft") goPrev();
-      else if (e.key === "ArrowRight") goNext();
+      if (e.altKey || e.metaKey || e.ctrlKey) return;
+      switch (e.key) {
+        case "ArrowLeft": goPrev(); break;
+        case "ArrowRight": goNext(); break;
+        case "Home": selectImage(0); break;
+        case "End": selectImage(images.length - 1); break;
+        default: return;
+      }
+      e.preventDefault();
     }
     document.addEventListener("keydown", handleKey);
     return () => document.removeEventListener("keydown", handleKey);
-  }, [showFolderSelector, goPrev, goNext, dialogRef]);
+  }, [showFolderSelector, goPrev, goNext, selectImage, images.length, dialogRef]);
 
   const handleCopy = useCallback(async () => {
     if (!currentPath) return;
@@ -263,7 +270,7 @@ export default function Lightbox({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.2, ease: transitionEase }}
+      transition={{ duration: reducedMotion ? 0 : 0.16, ease: transitionEase }}
       className="proof-viewer fixed inset-0 z-50 max-h-none outline-none"
       data-filmstrip={images.length > 1 || undefined}
       style={{ maxHeight: "none" }}
@@ -276,7 +283,7 @@ export default function Lightbox({
         initial={{ opacity: 0, y: -16 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: -12 }}
-        transition={{ duration: 0.2, ease: transitionEase }}
+        transition={{ duration: reducedMotion ? 0 : 0.16, ease: transitionEase }}
         className="proof-viewer-header"
       >
         <span className="inline-flex items-center gap-2 font-semibold"><ImageIcon size={16} aria-hidden />{t("lightbox.preview")}</span>
@@ -288,7 +295,7 @@ export default function Lightbox({
             initial={{ opacity: 0, x: -12 }}
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: -12 }}
-            transition={{ duration: 0.2, ease: transitionEase }}
+            transition={{ duration: reducedMotion ? 0 : 0.16, ease: transitionEase }}
             onClick={goPrev}
             aria-label={t("studio.previousImage", {
               defaultValue: "Previous image",
@@ -304,7 +311,7 @@ export default function Lightbox({
             initial={{ opacity: 0, x: 12 }}
             animate={{ opacity: 1, x: 0 }}
             exit={{ opacity: 0, x: 12 }}
-            transition={{ duration: 0.2, ease: transitionEase }}
+            transition={{ duration: reducedMotion ? 0 : 0.16, ease: transitionEase }}
             onClick={goNext}
             aria-label={t("studio.nextImage", { defaultValue: "Next image" })}
             title={t("studio.nextImage", { defaultValue: "Next image" })}
@@ -369,7 +376,7 @@ export default function Lightbox({
               initial={sourceTransform}
               animate={{ opacity: 1, x: 0, y: 0, scale: 1 }}
               exit={sourceStillPresent ? sourceTransform : { opacity: 0 }}
-              transition={{ duration: 0.2, ease: transitionEase }}
+              transition={{ duration: reducedMotion ? 0 : 0.16, ease: transitionEase }}
               className="absolute inset-0 flex items-center justify-center"
             >
               {readyPath !== currentPath && currentImage.thumbnailPath && (
@@ -454,7 +461,7 @@ export default function Lightbox({
         initial={{ opacity: 0, y: 18 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: 14 }}
-        transition={{ duration: 0.22, ease: transitionEase }}
+        transition={{ duration: reducedMotion ? 0 : 0.18, ease: transitionEase }}
         className="proof-viewer-tools"
       >
         <span className="text-xs tabular-nums">{Math.round(zoom * 100)}%</span>

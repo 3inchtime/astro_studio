@@ -577,7 +577,7 @@ export function useCanvasDocumentSession(activeProjectId: string | null, initial
   async function handleCreateDocument() {
     const created = await createCanvasDocument(activeProjectId, null);
     await refetch();
-    await transitionToDocument(created.id);
+    return await transitionToDocument(created.id) ? created.id : null;
   }
 
   function handleUndo() {

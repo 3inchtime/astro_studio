@@ -1,0 +1,35 @@
+{
+  "scope": "app",
+  "mode": "redesign",
+  "depth": "full",
+  "baseline": "Current branch before dashboard frontend redesign",
+  "inputs": [
+    "User-supplied Efferd and Finexy references",
+    "src/app/router.tsx",
+    "src/styles/globals.css",
+    "src/lib/themes.ts"
+  ],
+  "direction": "Labelled navigation with a compact dock; warm ink, local Manrope and persimmon accents; image and document work surfaces.",
+  "designDecision": "Existing design file removed as requested; routes use the new application theme.",
+  "routes": [
+    "http://127.0.0.1:14939/generate",
+    "http://127.0.0.1:14939/generate?mode=nodes",
+    "http://127.0.0.1:14939/extract",
+    "http://127.0.0.1:14939/canvas?document=qa-canvas",
+    "http://127.0.0.1:14939/canvas?document=qa-canvas&promo=layout",
+    "http://127.0.0.1:14939/canvas?document=qa-canvas&promo=generate",
+    "http://127.0.0.1:14939/canvas?document=qa-canvas&promo=model",
+    "http://127.0.0.1:14939/projects",
+    "http://127.0.0.1:14939/projects/project-0",
+    "http://127.0.0.1:14939/projects/project-0/chat",
+    "http://127.0.0.1:14939/projects/project-0/chat/c0",
+    "http://127.0.0.1:14939/gallery",
+    "http://127.0.0.1:14939/favorites",
+    "http://127.0.0.1:14939/trash",
+    "http://127.0.0.1:14939/settings",
+    "http://127.0.0.1:14939/settings?tab=model",
+    "http://127.0.0.1:14939/settings?tab=logs"
+  ],
+  "material": "The real React screens with local verification fixtures. Generated images, model choices and project records in the shipped application come from Tauri.",
+  "scanned": "2026-12-06"
+}

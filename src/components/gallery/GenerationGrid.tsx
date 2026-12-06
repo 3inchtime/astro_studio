@@ -1,4 +1,4 @@
-import { Check, FileImage, Info } from "lucide-react";
+import { Check, FileImage, Info, RotateCcw } from "lucide-react";
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { distributeMasonry } from "./masonryLayout";
 import { useTranslation } from "react-i18next";
@@ -11,6 +11,8 @@ import FavoriteButton from "../favorites/FavoriteButton";
 
 interface GenerationGridProps {
   results: GenerationResult[];
+  onRestore?: (id: string) => void;
+  restoreBusy?: boolean;
   inspectedId?: string;
   showTrashedRecords?: boolean;
   selectedIds?: Set<string>;
@@ -29,6 +31,8 @@ interface GenerationGridProps {
 
 export default function GenerationGrid({
   results,
+  onRestore,
+  restoreBusy,
   inspectedId,
   showTrashedRecords = false,
   selectedIds,
@@ -94,6 +98,13 @@ export default function GenerationGrid({
     </label>
   );
 
+  const restoreControl = (result: GenerationResult) => onRestore && (
+    <button type="button" disabled={restoreBusy} onClick={() => onRestore(result.generation.id)}
+      className="proof-restore focus-ring" title={t("trash.restore")} aria-label={`${t("trash.restore")} · ${result.generation.prompt}`}>
+      <RotateCcw size={18} aria-hidden="true" />
+    </button>
+  );
+
   if (viewMode === "list") {
     return (
       <div className="proof-list space-y-2">
@@ -118,6 +129,7 @@ export default function GenerationGrid({
                     <Info size={16} aria-hidden="true" />
                   </button>
                 </div>
+                {restoreControl(result)}
               </article>
             );
           }
@@ -173,6 +185,7 @@ export default function GenerationGrid({
               </label>
 
               <div className="flex shrink-0 items-start gap-1">
+                {restoreControl(result)}
                 {selectionControl(result)}
                 {favoriteMode !== "hidden" && (
                   <div

@@ -176,6 +176,10 @@ function ProductionPanel({
   const [compare, setCompare] = useState<string>();
   const slot = findSlot(content, variant.slotId);
   const automatic = targetGenerationSize(caps, slot ?? content.frame);
+  const outputValue = draft.output ?? automatic.aspectRatio ?? automatic.size;
+  const outputReadable = outputValue?.match(/^\d+x\d+$/i)
+    ? outputValue.replace(/x/i, " × ") + " px"
+    : outputValue;
   const choices = caps.aspectRatios?.length
     ? caps.aspectRatios
     : caps.sizes.filter((s) => s !== "auto");
@@ -486,8 +490,8 @@ function ProductionPanel({
             <h2>{c.source}</h2>
             <p>{locked ? c.locked : c.needSource}</p>
             <div className="production-actions">
-              <IconButton icon={ImagePlus} label={c.choosePhoto} size={15} disabled={busy || locked} onClick={() => void run(chooseSourcePhoto)} />
-              <IconButton icon={Camera} label={c.openCamera} size={15} disabled={busy || locked} onClick={onOpenCamera} />
+              <IconButton showLabel icon={ImagePlus} label={c.choosePhoto} size={15} disabled={busy || locked} onClick={() => void run(chooseSourcePhoto)} />
+              <IconButton showLabel icon={Camera} label={c.openCamera} size={15} disabled={busy || locked} onClick={onOpenCamera} />
             </div>
           </div>
         )}
@@ -701,6 +705,7 @@ function ProductionPanel({
       </div>
       <div className="production-input">
         <h2>{t("canvas.generationTitle")}</h2>
+        <div className="production-configuration-scroll">
         {source && variant.accepted && (
           <IconButton
             icon={Camera}
@@ -720,12 +725,12 @@ function ProductionPanel({
           <div className="production-source-picker">
             <p role="status">{c.latestModel}</p>
             <div className="production-actions">
-              <IconButton icon={Camera} label={c.openCamera} size={15} disabled={locked || busy} onClick={onOpenCamera} />
+              <IconButton showLabel icon={Camera} label={c.openCamera} size={15} disabled={locked || busy} onClick={onOpenCamera} />
             </div>
           </div>
         )}
         <div
-          className="production-actions"
+          className="production-actions production-mode"
           role="group"
           aria-label={c.generate}
         >
@@ -833,19 +838,16 @@ function ProductionPanel({
             </label>
           )}
           <label>
-            {c.output}
+            <span className="production-output-caption">{c.output}{outputReadable && <small id="production-output-readable" className="production-output-readable">{outputReadable}</small>}</span>
             <select
+              aria-label={c.output}
               value={draft.output ?? ""}
+              aria-describedby={outputReadable ? "production-output-readable" : undefined}
               onChange={(e) =>
                 changeDraft({ output: e.target.value || undefined })
               }
             >
-              <option value="">
-                {c.auto}
-                {automatic.aspectRatio || automatic.size
-                  ? " · " + (automatic.aspectRatio ?? automatic.size)
-                  : ""}
-              </option>
+              <option value="">{c.auto}</option>
               {choices.map((choice) => (
                 <option key={choice} value={choice}>
                   {choice}
@@ -887,7 +889,14 @@ function ProductionPanel({
             )}
           </div>
         )}
-        <div className="production-actions">
+        {reference && !refSupported && (
+          <small role="status">{c.refLimit}</small>
+        )}
+        {!generation.isDesktopRuntime && <small>{c.missingProvider}</small>}
+        {locked && <small>{c.locked}</small>}
+        {error && <p role="alert">{error}</p>}
+        </div>
+        <div className="production-actions production-submit-footer">
           <IconButton
             icon={Images}
             label={c.refImage}
@@ -920,7 +929,7 @@ function ProductionPanel({
             disabled={!ready || busy}
             onClick={() => void run(importCandidate)}
           />
-          <IconButton
+          <IconButton showLabel
             icon={pending ? LoaderCircle : Sparkles}
             label={pending ? c.processing : c.generate}
             className="production-primary"
@@ -955,12 +964,6 @@ function ProductionPanel({
             }
           />
         </div>
-        {reference && !refSupported && (
-          <small role="status">{c.refLimit}</small>
-        )}
-        {!generation.isDesktopRuntime && <small>{c.missingProvider}</small>}
-        {locked && <small>{c.locked}</small>}
-        {error && <p role="alert">{error}</p>}
       </div>
     </section>
   );

@@ -410,6 +410,8 @@ describe("FavoritesPage", () => {
       ).toBeInTheDocument();
     });
 
+    await waitFor(() => expect(intersectionCallback).not.toBeNull());
+
     await act(async () => {
       triggerIntersection();
     });

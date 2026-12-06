@@ -1,6 +1,6 @@
 import { Check, ChevronLeft, ChevronRight, Copy, FileSearch, FileText, RotateCcw, Trash2, X } from "lucide-react";
 import { IconButton } from "../common/IconButton";
-import type { RefObject } from "react";
+import { useEffect, useRef, type RefObject } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 
 import type { TFunction } from "i18next";
@@ -94,8 +94,15 @@ export function LogsPanel({
   onLogPageChange,
   onCloseSelectedLog,
 }: LogsPanelProps) {
+  const detailPanel = useRef<HTMLElement>(null);
+  const detailTrigger = useRef<HTMLButtonElement>(null);
+  const detailId = selectedLog?.id;
+  useEffect(() => {
+    if (detailId) detailPanel.current?.focus();
+  }, [detailId]);
   return (
     <motion.div
+      className="settings-logs"
       key="logs"
       initial={false}
     >
@@ -265,7 +272,10 @@ export function LogsPanel({
                       <IconButton
                         icon={FileSearch}
                         label={log.message || t("log.detail")}
-                        onClick={() => onSelectLog(log)}
+                        onClick={(event) => {
+                          detailTrigger.current = event.currentTarget;
+                          onSelectLog(log);
+                        }}
                         className="settings-row-action"
                       />
                     </div>
@@ -301,7 +311,10 @@ export function LogsPanel({
 
         <AnimatePresence>
           {selectedLog && (
-            <motion.div
+            <motion.section
+              ref={detailPanel}
+              tabIndex={-1}
+              aria-labelledby="settings-log-detail-title"
               initial={{ opacity: 0, y: 4 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0 }}
@@ -309,7 +322,7 @@ export function LogsPanel({
             >
               <div className="studio-card rounded-[12px]">
                 <div className="flex items-center justify-between border-b border-border-subtle px-4 py-2.5">
-                  <span className="text-xs font-medium text-foreground">{t("log.detail")}</span>
+                  <h4 id="settings-log-detail-title" className="text-sm font-medium text-foreground">{t("log.detail")}</h4>
                   <div className="flex items-center gap-1.5">
                     <IconButton
                       icon={copiedLogTarget === "detail" ? Check : Copy}
@@ -320,13 +333,16 @@ export function LogsPanel({
                     <IconButton
                       icon={X}
                       label={t("update.close")}
-                      onClick={onCloseSelectedLog}
+                      onClick={() => {
+                        onCloseSelectedLog();
+                        detailTrigger.current?.focus();
+                      }}
                       className="focus-ring flex h-8 w-8 items-center justify-center rounded-[6px] text-muted hover:bg-subtle hover:text-muted"
                     />
                   </div>
                 </div>
                 <div className="space-y-3 p-4">
-                  <div className="grid grid-cols-[80px_1fr] gap-2 text-xs">
+                  <div className="settings-log-detail-fields grid grid-cols-[80px_minmax(0,1fr)] gap-2 text-xs">
                     <span className="text-muted">{t("log.time")}</span>
                     <span className="font-mono text-foreground">{selectedLog.timestamp}</span>
                     <span className="text-muted">{t("log.type")}</span>
@@ -368,7 +384,7 @@ export function LogsPanel({
                   )}
                 </div>
               </div>
-            </motion.div>
+            </motion.section>
           )}
         </AnimatePresence>
       </div>

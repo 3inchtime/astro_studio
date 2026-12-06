@@ -2,12 +2,12 @@ import { IconButton } from "../common/IconButton";
 import { Fragment, useEffect, useRef, useState } from "react";
 import {
   Ban,
-  Settings2,
+  SlidersHorizontal,
   ChevronDown,
   Focus,
   RotateCcw,
   Scan,
-  Brush,
+  Paintbrush,
   Circle,
   Eraser,
   Frame,
@@ -108,7 +108,7 @@ export default function CanvasToolbar(props: CanvasToolbarProps) {
     ["ellipse", Circle, "O"],
     ["line", Slash, "L"],
     ["arrow", MoveUpRight, "A"],
-    ["brush", Brush, "P"],
+    ["brush", Paintbrush, "P"],
     ["eraser", Eraser, "E"],
     ["text", Type, "T"],
   ];
@@ -248,7 +248,7 @@ export default function CanvasToolbar(props: CanvasToolbarProps) {
         />
         <span className="text-xs tabular-nums text-muted">{props.strokeSize}px</span>
         <IconButton
-          icon={Settings2}
+          icon={SlidersHorizontal}
           label={t("canvas.properties")}
           aria-controls="canvas-brush-properties"
           aria-expanded={palette === "properties"}

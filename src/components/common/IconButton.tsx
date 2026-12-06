@@ -6,18 +6,20 @@ type IconButtonProps = Omit<ComponentProps<"button">, "children"> & {
   icon: LucideIcon;
   label: string;
   size?: number;
+  showLabel?: boolean;
 };
 
-export function IconButton({ icon: Icon, label, size = 17, className, type = "button", ...props }: IconButtonProps) {
+export function IconButton({ icon: Icon, label, size = 18, showLabel = false, className, type = "button", ...props }: IconButtonProps) {
   return (
     <button
       type={type}
       aria-label={label}
       title={label}
-      className={cn("studio-icon-button focus-ring", className)}
+      className={cn("studio-icon-button focus-ring", showLabel && "studio-labelled-action", className)}
       {...props}
     >
-      <Icon size={size} strokeWidth={1.75} aria-hidden="true" focusable="false" />
+      <Icon size={size} strokeWidth={1.65} aria-hidden="true" focusable="false" />
+      {showLabel && <span>{label}</span>}
     </button>
   );
 }

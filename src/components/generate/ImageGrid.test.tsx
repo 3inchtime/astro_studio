@@ -141,8 +141,8 @@ describe("ImageGrid", () => {
     const root = container.firstElementChild;
     const item = container.querySelector('div[class*="w-fit"]');
     const controls = screen.getByRole("button", {
-      name: "Delete",
-    }).parentElement;
+      name: "lightbox.copy",
+    }).closest(".proof-image-actions");
     const imageFrame = screen.getByAltText("Generated").parentElement;
 
     expect(root).toHaveClass("inline-flex", "flex-col", "items-start");
@@ -167,8 +167,8 @@ describe("ImageGrid", () => {
     );
 
     const controls = screen.getByRole("button", {
-      name: "Delete",
-    }).parentElement;
+      name: "lightbox.copy",
+    }).closest(".proof-image-actions");
 
     expect(controls).not.toHaveClass("absolute", "opacity-0");
     expect(controls).toHaveClass("border-t");

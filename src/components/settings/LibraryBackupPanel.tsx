@@ -132,14 +132,14 @@ export default function LibraryBackupPanel() {
       </p>
       </div>
       <div className="flex flex-wrap items-start gap-2">
-        <IconButton
+        <IconButton showLabel
           icon={Archive}
           label={t("backup.create")}
           className="studio-control focus-ring rounded-lg px-3 py-2 text-sm"
           disabled={disabled}
           onClick={() => void runBackupOperation(createBackup)}
         />
-        <IconButton
+        <IconButton showLabel
           icon={inspecting ? Loader2 : ArchiveRestore}
           label={inspecting ? t("backup.checking") : t("backup.restore")}
           className="studio-control focus-ring rounded-lg px-3 py-2 text-sm"
@@ -147,7 +147,7 @@ export default function LibraryBackupPanel() {
           onClick={() => void runBackupInspection()}
         />
         {canRollback && (
-          <IconButton
+          <IconButton showLabel
             icon={Undo2}
             label={t("backup.rollback")}
             className="studio-control focus-ring rounded-lg px-3 py-2 text-sm"

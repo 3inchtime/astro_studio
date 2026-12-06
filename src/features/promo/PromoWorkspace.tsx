@@ -559,8 +559,8 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
         {promo && !unsupported && (
           <nav className="promo-nav" aria-label={msg("workspace")}>
             <div className="promo-tabs">
-              {(["layout", "model", "generate"] as const).map((key, i) => {
-                const Icon = [LayoutTemplate, Box, ImagePlus][i];
+              {(["layout", "model", "generate"] as const).map((key) => {
+                const Icon = { layout: PanelsTopLeft, model: Box, generate: WandSparkles }[key];
                 return (
                   <IconButton
                     icon={Icon}
@@ -655,7 +655,7 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
             />
           )}
           {promo && !unsupported && (
-            <IconButton
+            <IconButton showLabel
               icon={Download}
               label={msg("export")}
               size={15}

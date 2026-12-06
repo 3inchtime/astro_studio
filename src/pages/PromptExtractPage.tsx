@@ -1,4 +1,4 @@
-import { Check, CircleCheck, Copy, Heart, History, ImagePlus, Loader2, RotateCcw, ScanLine, ScrollText, SendHorizontal, Settings } from "lucide-react";
+import { Check, CircleCheck, Copy, Heart, History, ImagePlus, Loader2, RotateCcw, ScanLine, NotebookPen, ArrowUpRight, Settings } from "lucide-react";
 import { IconButton } from "../components/common/IconButton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -168,6 +168,7 @@ export default function PromptExtractPage() {
     <div className="extract-workspace h-full overflow-auto bg-background">
       <div className="extract-sheet">
         <header className="extract-heading">
+          <span aria-hidden="true" className="extract-title-kicker text-body-sm text-muted">Astro Studio</span>
           <h1 className="text-base font-semibold tracking-tight text-foreground">
             {t("extract.title")}
           </h1>
@@ -200,7 +201,10 @@ export default function PromptExtractPage() {
                   className="h-full min-h-0 w-full object-contain"
                 />
               ) : (
-                <ImagePlus size={30} aria-hidden="true" />
+                <span className="extract-upload-action">
+                  <ImagePlus size={23} aria-hidden="true" />
+                  {t("extract.selectImage")}
+                </span>
               )}
             </button>
             {!imagePath && <p className="text-xs text-muted">{t("extract.uploadHint")}</p>}
@@ -237,13 +241,16 @@ export default function PromptExtractPage() {
                 </p>
               </div>
               <div className="flex gap-2">
-                <IconButton
-                  icon={extractMutation.isPending ? Loader2 : ScanLine}
-                  label={extractMutation.isPending ? t("extract.extracting") : t("extract.extractPrompt")}
+                <button
+                  type="button"
+                  aria-busy={extractMutation.isPending}
                   onClick={handleExtract}
                   disabled={!canExtract}
-                  className="studio-control-primary focus-ring inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
-                />
+                  className="extract-action studio-control-primary focus-ring disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {extractMutation.isPending ? <Loader2 size={16} aria-hidden className="animate-spin" /> : <ScanLine size={16} aria-hidden />}
+                  {t(extractMutation.isPending ? "extract.extracting" : "extract.extractPrompt")}
+                </button>
               </div>
             </div>
 
@@ -272,7 +279,7 @@ export default function PromptExtractPage() {
             <div className="flex items-center justify-between gap-3">
               <div>
                 <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                  <ScrollText size={17} aria-hidden />{t("extract.resultTitle")}
+                  <NotebookPen size={17} aria-hidden />{t("extract.resultTitle")}
                 </h2>
                 <p className="mt-1 text-xs text-muted">
                   {t("extract.resultHint")}
@@ -324,13 +331,15 @@ export default function PromptExtractPage() {
                 disabled={!prompt}
                 className="aria-pressed:[&>svg]:fill-current studio-control focus-ring inline-flex items-center gap-2 rounded-lg min-h-9 px-4 py-2 text-sm font-medium hover:studio-control-hover disabled:cursor-not-allowed disabled:opacity-50"
               />
-              <IconButton
-                icon={SendHorizontal}
-                label={t("extract.usePrompt")}
+              <button
+                type="button"
                 onClick={handleUsePrompt}
                 disabled={!prompt}
-                className="studio-control-primary focus-ring inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50"
-              />
+                className="extract-action studio-control-primary focus-ring disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {t("extract.usePrompt")}
+                <ArrowUpRight size={16} aria-hidden />
+              </button>
             </div>
           </section>
         </div>

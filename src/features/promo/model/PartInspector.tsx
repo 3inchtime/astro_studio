@@ -1,3 +1,4 @@
+import { InspectorSummary } from "../InspectorSummary";
 import { IconButton } from "../../../components/common/IconButton";
 import { useEffect, useRef, useState } from "react";
 import { Check, ListChecks, ListTree, LoaderCircle, Pencil, Plus, ScanEye, Trash2 } from "lucide-react";
@@ -207,7 +208,7 @@ export default function PartInspector({
             />
           )}
           <details className="model-details" hidden={hideTextReview}>
-            <summary aria-label={t.editPart} title={t.editPart} className="promo-disclosure"><Pencil size={16} aria-hidden="true" /></summary>
+            <InspectorSummary icon={Pencil} label={t.editPart} />
             <input
               aria-label={t.editPart}
               value={request}
@@ -266,7 +267,7 @@ export default function PartInspector({
             )}
           </details>
           <details className="model-details">
-            <summary aria-label={t.details} title={t.details} className="promo-disclosure"><ListTree size={16} aria-hidden="true" /></summary>
+            <InspectorSummary icon={ListTree} label={t.details} />
             <label className="model-field">
               <span>{t.name}</span>
               <input

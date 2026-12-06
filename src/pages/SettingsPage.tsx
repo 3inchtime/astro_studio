@@ -1,4 +1,4 @@
-import { ArrowLeft, Cpu, FileText, RotateCcw, SlidersHorizontal } from "lucide-react";
+import { ArrowLeft, Blocks, ScrollText, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { IconButton } from "../components/common/IconButton";
 import { useEffect, useState, useRef } from "react";
 import "./SettingsPage.css";
@@ -70,12 +70,12 @@ const SETTINGS_TABS = [
   },
   {
     id: "model",
-    icon: Cpu,
+    icon: Blocks,
     labelKey: "settings.modelConfig",
   },
   {
     id: "logs",
-    icon: FileText,
+    icon: ScrollText,
     labelKey: "log.title",
   },
 ] as const;
@@ -581,7 +581,10 @@ export default function SettingsPage() {
   return (
     <div className="studio-settings">
       <header className="settings-index">
-        <h1 className="sr-only">{t("settings.title")}</h1>
+        <div className="settings-title-group">
+          <span aria-hidden="true" className="settings-title-kicker">Astro Studio</span>
+          <h1 className="settings-title">{t("settings.title")}</h1>
+        </div>
           {safeReturnTo && (
             <IconButton
               icon={ArrowLeft}
@@ -592,20 +595,23 @@ export default function SettingsPage() {
           )}
         <nav aria-label={t("settings.sections", { defaultValue: "Settings sections" })} className="settings-sections">
           {SETTINGS_TABS.map(({ id, icon: Icon, labelKey }) => (
-            <IconButton
-              icon={Icon}
-              label={t(labelKey)}
+            <button
+              type="button"
               key={id}
+              aria-label={t(labelKey)}
+              title={t(labelKey)}
               aria-current={activeTab.id === id ? "page" : undefined}
               onClick={() => selectSection(id)}
               className="settings-section-link focus-ring"
-            />
+            >
+              <Icon size={16} aria-hidden="true" />
+            </button>
           ))}
         </nav>
       </header>
       <div ref={contentRef} className="settings-scroll">
         <div className="settings-sheet">
-          <h2 className="settings-chapter">{t(activeTab.labelKey)}</h2>
+          <h2 className="settings-chapter"><activeTab.icon size={20} aria-hidden="true" />{t(activeTab.labelKey)}</h2>
           {!savingSettings && !saveError && hasUnsavedChanges ? <p className="mb-4 text-sm text-muted">{t("studio.settings.unsaved", { defaultValue: "Unsaved changes" })}</p> : null}
           {!savingSettings && !saveError && !hasUnsavedChanges && saveSucceeded ? <p role="status" className="mb-4 text-sm text-success">{t("studio.settings.savedLocally", { defaultValue: "Changes saved." })}</p> : null}
           {savingSettings ? <p role="status" className="mb-4 rounded-lg border border-border-subtle bg-surface px-3 py-2 text-sm text-muted">{t("studio.settings.saving", { defaultValue: "Saving changes…" })}</p> : null}

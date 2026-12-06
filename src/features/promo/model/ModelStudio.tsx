@@ -1,3 +1,4 @@
+import { InspectorSummary } from "../InspectorSummary";
 import { IconButton } from "../../../components/common/IconButton";
 import {
   useCallback,
@@ -1187,7 +1188,7 @@ export default function ModelStudio({
                 />
               )}
               <details className="model-section model-details">
-                <summary aria-label={t.instructions} title={t.instructions} className="promo-disclosure"><ListChecks size={16} aria-hidden="true" /></summary>
+                <InspectorSummary icon={ListChecks} label={t.instructions} />
                 <label className="model-inline">
                   <input
                     type="checkbox"
@@ -1271,7 +1272,7 @@ export default function ModelStudio({
                 )}
               </details>
               <details className="model-section model-details">
-                <summary aria-label={t.features} title={t.features} className="promo-disclosure"><Boxes size={16} aria-hidden="true" /></summary>
+                <InspectorSummary icon={Boxes} label={t.features} />
                 <textarea
                   aria-label={t.features}
                   rows={3}
@@ -1490,9 +1491,15 @@ export default function ModelStudio({
           )}
         </div>
         <div className="model-approval">
+          {!shooting && !subject.activeRevision && (
+            !ready ? <p role="status">{t.emptyModel}</p> :
+            !directionsReady ? <p role="status">{t.confirmDirections}</p> :
+            startsWithPlaceholder(subject, t.box) ? <p role="status">{t.emptyModel}</p> :
+            pendingReview ? <p role="status">{t.review}</p> : null
+          )}
           {!shooting &&
             (subject.activeRevision ? (
-              <IconButton
+              <IconButton showLabel
                 icon={Camera}
                 label={t.openCamera}
                 size={16}
@@ -1504,7 +1511,7 @@ export default function ModelStudio({
                 }}
               />
             ) : (
-              <IconButton
+              <IconButton showLabel
                 icon={Check}
                 label={t.confirm}
                 size={16}
@@ -1529,7 +1536,7 @@ export default function ModelStudio({
             ))}
           {shooting &&
             (!saved || dirtyPose ? (
-              <IconButton
+              <IconButton showLabel
                 icon={Plus}
                 label={t.save}
                 size={14}
@@ -1538,7 +1545,7 @@ export default function ModelStudio({
                 onClick={saveCamera}
               />
             ) : (
-              <IconButton
+              <IconButton showLabel
                 icon={Camera}
                 label={t.use}
                 size={15}

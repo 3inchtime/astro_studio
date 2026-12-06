@@ -1,4 +1,5 @@
 {
+  "studio.compactNavigation": "精簡導覽",
   "settings.llm.modelListFetch": "取得模型",
   "settings.llm.modelListLoading": "正在取得…",
   "settings.llm.modelListChoose": "從清單選擇模型",

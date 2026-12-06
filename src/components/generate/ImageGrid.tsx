@@ -1,4 +1,4 @@
-import { Copy, Download, Trash2, Wand2 } from "lucide-react";
+import { Copy, Download, MoreHorizontal, Trash2, Wand2 } from "lucide-react";
 import { IconButton } from "../common/IconButton";
 import { motion } from "framer-motion";
 import { useMemo, useRef, useState } from "react";
@@ -107,7 +107,7 @@ function ImageActions({
           aria-busy={busy}
           aria-label={t("lightbox.copy")}
           title={t("lightbox.copy")}
-          className="focus-ring p-2 rounded-lg text-muted transition-colors hover:bg-subtle hover:text-foreground"
+          className="focus-ring inline-flex h-10 w-10 items-center justify-center rounded-lg text-xs text-foreground hover:bg-subtle"
         >
           <Copy size={16} />
         </button>
@@ -120,7 +120,7 @@ function ImageActions({
           aria-busy={busy}
           aria-label={t("lightbox.download")}
           title={t("lightbox.download")}
-          className="focus-ring p-2 rounded-lg text-muted transition-colors hover:bg-subtle hover:text-foreground"
+          className="focus-ring inline-flex h-10 w-10 items-center justify-center rounded-lg text-xs text-foreground hover:bg-subtle"
         >
           <Download size={16} />
         </button>
@@ -135,6 +135,9 @@ function ImageActions({
             className="focus-ring mr-auto inline-flex min-h-8 items-center gap-1.5 rounded px-2 text-xs font-medium text-primary hover:bg-subtle"
           />
         )}
+        <details className="proof-image-more">
+          <summary className="focus-ring" aria-label={t("projects.manage")} title={t("projects.manage")}><MoreHorizontal size={16} /></summary>
+          <div className="proof-image-more-menu">
         <button
           onClick={(event) => {
             event.stopPropagation();
@@ -142,10 +145,12 @@ function ImageActions({
           }}
           aria-label={t("lightbox.delete")}
           title={t("lightbox.delete")}
-          className="focus-ring p-2 rounded-lg text-muted transition-colors hover:bg-subtle hover:text-foreground"
+          className="focus-ring inline-flex h-10 w-10 items-center justify-center rounded-lg text-xs text-foreground hover:bg-subtle"
         >
           <Trash2 size={16} />
         </button>
+          </div>
+        </details>
         <div className="w-px h-5 bg-border mx-1" />
         <div onClick={(event) => event.stopPropagation()}>
           <FavoriteButton

@@ -1,3 +1,4 @@
+import { InspectorSummary } from "../InspectorSummary";
 import { IconButton } from "../../../components/common/IconButton";
 import { Check, History, LoaderCircle, Ruler, ScanEye, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -345,7 +346,7 @@ export function ArmrestWidthReview({
       )}
       {saved && (
         <details className="model-details">
-          <summary aria-label={t.savedWidthReview} title={t.savedWidthReview} className="promo-disclosure"><History size={16} aria-hidden="true" /></summary>
+          <InspectorSummary icon={History} label={t.savedWidthReview} />
           <p>
             {t.widthTarget} ·{" "}
             {saved.targetSource === "manufacturer"

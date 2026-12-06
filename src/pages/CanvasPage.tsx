@@ -3,7 +3,7 @@ import ConfirmDialog from "../components/common/ConfirmDialog";
 import { DEFAULT_TEXT_STYLE, normalizeTextStyle } from "../lib/canvas/text";
 import RecoveryNotice from "../components/generate/RecoveryNotice";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { CopyPlus,Layers,Link2,LoaderCircle,RotateCw,SlidersHorizontal,Sparkles, FilePlus2, Frame, LayoutTemplate, MousePointer2, PanelLeft, PanelRight, X } from "lucide-react";
+import { CopyPlus,Layers,Link2,LoaderCircle,RotateCw,SlidersHorizontal,Sparkles, FilePlus2, ScanLine, PanelsTopLeft, MousePointer2, PanelLeft, PanelRight, X } from "lucide-react";
 import { useDialogFocus } from "../hooks/useDialogFocus";
 import { useTranslation } from "react-i18next";
 import { importCanvasAsset, pickSourceImages, toAssetUrl } from "../lib/api";
@@ -47,6 +47,14 @@ export default function CanvasPage() {
     documents: window.matchMedia("(min-width: 1440px)").matches,
     inspector: window.matchMedia("(min-width: 1200px)").matches,
   }));
+  const [foldedDock, setFoldedDock] = useState({ documents: false, inspector: false });
+  function togglePanel(panel: "documents" | "inspector") {
+    if (dockLayout[panel]) {
+      setFoldedDock((current) => ({ ...current, [panel]: !current[panel] }));
+    } else {
+      setCompactPanel((current) => current === panel ? null : panel);
+    }
+  }
   const [inspectorTab, setInspectorTab] = useState<"properties" | "layers" | "generation">("properties");
   const previousCompactPanel = useRef(compactPanel);
   const drawerOpen = Boolean(compactPanel && !dockLayout[compactPanel]);
@@ -149,14 +157,13 @@ export default function CanvasPage() {
   const [relinkingAsset, setRelinkingAsset] = useState<string | null>(null);
 
 
-  const [promoOpen, setPromoOpen] = useState(false);
+  const [workspaceChoice, setWorkspaceChoice] = useState<{ documentId: string; design: boolean } | null>(null);
   const [canvasEditError,setCanvasEditError] = useState("");
-  const openedDocument = useRef<string | null>(null);
-  useEffect(() => {
-    if (!loadedDocumentId || loadedDocumentId !== selectedDocumentId || openedDocument.current === loadedDocumentId) return;
-    openedDocument.current = loadedDocumentId;
-    if (content.promo?.schemaVersion === 1 || (returnTabAvailable && returnView && (!returnDocument || loadedDocumentId === returnDocument))) setPromoOpen(true);
-  }, [loadedDocumentId,selectedDocumentId,content.promo?.schemaVersion,returnDocument,returnTabAvailable,returnView]);
+  const defaultDesignMode = content.promo?.schemaVersion === 1 ||
+    Boolean(returnTabAvailable && returnView && (!returnDocument || selectedDocumentId === returnDocument));
+  const promoOpen = workspaceChoice && workspaceChoice.documentId === selectedDocumentId
+    ? workspaceChoice.design
+    : defaultDesignMode;
   const readOnlyPromo = session.isReadOnlyPromo;
   const activeDocument = documents.find(entry => entry.id === selectedDocumentId);
   const previewPath = activeDocument?.preview_path;
@@ -645,7 +652,7 @@ export default function CanvasPage() {
 
   if (promoOpen && selectedDocumentId && isEditorReady && !readOnlyPromo) {
     return <Suspense fallback={<div role="status">{t("canvas.loading")}</div>}>
-      <PromoWorkspace key={selectedDocumentId} initialTab={returnTabAvailable && selectedDocumentId === returnDocument ? returnView?.tab : "layout"} session={session} generation={generation} onClose={() => { setReturnTabAvailable(false); setPromoOpen(false); }} />
+      <PromoWorkspace key={selectedDocumentId} initialTab={returnTabAvailable && selectedDocumentId === returnDocument ? returnView?.tab : "layout"} session={session} generation={generation} onClose={() => { setReturnTabAvailable(false); setWorkspaceChoice({ documentId: selectedDocumentId, design: false }); }} />
     </Suspense>;
   }
   return (
@@ -667,14 +674,14 @@ export default function CanvasPage() {
           aria-label={t("studio.canvas.documents", { defaultValue: "Documents" })}
           title={t("studio.canvas.documents", { defaultValue: "Documents" })}
           aria-controls="canvas-documents"
-          aria-expanded={compactPanel === "documents"}
-          onClick={() => setCompactPanel(compactPanel === "documents" ? null : "documents")}
-          className="focus-ring inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-foreground min-[1440px]:hidden"
+          aria-expanded={dockLayout.documents ? !foldedDock.documents : compactPanel === "documents"}
+          onClick={() => togglePanel("documents")}
+          className="focus-ring inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-foreground"
         >
           <PanelLeft size={17} />
         </button>
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <Frame size={16} className="hidden shrink-0 text-muted sm:block" />
+        <div className="canvas-document-identity flex min-w-0 flex-1 items-center gap-2">
+          <ScanLine size={16} className="hidden shrink-0 text-muted sm:block" />
           <h1 className="canvas-document-name min-w-0 truncate" title={activeDocument?.name}>
             {activeDocument?.name ?? t("canvas.title")}
           </h1>
@@ -685,7 +692,7 @@ export default function CanvasPage() {
             {hasSaveConflict ? t("canvas.saveConflict") : saveStatusLabel}
           </span>
           {hasSaveError && <IconButton icon={hasSaveConflict ? CopyPlus : RotateCw} label={t(hasSaveConflict ? "canvas.saveCopy" : "canvas.retrySave")} className="focus-ring rounded-md border border-border px-2 py-1 text-xs font-semibold text-primary" onClick={hasSaveConflict ? () => void handleSaveCopy() : handleRetrySave} />}
-          <IconButton icon={LayoutTemplate} label={t("promoLayout.workspace")} size={15} className="studio-control-primary focus-ring inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium" onClick={() => setPromoOpen(true)} />
+          <IconButton icon={PanelsTopLeft} label={t("promoLayout.workspace")} size={15} className="studio-control-primary focus-ring inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium" onClick={() => setWorkspaceChoice({ documentId: selectedDocumentId, design: true })} />
         </>}
         <button
           ref={inspectorToggleRef}
@@ -693,9 +700,9 @@ export default function CanvasPage() {
           aria-label={t("studio.canvas.inspector", { defaultValue: "Inspector" })}
           title={t("studio.canvas.inspector", { defaultValue: "Inspector" })}
           aria-controls="canvas-inspector"
-          aria-expanded={compactPanel === "inspector"}
-          onClick={() => setCompactPanel(compactPanel === "inspector" ? null : "inspector")}
-          className="focus-ring flex size-9 shrink-0 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-foreground min-[1200px]:hidden"
+          aria-expanded={dockLayout.inspector ? !foldedDock.inspector : compactPanel === "inspector"}
+          onClick={() => togglePanel("inspector")}
+          className="focus-ring flex size-9 shrink-0 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-foreground"
         >
           <PanelRight size={17} />
         </button>
@@ -703,7 +710,9 @@ export default function CanvasPage() {
       {canvasEditError && <p role="alert" className="border-b border-border bg-surface px-4 py-2 text-xs text-error">{canvasEditError}</p>}
       <div
         aria-label={t("canvas.workspaceLabel")}
-        className="relative grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)] bg-background min-[1200px]:grid-cols-[minmax(0,1fr)_300px] min-[1440px]:grid-cols-[220px_minmax(0,1fr)_300px]"
+        data-documents-folded={dockLayout.documents && foldedDock.documents || undefined}
+        data-inspector-folded={dockLayout.inspector && foldedDock.inspector || undefined}
+        className="canvas-layout relative grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)] bg-background min-[1200px]:grid-cols-[minmax(0,1fr)_300px] min-[1440px]:grid-cols-[220px_minmax(0,1fr)_300px]"
       >
         {drawerOpen ? (
           <button
@@ -727,6 +736,7 @@ export default function CanvasPage() {
           aria-label={t("studio.canvas.documents", {
             defaultValue: "Documents",
           })}
+          hidden={dockLayout.documents && foldedDock.documents}
           data-layout={dockLayout.documents ? "docked" : "drawer"}
           id="canvas-documents"
           className={`${compactPanel === "documents" ? "block" : "hidden"} absolute inset-y-0 left-0 z-40 w-[220px] max-w-full bg-surface shadow-float min-[1440px]:static min-[1440px]:block min-[1440px]:min-h-0 min-[1440px]:shadow-none`}
@@ -742,7 +752,7 @@ export default function CanvasPage() {
             onClose={drawerOpen && compactPanel === "documents" ? () => setCompactPanel(null) : undefined}
           />
         </div>
-        <section className="min-h-0 min-w-0 bg-canvas">
+        <section className="canvas-stage-panel min-h-0 min-w-0 bg-canvas">
           {selectedDocumentId ? (
             readOnlyPromo ? (
               <div className="flex h-full min-h-0 flex-col items-center justify-center gap-4 p-4">
@@ -915,7 +925,7 @@ export default function CanvasPage() {
                 data-testid="canvas-empty-state-card"
                 className="canvas-empty-proof w-[min(360px,calc(100%-48px))] max-w-full"
               >
-                <Frame className="mb-5 text-primary" size={34} strokeWidth={1.3} aria-hidden="true" />
+                <ScanLine className="mb-5 text-primary" size={34} strokeWidth={1.3} aria-hidden="true" />
                 <h2 className="text-[24px] font-semibold tracking-tight text-foreground">
                   {t("canvas.emptyStateTitle")}
                 </h2>
@@ -923,20 +933,22 @@ export default function CanvasPage() {
                   {t("canvas.noDocumentSelected")}
                 </p>
                 <div className="mt-5 flex flex-wrap gap-2">
-                  <IconButton
+                  <IconButton showLabel
                     icon={FilePlus2}
                     label={t("canvas.newCanvas")}
                     size={15}
                     className="studio-control-primary focus-ring inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm"
                     onClick={() => void handleCreateDocument()}
                   />
-                  <IconButton
-                    icon={LayoutTemplate}
+                  <IconButton showLabel
+                    icon={PanelsTopLeft}
                     label={t("promoLayout.workspace")}
                     size={15}
                     className="focus-ring inline-flex items-center gap-2 rounded-md border border-control-border bg-surface px-3 py-2 text-sm hover:bg-subtle"
                     onClick={() => {
-                      void handleCreateDocument().then(() => setPromoOpen(true)).catch(() => {});
+                      void handleCreateDocument().then((id) => {
+                        if (id) setWorkspaceChoice({ documentId: id, design: true });
+                      }).catch(() => {});
                     }}
                   />
                 </div>
@@ -954,6 +966,7 @@ export default function CanvasPage() {
           aria-modal={
             !dockLayout.inspector && compactPanel === "inspector" ? true : undefined
           }
+          hidden={dockLayout.inspector && foldedDock.inspector}
           data-layout={dockLayout.inspector ? "docked" : "drawer"}
           id="canvas-inspector"
           aria-label={t("canvas.inspectorLabel")}
@@ -987,7 +1000,7 @@ export default function CanvasPage() {
                   setInspectorTab(tabs[next]);
                   document.getElementById(`canvas-tab-${tabs[next]}`)?.focus();
                 }}
-                className={`focus-ring flex min-h-10 flex-1 items-center justify-center border-b-2 px-2 text-xs font-medium transition-colors duration-[var(--motion-feedback)] ${inspectorTab === tab ? "border-primary text-primary" : "border-transparent text-muted hover:bg-subtle hover:text-foreground"}`}
+                className="canvas-inspector-tab"
               />
             ))}
           </div>

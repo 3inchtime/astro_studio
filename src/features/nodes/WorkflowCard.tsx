@@ -91,7 +91,7 @@ export default function WorkflowCard({ data }: NodeProps<CardNode>) {
       {node.kind === "reference" && <>
         <button type="button" className={`workflow-image-box workflow-pick ${path ? "has-image" : ""}`}
           disabled={busy} onClick={() => data.pick(node.id)}
-          aria-label={t(path ? "nodes.changeImage" : "nodes.pickImage")} title={t(path ? "nodes.changeImage" : "nodes.pickImage")}>{path ? <WorkflowImage key={path} path={path} alt={title} /> : <ImagePlus size={26} strokeWidth={1.5} />}</button>
+          aria-label={t(path ? "nodes.changeImage" : "nodes.pickImage")} title={t(path ? "nodes.changeImage" : "nodes.pickImage")}>{path ? <WorkflowImage key={path} path={path} alt={title} /> : <><ImagePlus size={23} aria-hidden /><span>{t("nodes.pickImage")}</span></>}</button>
       </>}
       {node.kind === "generate" && <>
         {path ? <button className="workflow-image-box workflow-result" type="button"
@@ -110,7 +110,7 @@ export default function WorkflowCard({ data }: NodeProps<CardNode>) {
         </label>
         {node.clientRequestId && node.error && data.detach
           ? <IconButton icon={Unlink} label={t("nodes.detachRequest")} className="workflow-secondary" onClick={() => data.detach?.(node.id)} />
-          : <button type="button" className="workflow-run" disabled={busy} onClick={() => data.run(node.id)} title={t(running ? "nodes.running" : "nodes.run")} aria-label={t(running ? "nodes.running" : "nodes.run")}>{running ? <LoaderCircle size={15} className="animate-spin motion-reduce:animate-none" /> : <Play size={15} />}</button>}
+          : <button type="button" className="workflow-run" aria-busy={running} disabled={busy} onClick={() => data.run(node.id)} title={t(running ? "nodes.running" : "nodes.run")} aria-label={t(running ? "nodes.running" : "nodes.run")}>{running ? <LoaderCircle size={15} className="animate-spin motion-reduce:animate-none" /> : <Play size={15} aria-hidden />}<span>{t(running ? "nodes.running" : "nodes.run")}</span></button>}
       </>}
       {path && <IconButton icon={GitBranchPlus} label={t("nodes.variation")} size={15} className="workflow-secondary" disabled={busy} onClick={() => data.variation(node.id)} />}
       {error && <p className="workflow-error nowheel" role="alert">{error}</p>}

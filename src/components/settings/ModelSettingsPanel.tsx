@@ -281,55 +281,42 @@ export function ModelSettingsPanel({
             <div className="min-w-0 space-y-4">
               <div className="min-w-0 space-y-3">
                 <div className="grid gap-3 border-b border-border-subtle pb-4">
-                  <div className="grid gap-2 sm:grid-cols-2">
-                  <label className="grid gap-1.5">
-                    <span className="text-xs font-medium text-muted">{t("settings.providerName")}</span>
-                    <input
-                      type="text"
-                      value={selectedProvider.name}
-                      aria-invalid={invalidName}
-                      aria-describedby={invalidName ? "provider-name-error" : undefined}
-                      onChange={(e) => onProviderNameChange(e.target.value)}
-                      placeholder={t("settings.providerNamePlaceholder")}
-                      className="studio-input focus-ring h-9 w-full rounded-lg px-3 text-sm placeholder:text-muted"
-                    />
-                    {invalidName && <span id="provider-name-error" className="text-xs text-error">{t("studio.settings.nameRequired", { defaultValue: "Enter a provider name." })}</span>}
-                  </label>
-                  <label className="grid gap-1.5">
-                    <span className="text-xs font-medium text-muted">{t("settings.apiKey")}</span>
-                    <div className="relative min-w-0">
-                      <input
-                        type={showKey ? "text" : "password"}
-                        value={displayKey}
-                        onChange={(e) => onProviderApiKeyChange(e.target.value)}
-                        placeholder={selectedProvider.api_key_configured ? t("credentials.keepPlaceholder") : t("settings.apiKeyPlaceholder")}
-                        className="studio-input focus-ring h-9 w-full rounded-lg px-3 pr-9 text-sm placeholder:text-muted"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => onShowKeyChange(!showKey)}
-                        title={showKey ? t("settings.hideKey") : t("settings.showKey")}
-                        aria-label={showKey ? t("settings.hideKey") : t("settings.showKey")}
-                        className="absolute right-0.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-[6px] text-muted transition-colors hover:bg-subtle hover:text-muted"
-                      >
-                        {showKey ? <EyeOff size={13} /> : <Eye size={13} />}
-                      </button>
+                  <div className="settings-credential-grid">
+                    <div className="settings-credential-field">
+                      <label htmlFor="provider-name" className="text-xs font-medium text-muted">{t("settings.providerName")}</label>
+                      <input id="provider-name" type="text" value={selectedProvider.name}
+                        aria-invalid={invalidName} aria-describedby={invalidName ? "provider-name-error" : undefined}
+                        onChange={(e) => onProviderNameChange(e.target.value)}
+                        placeholder={t("settings.providerNamePlaceholder")}
+                        className="studio-input focus-ring h-10 w-full rounded-lg px-3 text-sm placeholder:text-muted" />
                     </div>
-                    <span className="text-xs text-muted">{t(selectedProvider.api_key_configured || displayKey ? "credentials.localHint" : "credentials.missingKeyHint")}</span>
-                    {selectedProvider.api_key_configured && (
-                      <IconButton
-                        icon={KeyRound}
-                        label={t(
-                          selectedProvider.credential_update?.action === "clear"
-                            ? "credentials.clearPending"
-                            : "credentials.clear",
-                        )}
-                        onClick={onProviderApiKeyClear}
-                        className="focus-ring min-h-8 justify-self-start text-xs text-error"
-                      />
-                    )}
-                  </label>
-                </div>
+                    <div className="settings-credential-field">
+                      <label htmlFor="provider-api-key" className="text-xs font-medium text-muted">{t("settings.apiKey")}</label>
+                      <div className="relative min-w-0">
+                        <input id="provider-api-key" type={showKey ? "text" : "password"} value={displayKey}
+                          aria-describedby="provider-key-help" onChange={(e) => onProviderApiKeyChange(e.target.value)}
+                          placeholder={selectedProvider.api_key_configured ? t("credentials.keepPlaceholder") : t("settings.apiKeyPlaceholder")}
+                          className="studio-input focus-ring h-10 w-full rounded-lg px-3 pr-10 text-sm placeholder:text-muted" />
+                        <button type="button" onClick={() => onShowKeyChange(!showKey)}
+                          title={showKey ? t("settings.hideKey") : t("settings.showKey")}
+                          aria-label={showKey ? t("settings.hideKey") : t("settings.showKey")}
+                          className="absolute right-0.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-muted hover:bg-subtle">
+                          {showKey ? <EyeOff size={18} /> : <Eye size={18} />}
+                        </button>
+                      </div>
+                    </div>
+                    <div className="text-xs text-error">
+                      {invalidName && <span id="provider-name-error" role="alert">{t("studio.settings.nameRequired", { defaultValue: "Enter a provider name." })}</span>}
+                    </div>
+                    <div className="settings-credential-help flex items-start gap-2">
+                      <p id="provider-key-help" className="flex-1 text-xs leading-relaxed text-muted">{t(selectedProvider.api_key_configured || displayKey ? "credentials.localHint" : "credentials.missingKeyHint")}</p>
+                      {selectedProvider.api_key_configured && (
+                        <IconButton icon={KeyRound}
+                          label={t(selectedProvider.credential_update?.action === "clear" ? "credentials.clearPending" : "credentials.clear")}
+                          onClick={onProviderApiKeyClear} className="focus-ring text-error" />
+                      )}
+                    </div>
+                  </div>
                 </div>
 
                 <div className="grid gap-3 border-b border-border-subtle pb-4">
@@ -344,11 +331,12 @@ export function ModelSettingsPanel({
                   <div className="grid gap-2 rounded-lg border border-border-subtle bg-surface p-1 sm:grid-cols-2">
                     {(["base_url", "full_url"] as EndpointMode[]).map((mode) => (
                       <IconButton
+                        aria-pressed={endpointSettings.mode === mode}
                         icon={mode === "base_url" ? Globe : Route}
                         label={t(mode === "base_url" ? "settings.endpointBaseUrlMode" : "settings.endpointFullUrlMode")}
                         key={mode}
                         onClick={() => onProviderEndpointModeChange(mode)}
-                        className={`h-9 rounded-[8px] px-3 text-xs font-medium transition-colors ${
+                        className={`min-h-10 rounded-[8px] px-3 py-2 text-xs font-medium transition-colors ${
                           endpointSettings.mode === mode
                             ? "bg-subtle text-foreground "
                             : "text-muted hover:text-foreground"
@@ -357,6 +345,7 @@ export function ModelSettingsPanel({
                     ))}
                   </div>
 
+                  <p className="text-xs leading-relaxed text-muted">{t(endpointSettings.mode === "base_url" ? "settings.endpointBaseUrlMode" : "settings.endpointFullUrlMode")}</p>
                   {endpointSettings.mode === "base_url" ? (
                     <label className="grid gap-1.5">
                       <span className="text-xs font-medium text-muted">{t("settings.endpoint")}</span>

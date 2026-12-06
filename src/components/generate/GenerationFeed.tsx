@@ -1,5 +1,4 @@
-import { Frame, TextCursorInput } from "lucide-react";
-import { IconButton } from "../common/IconButton";
+import { Image as ImageIcon, PencilLine } from "lucide-react";
 import { AnimatePresence } from "framer-motion";
 
 import type { CSSProperties } from "react";
@@ -143,32 +142,25 @@ function EmptyState({ output, onFocusPrompt }: Pick<GenerationFeedProps, "output
   return (
     <div className="proof-start">
       <div className="proof-start-layout">
-        <header className="proof-stage-heading">
-          <h2>{t("studio.parameters.output", { defaultValue: "Output" })}</h2>
-          <span>{t(model.i18nKey)}</span>
-        </header>
+        <div className="proof-start-copy">
+          <h2>{t("generate.emptyTitle")}</h2>
+          <p>{t("generate.emptySubtitle")}</p>
+          <button type="button" className="focus-ring proof-start-prompt" onClick={onFocusPrompt}>
+            <PencilLine size={16} aria-hidden />
+            {t("studio.writePrompt", { defaultValue: "Write a prompt" })}
+          </button>
+        </div>
         <figure className="proof-format">
           <div className="proof-format-window">
             <div key={shape} className="proof-format-plate" aria-hidden="true" style={{
               "--plate-ratio": ratio,
             } as CSSProperties}>
-              <i /><i /><i /><i />
-            </div>
-            <div className="proof-start-copy">
-              <Frame size={26} strokeWidth={1.5} aria-hidden />
-              <h2>{t("generate.emptyTitle")}</h2>
-              <p>{t("generate.emptySubtitle")}</p>
-              <IconButton
-                icon={TextCursorInput}
-                label={t("studio.writePrompt", { defaultValue: "Write a prompt" })}
-                onClick={onFocusPrompt}
-                className="focus-ring proof-start-prompt"
-              />
+              <ImageIcon size={32} strokeWidth={1.35} />
             </div>
           </div>
           <figcaption>
-            <span>{shapeLabel}</span>
-            <span>{output.format.toUpperCase()} × {output.count}</span>
+            <span>{t(model.i18nKey)}</span>
+            <span>{shapeLabel}<span className="proof-format-spec">{output.format.toUpperCase()} × {output.count}</span></span>
           </figcaption>
         </figure>
 

@@ -1,8 +1,10 @@
-import { LayoutTemplate, MessageSquare, PanelLeftOpen, PanelRightClose, SlidersHorizontal, Workflow } from "lucide-react";
+import { ArrowUpLeft, PanelsTopLeft, Images, PanelLeftOpen, PanelRightClose, Settings2, Waypoints } from "lucide-react";
 import { IconButton } from "../common/IconButton";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import { useTranslation } from "react-i18next";
+import { Link, useParams } from "react-router-dom";
+import { ROUTES } from "../../app/routes/contracts";
 import type { GenerationMode } from "../../features/generation/useGenerationMode";
 import { useDialogFocus } from "../../hooks/useDialogFocus";
 import { useLayoutContext } from "../layout/AppLayout";
@@ -23,6 +25,7 @@ export default function GenerationWorkbench({
   ) => ReactNode;
 }) {
   const { t } = useTranslation();
+  const { projectId } = useParams();
   const {
     activeWorkspaceDrawer,
     setWorkspaceDrawer,
@@ -90,26 +93,35 @@ export default function GenerationWorkbench({
                 onClick={toggleContextSidebar}
               />
             )}
-            <h1 className="text-base font-semibold tracking-tight">
-              {t("nav.generate")}
-            </h1>
+            {projectId && <Link
+              to={ROUTES.projectHome(projectId)}
+              aria-label={t("studio.project.title")}
+              title={t("studio.project.title")}
+              className="studio-control-subtle focus-ring grid size-9 shrink-0 place-items-center rounded-full"
+            ><ArrowUpLeft size={16} aria-hidden="true" /></Link>}
+            <div className="generation-title-group">
+              <span className="generation-title-kicker" aria-hidden={!projectId}>{projectId ? t("studio.conversations") : "Astro Studio"}</span>
+              <h1 className="generation-title">{t("nav.generate")}</h1>
+            </div>
             {onModeChange && (
               <div role="group" aria-label={t("nodes.modeLabel")} className="generation-modes">
                 {(["traditional", "nodes"] as const).map((value) => {
                   const active = mode === value;
-                  const Icon = value === "nodes" ? Workflow : MessageSquare;
+                  const Icon = value === "nodes" ? Waypoints : Images;
+                  const label = t(value === "nodes" ? "nodes.nodeMode" : "nodes.traditional");
                   return (
-                    <IconButton
-                      icon={Icon}
-                      label={t(value === "nodes" ? "nodes.nodeMode" : "nodes.traditional")}
+                    <button type="button" aria-label={label} title={label}
                       key={value}
                       aria-pressed={active}
                       onClick={() => {
                         close();
                         onModeChange(value);
                       }}
-                      className="focus-ring inline-flex min-h-8 items-center gap-1.5 rounded px-2 text-xs font-medium sm:px-3"
-                    />
+                      className="generation-mode focus-ring"
+                    >
+                      <Icon size={16} aria-hidden />
+                      <span>{label}</span>
+                    </button>
                   );
                 })}
               </div>
@@ -118,7 +130,7 @@ export default function GenerationWorkbench({
           <div className="ml-auto flex items-center gap-2">
             {onOpenDesign && (
               <IconButton
-                icon={LayoutTemplate}
+                icon={PanelsTopLeft}
                 label={t("promoLayout.workspace")}
                 onClick={onOpenDesign}
                 className="generation-design-link focus-ring inline-flex min-h-8 items-center gap-1.5 rounded px-2 text-xs font-medium"
@@ -126,7 +138,7 @@ export default function GenerationWorkbench({
             )}
           {mode === "traditional" && (
             <IconButton
-              icon={SlidersHorizontal}
+              icon={Settings2}
               label={t("generate.parametersLabel")}
               className="studio-control-subtle focus-ring inline-flex min-h-9 items-center gap-2 rounded-lg px-2 text-xs min-[1200px]:hidden"
               aria-expanded={open}
@@ -154,9 +166,9 @@ export default function GenerationWorkbench({
         tabIndex={-1}
         className={`${docked || open ? "flex" : "hidden"} ${docked ? "relative" : "absolute inset-y-0 right-0 z-40 shadow-float"} w-[272px] max-w-full shrink-0 flex-col border-l border-border-subtle bg-surface`}
       >
-        <div className="flex h-12 shrink-0 items-center justify-between border-b border-border-subtle px-4">
+        <div className="proof-inspector-heading flex shrink-0 items-center justify-between px-4">
           <h2 className="inline-flex items-center gap-2 text-sm font-semibold">
-            <SlidersHorizontal size={16} aria-hidden className="text-muted" />
+            <Settings2 size={16} aria-hidden className="text-muted" />
             {t("generate.parametersLabel")}
           </h2>
           {open && (

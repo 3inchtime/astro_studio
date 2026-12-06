@@ -31,7 +31,7 @@ const edgeId = (edge: Pick<Edge, "source" | "target">) => JSON.stringify([edge.s
 
 function Canvas({ viewportRef, inputErrors, graph, onChange, onRun, onPick, onDetach, busyIds }: Props) {
   const { t } = useTranslation();
-  const { screenToFlowPosition, getZoom, setCenter } = useReactFlow();
+  const { screenToFlowPosition, getZoom, setCenter, fitView } = useReactFlow();
   const [initialViewport] = useState(() => viewportRef?.current ?? undefined);
   const container = useRef<HTMLDivElement>(null);
   const current = useRef(graph);
@@ -46,6 +46,7 @@ function Canvas({ viewportRef, inputErrors, graph, onChange, onRun, onPick, onDe
   const undoAvailable = removed !== null && removed.links.every(({ edge }) =>
     !busyIds.has(edge.source) && !busyIds.has(edge.target));
   const nodeToFocus = useRef<string | null>(null);
+  const fitAfterAdd = useRef<string | null>(null);
   const [selectedEdge, setSelectedEdge] = useState<string | null>(null);
   const [pending, setPending] = useState<Port | null>(null);
   const [notice, setNotice] = useState("");
@@ -157,7 +158,12 @@ function Canvas({ viewportRef, inputErrors, graph, onChange, onRun, onPick, onDe
       .find(element => element.dataset.id === id);
     const control = card?.querySelector("textarea") ?? card;
     if (control) { control.focus({ preventScroll: true }); nodeToFocus.current = null; }
-  }, [layout]);
+    if (fitAfterAdd.current === id) {
+      fitAfterAdd.current = null;
+      // Fit only a small graph that was just extended in a compact viewport.
+      void fitView({ ...fitOptions, maxZoom: Math.min(0.92, Math.max(getZoom(), 0.65)), duration: 0 });
+    }
+  }, [layout, fitView, getZoom]);
 
   function variation(id: string) {
     const next = current.current;
@@ -195,7 +201,10 @@ function Canvas({ viewportRef, inputErrors, graph, onChange, onRun, onPick, onDe
     if (!commit({ ...next, nodes: [...next.nodes, node] })) return;
     setRemoved(null);
     selectNewNode(node);
-    if (!point) void setCenter(node.x + 136, node.y + 110, { zoom: Math.max(getZoom(), 0.75) });
+    if (!point) {
+      if (rect.width < 850 && next.nodes.length < 5) fitAfterAdd.current = node.id;
+      else void setCenter(node.x + 136, node.y + 110, { zoom: Math.max(getZoom(), 0.75) });
+    }
   }
 
   function drop(event: DragEvent) {

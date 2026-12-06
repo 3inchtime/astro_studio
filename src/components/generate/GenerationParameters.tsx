@@ -223,9 +223,10 @@ export default function GenerationParameters({
             <summary
               aria-label={t("studio.advancedSettings", { defaultValue: "Advanced settings" })}
               title={t("studio.advancedSettings", { defaultValue: "Advanced settings" })}
-              className="studio-icon-button focus-ring inline-flex cursor-pointer list-none items-center justify-center rounded-lg [&::-webkit-details-marker]:hidden"
+              className="proof-advanced-toggle focus-ring flex cursor-pointer list-none items-center gap-2 rounded-lg [&::-webkit-details-marker]:hidden"
             >
-              <SlidersHorizontal size={17} aria-hidden="true" />
+              <SlidersHorizontal size={16} aria-hidden="true" />
+              {t("studio.advancedSettings", { defaultValue: "Advanced settings" })}
             </summary>
             <div className="mt-3 grid grid-cols-1 gap-3">
               {showQuality && (

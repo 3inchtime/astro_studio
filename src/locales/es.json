@@ -1,4 +1,5 @@
 {
+  "studio.compactNavigation": "Navegación compacta",
   "settings.llm.modelListFetch": "Obtener modelos",
   "settings.llm.modelListLoading": "Obteniendo…",
   "settings.llm.modelListChoose": "Elegir un modelo",

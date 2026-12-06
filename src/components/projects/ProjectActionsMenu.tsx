@@ -32,13 +32,13 @@ export default function ProjectActionsMenu({
   }
 
   const actionClass =
-    "rounded-md text-foreground transition-colors hover:bg-subtle";
+    "justify-start rounded-md text-foreground transition-colors hover:bg-subtle";
   const dangerClass =
-    "rounded-md text-error transition-colors hover:bg-surface";
+    "justify-start rounded-md text-error transition-colors hover:bg-surface";
 
   return (
-    <div className={`studio-floating-panel absolute right-0 z-20 flex w-max gap-1 rounded-md p-1 ${placement === "above" ? "bottom-full mb-1" : "top-full mt-1"}`}>
-      <IconButton
+    <div className={`studio-floating-panel absolute right-0 z-20 flex w-max max-w-64 flex-col items-stretch gap-0.5 rounded-xl p-1.5 shadow-float ${placement === "above" ? "bottom-full mb-1" : "top-full mt-1"}`}>
+      <IconButton showLabel
         type="button"
         className={actionClass}
         onClick={onRename}
@@ -47,7 +47,7 @@ export default function ProjectActionsMenu({
         label={t("sidebar.rename")}
       />
       {pinned ? (
-        <IconButton
+        <IconButton showLabel
           type="button"
           className={actionClass}
           onClick={onUnpin}
@@ -56,7 +56,7 @@ export default function ProjectActionsMenu({
           label={t("projects.unpin")}
         />
       ) : (
-        <IconButton
+        <IconButton showLabel
           type="button"
           className={actionClass}
           onClick={onPin}
@@ -65,7 +65,7 @@ export default function ProjectActionsMenu({
           label={t("projects.pin")}
         />
       )}
-      <IconButton
+      <IconButton showLabel
         type="button"
         className={actionClass}
         onClick={onArchive}
@@ -73,7 +73,7 @@ export default function ProjectActionsMenu({
         icon={Archive}
         label={t("sidebar.archive")}
       />
-      <IconButton
+      <IconButton showLabel
         type="button"
         className={dangerClass}
         onClick={onDelete}

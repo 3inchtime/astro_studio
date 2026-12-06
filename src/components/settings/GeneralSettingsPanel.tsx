@@ -71,7 +71,7 @@ export function GeneralSettingsPanel({
         </div>
         <div className="grid content-start gap-2">
           <span className="text-sm font-medium text-foreground">{t("settings.fontSize")}</span>
-          <div role="group" aria-label={t("settings.fontSize")} className="inline-grid w-fit grid-cols-3 gap-1 rounded-md bg-subtle p-1">
+          <div role="group" aria-label={t("settings.fontSize")} className="settings-font-size-options inline-grid w-fit grid-cols-3">
             {APP_FONT_SIZE_OPTIONS.map((option) => (
               <IconButton
                 icon={Type}
@@ -79,8 +79,9 @@ export function GeneralSettingsPanel({
                 size={option === "small" ? 14 : option === "large" ? 22 : 18}
                 key={option}
                 aria-pressed={fontSize === option}
+                data-font-size={option}
                 onClick={() => onFontSizeChange(option)}
-                className={`focus-ring flex min-h-8 items-center justify-center gap-2 rounded-md px-2 text-sm transition-colors ${fontSize === option ? "bg-surface font-medium text-foreground" : "text-muted hover:bg-surface"}`}
+                className={`settings-font-size-control focus-ring flex min-h-8 items-center justify-center gap-2 rounded-md px-2 text-sm transition-colors ${fontSize === option ? "bg-surface font-medium text-foreground" : "text-muted hover:bg-surface"}`}
               />
             ))}
           </div>

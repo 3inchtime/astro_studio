@@ -304,3 +304,48 @@
   .production-panel { grid-template-columns: minmax(0, 1fr) clamp(265px, 30%, 385px); }
   .production-input { border-inline-end: 0; border-inline-start: 1px solid var(--color-border); }
 }
+
+.production-panel {
+  gap: var(--editor-space);
+  padding: 0 var(--editor-space) var(--editor-space);
+  background: var(--color-background);
+}
+.production-results, .production-input {
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--editor-radius);
+  background: var(--color-surface);
+}
+.production-panel h2 { font-size: var(--text-base); letter-spacing: -.025em; }
+.production-source-proof {
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--editor-matte);
+}
+.production-source-proof figcaption { padding: 8px 12px; background: var(--color-surface-muted); border: 0; }
+.production-source-label { color: var(--color-foreground); }
+.production-source-picker { border-radius: 12px; background: var(--color-surface-muted); }
+.production-source-picker .studio-labelled-action { border-radius: 999px; }
+.production-list-head { align-items: center; border-block-end: 1px solid var(--color-border-subtle); padding-bottom: 12px; }
+.production-empty { padding: 16px 0; border: 0; background: transparent; }
+.production-empty svg { color: var(--editor-registration); }
+.production-mode .studio-labelled-action { border-radius: 999px; }
+.production-mode .studio-labelled-action[aria-pressed="true"] { color: var(--color-surface); background: var(--color-foreground); }
+.production-actions .production-primary { margin-inline-start: auto; border-radius: 999px; }
+
+.production-options { grid-template-columns: minmax(0, 1fr); }
+.production-options select { min-height: 36px; padding: 6px 30px 6px 10px; font-size: var(--text-body-sm); }
+.production-input { padding: 18px; }
+.production-panel h2 { letter-spacing: 0; }
+
+.production-mode { justify-self:start; gap:2px; padding:2px; border:1px solid var(--color-border); border-radius:999px; background:var(--color-surface); }
+.production-mode button { min-width:36px; min-height:36px; padding:0; border-radius:50%; border-color:transparent; }
+.production-mode button[aria-pressed="true"] { color:var(--studio-on-signal); background:var(--color-signal); border-color:transparent; }
+.production-output-readable { display:block; max-width:100%; padding-block-start:3px; line-height:1.4; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+
+.production-output-caption { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px; justify-content:space-between; } .production-output-caption .production-output-readable { padding:0; }
+
+/* Pin the real submit controls; only configuration scrolls in a split workbench. */
+.production-configuration-scroll { display:grid; align-content:start; gap:12px; min-width:0; }
+.production-submit-footer { border-block-start:1px solid var(--color-border-subtle); padding-block-start:10px; }
+.production-submit-footer .production-primary { margin-inline-start:auto; }
+@container (min-width:651px) { .production-panel .production-input { display:flex; min-height:0; flex-direction:column; gap:0; overflow:hidden; } .production-configuration-scroll { flex:1 1 auto; min-height:0; overflow:auto; padding-block:10px 14px; padding-inline:2px; scrollbar-gutter:stable; overscroll-behavior:contain; } .production-submit-footer { flex:none; } }

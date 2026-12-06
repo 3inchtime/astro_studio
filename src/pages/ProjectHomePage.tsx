@@ -1,3 +1,4 @@
+import "./ProjectHomeEditorial.css";
 import { IconButton } from "../components/common/IconButton";
 import { useCollectionPages } from "../features/collections/useCollectionPages";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -377,7 +378,7 @@ export default function ProjectHomePage() {
             <span>{t("studio.project.sessions", { defaultValue: "{{count}} conversations", count: project.conversation_count })}</span>
           </div>}
           actions={<>
-            <IconButton
+            <IconButton showLabel
               onClick={() => navigate(ROUTES.projectChat(project.id))}
               className="studio-control-primary focus-ring flex h-9 items-center gap-2 rounded-lg px-4 text-sm font-medium"
               icon={Plus}
@@ -457,7 +458,7 @@ export default function ProjectHomePage() {
               <p className="text-sm text-muted">{t("projects.emptyConversations")}</p>
             ) : (
               <div className="project-recent-list">
-                {conversations.map((conversation) => (
+                {conversations.map((conversation, position) => (
                   <div key={conversation.id} className="project-session relative">
                     <button
                       type="button"
@@ -468,7 +469,7 @@ export default function ProjectHomePage() {
                     >
                       <span className="project-session-thumb">
                         {conversation.latest_thumbnail ? (
-                          <img src={toAssetUrl(conversation.latest_thumbnail)} alt="" loading="lazy" />
+                          <img src={toAssetUrl(conversation.latest_thumbnail)} alt="" loading={position === 0 ? "eager" : "lazy"} />
                         ) : (
                           <MessageSquare size={16} />
                         )}

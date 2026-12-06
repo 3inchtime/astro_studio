@@ -278,13 +278,13 @@ export default function FavoritesPage() {
   });
 
   return (
-    <div className="proof-page flex h-full overflow-hidden">
+    <div className="proof-page favorites-library flex h-full overflow-hidden">
       <div className="flex min-w-0 flex-1 flex-col">
         <form className="shrink-0" role="search" aria-label={t("favorites.title")}
           onSubmit={(event) => { event.preventDefault(); handleSearch(); }}>
           <CollectionHeading title={t("favorites.title")} total={activeTotal} navigation={
             <div className="proof-tabs proof-favorite-switch" role="group" aria-label={t("favorites.title")}>
-              <IconButton
+              <IconButton showLabel
                 type="button"
                 aria-pressed={activeKind === "images"}
                 className="focus-ring"
@@ -295,7 +295,7 @@ export default function FavoritesPage() {
                 icon={ImageIcon}
                 label={t("favorites.imagesTab")}
               />
-              <IconButton
+              <IconButton showLabel
                 type="button"
                 aria-pressed={activeKind === "prompts"}
                 className="focus-ring"

@@ -1,4 +1,4 @@
-import { LayoutGrid, List } from "lucide-react";
+import { GalleryHorizontalEnd, Rows3 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { GalleryViewMode } from "../../lib/galleryViewMode";
 import { cn } from "../../lib/utils";
@@ -17,17 +17,17 @@ export default function ViewModeToggle({
   const options: Array<{
     value: GalleryViewMode;
     label: string;
-    icon: typeof LayoutGrid;
+    icon: typeof GalleryHorizontalEnd;
   }> = [
     {
       value: "masonry",
       label: t("gallery.viewModeMasonry"),
-      icon: LayoutGrid,
+      icon: GalleryHorizontalEnd,
     },
     {
       value: "list",
       label: t("gallery.viewModeList"),
-      icon: List,
+      icon: Rows3,
     },
   ];
 
