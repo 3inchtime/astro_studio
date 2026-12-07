@@ -150,6 +150,7 @@ function primitive(part: ModelPart): BufferGeometry {
 }
 /** Legacy procedural models retain their original direct lighting. */
 export function usesStudioEnvironment(draft: ModelDraft, content: Object3D) {
+  if (draft.program) return true;
   return draft.source
     ? content.userData.astroStudioModel?.studioEnvironment !== false
     : draft.parts.some(

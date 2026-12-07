@@ -24,6 +24,7 @@ export function startsWithPlaceholder(subject: PromoSubject, boxLabel: string) {
   const { draft } = subject;
   if (
     subject.revisions.length ||
+    draft.program ||
     draft.source ||
     draft.scale !== 1 ||
     draft.heading !== 0 ||

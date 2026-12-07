@@ -3,6 +3,9 @@ import { SculpturePanel } from "./SculpturePanel";
 import { readSculptureFiles, loadSculptureViews, registerSculptureFiles, type SculptureFiles } from "./sculptureFiles";
 import { runSculptureHarness, type SculptureStep } from "./sculptureHarness";
 import { ModelOutput } from "./ModelOutput";
+import { ProgramEditor } from "./ProgramEditor";
+import { hasDraftGeometry, loadDraftGeometry } from "./draftGeometry";
+import { disposeObject } from "./buildScene";
 import { ModelComposer } from "./ModelComposer";
 import { InspectorSummary } from "../InspectorSummary";
 import { IconButton } from "../../../components/common/IconButton";
@@ -877,7 +880,7 @@ export default function ModelStudio({
               onClick={() => { setWorkspace("compose"); setMark(undefined); setArmOpen(false); }}>
               <WandSparkles size={15} />LLM
             </button>
-            <button type="button" aria-pressed={sculpting} disabled={pendingReview || busy}
+            <button type="button" aria-pressed={sculpting} disabled={pendingReview || busy || !!subject.draft.program}
               onClick={() => { setWorkspace("sculpture"); selectView(""); setArmOpen(false); }}>
               <ScanLine size={15} />{t.sculpture}
             </button>
@@ -893,6 +896,13 @@ export default function ModelStudio({
               commit({ ...subject, draft: next, activeRevision: undefined, references: subject.references.filter(v => v.id !== ref.id) });
               if (view?.id === ref.id) selectView("");
             }} />}
+          {!shooting && subject.draft.program && (
+            <ProgramEditor key={subject.draft.program} program={subject.draft.program} busy={busy} words={t}
+              onApply={program => {
+                const candidate = { ...subject.draft, program };
+                void run(async () => disposeObject(await loadDraftGeometry(candidate)), () => editDraft(candidate));
+              }} />
+          )}
           {sculpting && <SculpturePanel words={t} files={sculptureFiles} saved={subject.draft.sculpture}
             steps={sculptureSteps} busy={busy} running={sculptureRunning} preview={!!sculpturePreview} ready={ready}
             onFiles={files => void run(() => readSculptureFiles(files), result => {
@@ -1134,7 +1144,7 @@ export default function ModelStudio({
                     }
                   />
                 </div>
-                {subject.references.length > 0 && (
+                {!subject.draft.program && subject.references.length > 0 && (
                   <IconButton
                     icon={ScanLine}
                     label={t.hull}
@@ -1276,7 +1286,7 @@ export default function ModelStudio({
                   }}
                 />
               )}
-              {!subject.draft.source && (
+              {!subject.draft.source && !subject.draft.program && (
                 <PartInspector
                   draft={subject.draft}
                   parts={subject.draft.parts}
@@ -1292,7 +1302,7 @@ export default function ModelStudio({
                   onError={onError}
                 />
               )}
-              <details className="model-section model-details">
+              {!subject.draft.program && <details className="model-section model-details">
                 <InspectorSummary icon={ListChecks} label={t.instructions} />
                 <label className="model-inline">
                   <input
@@ -1367,7 +1377,7 @@ export default function ModelStudio({
                     <IconButton icon={X} label={t.cancelCorrection} onClick={() => setPartsProposal([])} />
                   </>
                 )}
-              </details>
+              </details>}
               <details className="model-section model-details">
                 <InspectorSummary icon={Boxes} label={t.features} />
                 <textarea
@@ -1517,7 +1527,7 @@ export default function ModelStudio({
                     <Layers3 size={14} />
                     {t.revision} {revision.name} ·{" "}
                     {revision.draft.source?.name ??
-                      revision.draft.parts.length + " " + t.parts}
+                      (revision.draft.program ? "Three.js" : revision.draft.parts.length + " " + t.parts)}
                   </p>
                 ) : (
                   <p>{t.needRevision}</p>
@@ -1610,9 +1620,9 @@ export default function ModelStudio({
                 disabled={
                   !ready ||
                   busy ||
-                  (advanced && !directionsReady) ||
+                  (advanced && !subject.draft.program && !directionsReady) ||
                   startsWithPlaceholder(subject, t.box) ||
-                  (!subject.draft.parts.length && !subject.draft.source) ||
+                  !hasDraftGeometry(subject.draft) ||
                   pendingReview
                 }
                 onClick={() => {

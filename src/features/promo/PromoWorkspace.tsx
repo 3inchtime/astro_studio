@@ -162,7 +162,7 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
         "/canvas?" + new URLSearchParams({ document: selectedDocumentId ?? "", promo: tab }),
     }) + "#llm-services";
   const servicePicker = inRouter && (
-    <DesignServicePicker role={designRole} needsVision={designRole === "modeling" && !!promo?.model?.references.length}>
+    <DesignServicePicker role={designRole}>
       <DesignSettingsLink
         className="promo-settings-link"
         href={textSettings}

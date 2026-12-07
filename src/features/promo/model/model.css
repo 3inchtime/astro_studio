@@ -759,3 +759,5 @@
 .model-sculpture-views span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .model-sculpture-steps li { display: grid; gap: 2px; }
 .model-sculpture .model-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.model-details textarea.model-program-source { font-family: var(--font-mono, monospace); white-space: pre; overflow: auto; }

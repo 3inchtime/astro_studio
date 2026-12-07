@@ -75,6 +75,7 @@ export async function proposePromo<T>(
   imagePaths: string[] = [],
   onOutput?: (delta: string) => void,
   renderPngs?: string[],
+  modelingServiceId?: string,
 ): Promise<T> {
   if (!hasTauriRuntime())
     return Promise.reject(
@@ -91,6 +92,7 @@ export async function proposePromo<T>(
     context,
     imagePaths,
     ...(renderPngs?.length && { renderPngs }),
+    ...(modelingServiceId && { modelingServiceId }),
     ...(onOutput && { output: new Channel<string>(onOutput) }),
   }).catch((error: unknown) => {
     throw proposalError(error);

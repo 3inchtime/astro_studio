@@ -1,0 +1,1 @@
+export const MAX_THREE_PROGRAM_LENGTH = 65536;

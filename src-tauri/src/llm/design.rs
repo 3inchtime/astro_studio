@@ -42,10 +42,11 @@ impl Role {
         self,
         db: &Database,
         has_images: bool,
+        pinned: Option<&str>,
     ) -> Result<LlmConfig, AppError> {
         let configs = super::config::read_llm_configs(db)?;
         let selection = self.selection(db)?;
-        self.resolve(&configs, selection.as_deref(), has_images)
+        self.resolve(&configs, pinned.or(selection.as_deref()), has_images)
             .cloned()
     }
 
@@ -114,6 +115,16 @@ mod tests {
         Role::Layout.save(&db, Some("writer")).unwrap();
         Role::Modeling.save(&db, Some("writer")).unwrap();
         Role::Modeling.save(&db, Some("vision")).unwrap();
+        assert_eq!(
+            Role::Layout
+                .request_config(&db, true, Some("vision"))
+                .unwrap()
+                .id,
+            "vision"
+        );
+        assert!(Role::Modeling
+            .request_config(&db, true, Some("writer"))
+            .is_err());
         drop(db);
         let db = Database::open(&path).unwrap();
         assert_eq!(

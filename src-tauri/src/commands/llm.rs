@@ -98,16 +98,30 @@ pub(crate) async fn propose_promo(
     image_paths: Option<Vec<String>>,
     output: Option<tauri::ipc::JavaScriptChannelId>,
     render_pngs: Option<Vec<String>>,
+    modeling_service_id: Option<String>,
 ) -> Result<serde_json::Value, AppError> {
     use tauri::Manager;
     let output = output.map(|id| id.channel_on::<_, String>(webview.clone()));
     let paths = image_paths.unwrap_or_default();
     let render_pngs = render_pngs.unwrap_or_default();
     let image_count = paths.len() + render_pngs.len();
-    crate::llm::promo::validate_input(&instruction, &context, image_count)?;
+    crate::llm::promo::validate_input(
+        &instruction,
+        &context,
+        &kind,
+        paths.len(),
+        render_pngs.len(),
+    )?;
     let (config, mut images, effort) = {
         let _operation = crate::storage::write_operation::<AppError>()?;
-        let config = design::Role::for_proposal(&kind).request_config(&db, image_count > 0)?;
+        let role = design::Role::for_proposal(&kind);
+        let pinned = if matches!(kind, crate::llm::promo::Kind::Model) {
+            modeling_service_id.as_deref()
+        } else {
+            None
+        };
+        let config =
+            role.request_config(&db, kind.needs_vision(&context, image_count > 0), pinned)?;
         let images = crate::llm::images::load_registered_images(
             webview.app_handle(),
             &db,
@@ -141,7 +155,9 @@ pub(crate) async fn propose_promo(
     let callback = output
         .as_ref()
         .map(|_| &emit as crate::llm::stream::Output<'_>);
-    crate::llm::promo::propose(
+    let pin_model =
+        matches!(kind, crate::llm::promo::Kind::Model) && context["task"] == "program_assess";
+    let mut proposal = crate::llm::promo::propose(
         client.as_ref(),
         kind,
         &instruction,
@@ -149,7 +165,11 @@ pub(crate) async fn propose_promo(
         &images,
         callback,
     )
-    .await
+    .await?;
+    if pin_model {
+        proposal["modelingServiceId"] = config.id.into();
+    }
+    Ok(proposal)
 }
 
 #[tauri::command]

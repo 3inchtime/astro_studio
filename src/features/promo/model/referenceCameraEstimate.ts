@@ -14,6 +14,7 @@ export async function resolvePhotoCamera(
   imagePath: string,
   estimate: ReferenceCameraEstimate | undefined,
   signal: AbortSignal,
+  modelingServiceId?: string,
 ) {
   if (hasConfirmedDirection(view) && view.projection === "orthographic") return;
   if (estimate) return estimate;
@@ -38,6 +39,9 @@ export async function resolvePhotoCamera(
         },
       },
       [imagePath],
+      undefined,
+      undefined,
+      modelingServiceId,
     ),
   );
   const camera = parseReferenceCamera(response?.camera);

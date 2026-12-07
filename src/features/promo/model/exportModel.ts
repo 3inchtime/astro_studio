@@ -3,13 +3,12 @@ import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { invoke } from "@tauri-apps/api/core";
 import { hasTauriRuntime } from "../../../lib/desktop";
 import {
-  buildGeometry,
   disposeObject,
   orientedModel,
   usesStudioEnvironment,
 } from "./buildScene";
 import { checkEmbeddedGlb } from "./glb";
-import { loadGlb } from "./modelAssets";
+import { loadDraftGeometry } from "./draftGeometry";
 import type { ModelRevision } from "./types";
 
 /** glTF uses metres. Keep the studio unit separately so that a reopened model matches its cameras. */
@@ -17,9 +16,7 @@ export async function exportModelBytes(
   revision: ModelRevision,
 ): Promise<ArrayBuffer> {
   const { draft } = revision;
-  const content = draft.source
-    ? await loadGlb(draft.source)
-    : buildGeometry(draft.parts);
+  const content = await loadDraftGeometry(draft);
   try {
     if (!draft.source) {
       const partNames = new Map(draft.parts.map((p) => [p.id, p.name]));

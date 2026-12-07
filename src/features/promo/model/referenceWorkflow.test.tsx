@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useEffect, useState } from "react";
 import { expect, it, vi } from "vitest";
 import i18n from "../../../i18n";
@@ -19,11 +19,18 @@ vi.mock("../../assets/commands", () => ({
   pickSourceImages: picker,
   pickNamedSourceImages: picker,
 }));
+const programProposal = vi.hoisted(() => vi.fn());
+vi.mock("../commands", async (original) => ({
+  ...(await original<typeof import("../commands")>()), proposePromo: programProposal,
+}));
 const refine = vi.hoisted(() => vi.fn());
 vi.mock("./referenceCameraEstimate", () => ({ resolvePhotoCamera: vi.fn() }));
 const disposeRenderer = vi.hoisted(() => vi.fn());
 vi.mock("./visualRefinement", () => ({ runVisualRefinement: refine }));
 vi.mock("./refinementRenderer", () => ({
+  createProgramRenderer: async () => ({
+    capture: async () => "primary", captureAlternate: async () => "alternate", dispose: disposeRenderer,
+  }),
   createRefinementRenderer: () => ({ capture: vi.fn(), dispose: disposeRenderer }),
 }));
 const preparedReference = vi.hoisted(() => vi.fn());
@@ -285,17 +292,12 @@ it("applies the LLM draft directly from an angled car photo and retains it after
   const initial = createSubject();
   initial.features = ["Yellow sports car"];
   initial.references = [createReference("unassigned", { assetId: "car", path: "car.png", name: "car.png" }, 832, 760)];
-  const body = createPart("extrude", "Wedge body");
-  body.profile = [[0, 0], [1, 0], [0.7, 1]];
-  const roof = { ...body, dimensions: [1, .8, 1] };
-  proposal.mockImplementationOnce(async (...args) => {
-    args[6]?.(undefined, "/prepared/car.png");
-    return [body];
-  });
-  preparedReference.mockResolvedValueOnce("/prepared/car.png");
-  refine.mockImplementationOnce(async ({ subject }) => ({
-    draft: { ...subject.draft, parts: [roof] }, rounds: 1, accepted: 1, stop: "matched",
-  })).mockRejectedValueOnce(new Error("service offline"));
+  preparedReference.mockResolvedValue("/prepared/car.png");
+  for (const reply of [
+    { specification: "Large body and roof" }, { program: "blockout" }, { program: "detailed" },
+    { preferred: "candidate", reason: "improved contour", nextChange: null },
+  ]) programProposal.mockResolvedValueOnce(reply);
+  programProposal.mockRejectedValueOnce(new Error("service offline"));
   const changed = vi.fn();
   function Studio() {
     const [subject, setSubject] = useState(initial);
@@ -309,14 +311,16 @@ it("applies the LLM draft directly from an angled car photo and retains it after
   const generate = screen.getByRole("button", { name: "Generate model" });
   fireEvent.click(generate);
   await screen.findByRole("button", { name: "Confirm model" });
-  expect(proposal).toHaveBeenLastCalledWith(initial, "car-doc", "Yellow sports car", true, "description", expect.any(Function), expect.any(Function), expect.any(AbortSignal));
-  expect(refine).toHaveBeenCalledWith(expect.objectContaining({ referencePaths: ["/prepared/car.png"] }));
+  expect(programProposal.mock.calls[0]).toEqual([
+    "model", "Yellow sports car", expect.objectContaining({ task: "program_assess" }),
+    ["/prepared/car.png"], expect.any(Function), [], undefined,
+  ]);
   expect(disposeRenderer).toHaveBeenCalledOnce();
-  expect(changed.mock.lastCall?.[0].draft.parts).toEqual([roof]);
+  expect(changed.mock.lastCall?.[0].draft.program).toBe("detailed");
   fireEvent.change(brief, { target: { value: "Make the hood lower" } });
   fireEvent.click(generate);
   expect(await screen.findByRole("alert")).toHaveTextContent("service offline");
-  expect(changed.mock.lastCall?.[0].draft.parts).toEqual([roof]);
+  expect(changed.mock.lastCall?.[0].draft.program).toBe("detailed");
   expect(brief).toHaveValue("Make the hood lower");
 });
 
@@ -324,24 +328,22 @@ it("keeps the latest visually accepted draft when the user ends an in-flight rev
   await i18n.changeLanguage("en");
   const subject = createSubject();
   subject.references = [createReference("unassigned", {assetId: "car", path: "car.png"}, 832, 760)];
-  const first = createPart("box", "Body");
-  proposal.mockImplementationOnce(async (...args) => {
-    args[6](undefined, "/prepared/car.png");
-    return [first];
-  });
-  refine.mockImplementationOnce(async ({ subject: proposed, signal, onProgress }) => {
-    const best = { ...proposed.draft, parts: [{ ...first, color: "#ffcc00" }] };
-    onProgress({ stage: "kept", round: 1, draft: best });
-    await new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), {once:true}));
-  });
+  preparedReference.mockResolvedValue("/prepared/car.png");
+  for (const reply of [
+    { specification: "Large forms and finish" }, { program: "blockout" }, { program: "accepted" },
+    { preferred: "candidate", reason: "improved contours", nextChange: "inspect remaining joins" },
+  ]) programProposal.mockResolvedValueOnce(reply);
+  const pendingCorrection = vi.fn(() => new Promise(() => {}));
+  programProposal.mockImplementationOnce(pendingCorrection);
   const changed = vi.fn();
   render(<ModelStudio documentId="car" subject={subject} width={500} height={350}
     onChange={changed} onCapture={() => {}} />);
   fireEvent.click(screen.getByRole("button", {name:"Generate model"}));
+  await waitFor(() => expect(pendingCorrection).toHaveBeenCalledOnce());
   fireEvent.click(await screen.findByRole("button", {name:"Finish with current draft"}));
   await screen.findByText(/Visual review stopped/);
   expect(changed).toHaveBeenCalledTimes(1);
-  expect(changed.mock.calls[0][0].draft.parts[0].color).toBe("#ffcc00");
+  expect(changed.mock.calls[0][0].draft.program).toBe("accepted");
 });
 
 

@@ -8,11 +8,13 @@ import {
   useState,
 } from "react";
 import {
+  ACESFilmicToneMapping,
   Box3,
   Color,
   DirectionalLight,
   Group,
   HemisphereLight,
+  NoToneMapping,
   PMREMGenerator,
   type WebGLCubeRenderTarget,
   OrthographicCamera,
@@ -33,10 +35,10 @@ import {
   calibratedCamera,
 } from "./cameraRecipe";
 import {
-  buildGeometry, disposeObject, orientedModel, usesStudioEnvironment,
+  disposeObject, orientedModel, usesStudioEnvironment,
 } from "./buildScene";
 import { inspectionCamera } from "./inspection";
-import { loadGlb } from "./modelAssets";
+import { hasDraftGeometry, loadDraftGeometry } from "./draftGeometry";
 import { ArmrestBand, type BandGuide } from "./ArmrestBand";
 import { ReferenceImage } from "./ReferenceImage";
 import {
@@ -295,18 +297,19 @@ export const SceneView = forwardRef<SceneApi, Props>(
         e.root.remove(item);
         disposeObject(item);
       }
-      if (!props.draft.source && !props.draft.parts.length) {
+      if (!hasDraftGeometry(props.draft)) {
         draw(e);
         return;
       }
+      const controller = new AbortController();
       const build = async () => {
-        const object = props.draft.source
-          ? await loadGlb(props.draft.source)
-          : buildGeometry(props.draft.parts);
+        const object = await loadDraftGeometry(props.draft, controller.signal);
         if (!active) {
           disposeObject(object);
           return;
         }
+        // Show program materials with the same highlight roll-off seen by the visual reviewer.
+        e.renderer.toneMapping = props.draft.program ? ACESFilmicToneMapping : NoToneMapping;
         const studioLighting = usesStudioEnvironment(props.draft, object);
         if (studioLighting && !e.studioEnvironment) {
           // Principled metallic, clear-coat and sheen surfaces need a reflection environment.
@@ -344,6 +347,7 @@ export const SceneView = forwardRef<SceneApi, Props>(
       });
       return () => {
         active = false;
+        controller.abort();
       };
     }, [props.draft, props.onError]);
     // Fit only when a new model is loaded or the view is intentionally reset; normal resize keeps the saved projection.
@@ -451,7 +455,7 @@ export const SceneView = forwardRef<SceneApi, Props>(
       lightSettings(e, props.light);
       e.renderer.setClearColor(
         props.saved?.background ?? "#e5e3df",
-        props.review || (!props.draft.parts.length && !props.draft.source) ? 0 : 1,
+        props.review || !hasDraftGeometry(props.draft) ? 0 : 1,
       );
       draw(e);
     }, [width, height, props.light, props.review, props.saved, props.draft, version]);

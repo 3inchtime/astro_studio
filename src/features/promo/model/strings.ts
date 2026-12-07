@@ -1,5 +1,7 @@
 import { normalizeLanguage } from "../../../lib/languages";
 const terms = {
+  programSource: ["Three.js source", "Three.js 源码", "Three.js 原始碼", "Three.js ソース", "Three.js 소스", "Código Three.js", "Code Three.js", "Three.js-Quellcode"],
+  applyProgram: ["Apply code", "应用代码", "套用程式碼", "コードを適用", "코드 적용", "Aplicar código", "Appliquer le code", "Code anwenden"],
   surface:["Freeform surface","自由曲面","自由曲面","自由曲面","자유 곡면","Superficie libre","Surface libre","Freiformfläche"],
   operaHouse:["Sydney Opera House","悉尼歌剧院","雪梨歌劇院","シドニー・オペラハウス","시드니 오페라 하우스","Ópera de Sídney","Opéra de Sydney","Opernhaus Sydney"],
   sailVault:["Paired shell vault","双瓣薄壳","雙瓣薄殼","対のシェル屋根","쌍곡면 셸 지붕","Bóveda de dos conchas","Voûte à deux coques","Zweischaliges Gewölbe"],

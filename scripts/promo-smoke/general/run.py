@@ -3,6 +3,7 @@ import argparse
 import base64
 import hashlib
 import json
+import mimetypes
 import os
 from pathlib import Path
 import queue
@@ -27,7 +28,9 @@ args.add_argument("--live", action="store_true", help="Use the configured native
 
 args.add_argument("--only", nargs="+", choices=[case["id"] for case in read_json(HERE/"cases.json")])
 args.add_argument("--resume-initial",type=Path, help="Replay the exact initial reports from a prior model run, then exercise the edit")
-args.add_argument("--photo", type=Path, help="Original reference image for the car test")
+args.add_argument("--baseline-draft", type=Path, help="Edit a saved single-reference program draft instead of starting fresh")
+args.add_argument("--instruction", help="Run the single-reference workflow with this brief and --photo")
+args.add_argument("--photo", type=Path, help="Reference image for the single-reference workflow or car case")
 args.add_argument("--bundle", required=True, type=Path, help="Frozen benchmark JavaScript built by build.mjs")
 args.add_argument("--port", type=int, default=15368)
 opts = args.parse_args()
@@ -72,9 +75,13 @@ with tempfile.TemporaryDirectory(prefix="astro-model-benchmark-") as tmp:
     library.mkdir(mode=0o700)
     bundle = opts.bundle.resolve()
     (out/"bundle-sha256.txt").write_text(sha(bundle) + "\n")
-    if (not opts.only or "car" in opts.only) and not opts.photo:
-        raise SystemExit("--photo is required for the car test")
-    inputs = [HERE/"cases.json", HERE/"rubric.md"] + ([opts.photo] if opts.photo else [])
+    if (opts.instruction or not opts.only or "car" in opts.only) and not opts.photo:
+        raise SystemExit("--photo is required for this reference test")
+    inputs = ([] if opts.instruction else [HERE/"cases.json", HERE/"rubric.md"]) + ([opts.photo] if opts.photo else [])
+    if opts.baseline_draft:
+        if not opts.instruction:
+            raise SystemExit("--baseline-draft requires a single-reference instruction")
+        inputs.append(opts.baseline_draft)
     archives = {case["id"]: opts.resume_initial/(case["id"]+"-initial-report.json") for case in read_json(HERE/"cases.json") if opts.resume_initial and (not opts.only or case["id"] in opts.only)}
     inputs.extend(archives.values())
     (out/"input-sha256.json").write_text(dump({p.name:sha(p) for p in inputs}))
@@ -85,6 +92,9 @@ with tempfile.TemporaryDirectory(prefix="astro-model-benchmark-") as tmp:
         def reply(self,data,kind="application/json"):
             self.send_response(200)
             self.send_header("Content-Type",kind)
+            if kind == "text/html" and opts.instruction:
+                config = read_json(HERE.parents[2]/"src-tauri/tauri.conf.json")
+                self.send_header("Content-Security-Policy", config["app"]["security"]["csp"])
             self.send_header("Content-Length",str(len(data)))
             self.send_header("Cache-Control","no-store")
             self.end_headers()
@@ -92,8 +102,17 @@ with tempfile.TemporaryDirectory(prefix="astro-model-benchmark-") as tmp:
         def do_GET(self):
             if self.path == "/":
                 self.reply(b'<meta charset="utf-8"><title>General modeling benchmark</title><script src="/bench.js" defer></script>',"text/html")
+            elif self.path.startswith("/assets/") and re.fullmatch(r"/assets/[A-Za-z0-9_.-]+", self.path):
+                asset = bundle.parent/self.path[1:]
+                if not asset.is_file():
+                    return self.send_error(404)
+                self.reply(asset.read_bytes(), mimetypes.guess_type(asset.name)[0] or "application/octet-stream")
             elif self.path == "/bench.js":
                 self.reply(bundle.read_bytes(),"application/javascript")
+            elif self.path == "/baseline" and opts.baseline_draft:
+                self.reply(opts.baseline_draft.read_bytes())
+            elif self.path == "/reference" and opts.photo:
+                self.reply(opts.photo.read_bytes(), mimetypes.guess_type(opts.photo.name)[0] or "application/octet-stream")
             elif self.path == "/inputs/car-reference.png" and opts.photo:
                 self.reply(opts.photo.read_bytes(), "image/png")
             elif self.path.startswith("/archive/") and self.path[9:] in archives:
@@ -101,7 +120,7 @@ with tempfile.TemporaryDirectory(prefix="astro-model-benchmark-") as tmp:
             elif self.path == "/state":
                 try:
                     configured_sandbox(library)
-                    self.reply(dump({"only":opts.only,"resume":bool(archives)}).encode())
+                    self.reply(dump({"only":opts.only,"resume":bool(archives),"instruction":opts.instruction,"baseline":bool(opts.baseline_draft)}).encode())
                 except Exception as e:
                     done.put(("error",f"Could not prepare isolated library ({type(e).__name__})"))
                     self.send_error(500)
@@ -125,6 +144,8 @@ with tempfile.TemporaryDirectory(prefix="astro-model-benchmark-") as tmp:
                         raise ValueError("Unsupported media type")
                 else:
                     (out/(name+".json")).write_text(dump(value))
+                if name == "result" and isinstance(value, dict) and isinstance(value.get("draft", {}).get("program"), str):
+                    (out/"model.js").write_text("export function buildModel(THREE) {\n" + value["draft"]["program"] + "\n}\n")
                 print(name,flush=True)
                 self.reply(b'{}')
                 if name in ("complete","error"):

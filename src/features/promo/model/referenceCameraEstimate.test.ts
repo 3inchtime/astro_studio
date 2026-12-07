@@ -32,6 +32,9 @@ it("asks for missing pose using the already prepared primary photo", async () =>
       imageSize: [832, 760],
     }),
     ["prepared.png"],
+    undefined,
+    undefined,
+    undefined,
   );
 });
 it("uses an existing pose or drawing direction without another inference", async () => {

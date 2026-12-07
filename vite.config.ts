@@ -10,6 +10,15 @@ export default defineConfig(async () => ({
   plugins: [tailwindcss(), react()],
 
   clearScreen: false,
+  worker: { format: "es" },
+  // Discover worker imports before the first model run to avoid a dev-server reload mid-generation.
+  optimizeDeps: {
+    include: [
+      "quickjs-emscripten-core",
+      "@jitl/quickjs-singlefile-browser-release-sync/ffi",
+      "@jitl/quickjs-singlefile-browser-release-sync/emscripten-module",
+    ],
+  },
   build: {
     rollupOptions: {
       output: {

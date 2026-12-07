@@ -8,7 +8,7 @@ import {
   restoreModelRevision,
   validateParts,
 } from "../../../src/features/promo/model/types";
-import { createRefinementRenderer } from "../../../src/features/promo/model/refinementRenderer";
+import { createProgramRenderer, createRefinementRenderer } from "../../../src/features/promo/model/refinementRenderer";
 import { exportModelBytes } from "../../../src/features/promo/model/exportModel";
 import cases from "./cases.json";
 
@@ -97,7 +97,9 @@ async function runCase(test, resume) {
         progress:archived?.progress ?? progress,
         referenceIds:subject.references.map(ref=>ref.id),
       });
-      const renderer = createRefinementRenderer(rev.draft);
+      const renderer = rev.draft.program
+        ? await createProgramRenderer(rev.draft)
+        : createRefinementRenderer(rev.draft);
       try {
         await report(prefix + "-views", await renderer.capture(rev.draft));
       } finally {

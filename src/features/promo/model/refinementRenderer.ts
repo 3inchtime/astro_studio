@@ -6,10 +6,12 @@ import {
   PMREMGenerator,
   Scene,
   WebGLRenderer,
+  type Object3D,
   type WebGLRenderTarget,
 } from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { buildGeometry, disposeObject, orientedModel } from "./buildScene";
+import { loadDraftGeometry } from "./draftGeometry";
 import { renderContactAtlas } from "./contactAtlas";
 import type { ContactCheck } from "./vehicleContacts";
 import { calibrate, orientedSize } from "./calibration";
@@ -29,6 +31,38 @@ export function createRefinementRenderer(
   reference?: ReferenceView,
   estimate?: ReferenceCameraEstimate,
 ) {
+  return createRenderer(
+    initial, buildGeometry(initial.parts),
+    draft => buildGeometry(draft.parts), reference, estimate,
+  );
+}
+
+export async function createProgramRenderer(
+  initial: ModelDraft,
+  reference?: ReferenceView,
+  estimate?: ReferenceCameraEstimate,
+  signal?: AbortSignal,
+) {
+  const load = (draft: ModelDraft) => loadDraftGeometry(draft, signal);
+  return createRenderer(initial, await load(initial), load, reference, estimate);
+}
+
+function prepare(draft: ModelDraft, geometry: Object3D) {
+  try {
+    return orientedModel(geometry, draft);
+  } catch (error) {
+    disposeObject(geometry);
+    throw error;
+  }
+}
+
+function createRenderer(
+  initial: ModelDraft,
+  geometry: Object3D,
+  load: (draft: ModelDraft) => Object3D | Promise<Object3D>,
+  reference?: ReferenceView,
+  estimate?: ReferenceCameraEstimate,
+) {
   const [width, height] = reference ? orientedSize(reference) : [384, 384];
   const scale = Math.min(1, 1024 / Math.max(width, height));
   const registeredScale =
@@ -38,26 +72,21 @@ export function createRefinementRenderer(
     !!reference &&
     hasConfirmedDirection(reference) &&
     reference.projection === "orthographic";
-  const prepare = (draft: ModelDraft) => {
-    const geometry = buildGeometry(draft.parts);
-    try {
-      return orientedModel(geometry, draft);
-    } catch (error) {
-      disposeObject(geometry);
-      throw error;
-    }
-  };
-  const { object: first, groundOffset } = prepare(initial);
+  const { object: first, groundOffset } = prepare(initial, geometry);
   const initialBounds = new Box3().setFromObject(first);
   const registrationY = orthographic ? 0 : groundOffset;
   first.position.y += registrationY;
   first.updateMatrixWorld(true);
-  let fixedCamera;
+  let fixedCamera: ReturnType<typeof fitDrawingCamera> | ReturnType<typeof fitPhotoCamera>;
+  let alternateCamera: ReturnType<typeof fitPhotoCamera>;
   let turntable: ReturnType<typeof fitPhotoCamera>[] | undefined;
   try {
     fixedCamera = orthographic
       ? fitDrawingCamera(first, reference, registeredScale)
       : fitPhotoCamera(first, width, height, estimate);
+    alternateCamera = fitPhotoCamera(first, width, height, {
+      azimuth: (estimate?.azimuth ?? 35) + 90, elevation: 18, bounds: [0.06, 0.06, 0.94, 0.94],
+    });
     if (!reference)
       turntable = [
         [35, 20],
@@ -104,45 +133,47 @@ export function createRefinementRenderer(
     dispose();
     throw error;
   }
-  return {
-    async capture(draft: ModelDraft): Promise<string> {
-      const { object } = prepare(draft);
-      object.position.y += registrationY;
-      scene.add(object);
-      try {
-        if (renderer.getContext().isContextLost()) throw new Error("webgl");
-        if (turntable) {
-          const sheet = document.createElement("canvas");
-          sheet.width = renderWidth * turntable.length;
-          sheet.height = renderHeight;
-          const ctx = sheet.getContext("2d");
-          if (!ctx) throw new Error("canvas");
-          turntable.forEach((cam, i) => {
-            renderer.render(scene, cam);
-            ctx.drawImage(
-              renderer.domElement,
-              i * renderWidth,
-              0,
-              renderWidth,
-              renderHeight,
-            );
-          });
-          return sheet.toDataURL("image/png");
-        }
-        renderer.render(scene, fixedCamera);
-        return renderer.domElement.toDataURL("image/png");
-      } finally {
-        scene.remove(object);
-        disposeObject(object);
+  async function capture(draft: ModelDraft, alternate = false): Promise<string> {
+    const { object } = prepare(draft, await load(draft));
+    object.position.y += registrationY;
+    scene.add(object);
+    try {
+      if (renderer.getContext().isContextLost()) throw new Error("webgl");
+      if (turntable && !alternate) {
+        const sheet = document.createElement("canvas");
+        sheet.width = renderWidth * turntable.length;
+        sheet.height = renderHeight;
+        const ctx = sheet.getContext("2d");
+        if (!ctx) throw new Error("canvas");
+        turntable.forEach((cam, i) => {
+          renderer.render(scene, cam);
+          ctx.drawImage(
+            renderer.domElement,
+            i * renderWidth,
+            0,
+            renderWidth,
+            renderHeight,
+          );
+        });
+        return sheet.toDataURL("image/png");
       }
-    },
+      renderer.render(scene, alternate ? alternateCamera : fixedCamera);
+      return renderer.domElement.toDataURL("image/png");
+    } finally {
+      scene.remove(object);
+      disposeObject(object);
+    }
+  }
+  return {
+    capture,
+    captureAlternate: (draft: ModelDraft) => capture(draft, true),
     async captureContacts(
       draft: ModelDraft,
       checks: readonly ContactCheck[],
     ): Promise<string> {
       if (renderer.getContext().isContextLost()) throw new Error("webgl");
       // Contact measurements share the pre-grounding frame across all revisions.
-      const { object } = prepare(draft);
+      const { object } = prepare(draft, await load(draft));
       scene.add(object);
       try {
         return renderContactAtlas(

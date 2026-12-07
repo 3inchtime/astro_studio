@@ -81,7 +81,7 @@ export default function ModelingPage() {
       </div> : editing ? (
         <div className="promo-production">
           <ModelDocumentEditor key={JSON.stringify([loadedDocumentId, variant.id])} documentId={loadedDocumentId}
-            session={session} variant={variant} servicePicker={<DesignServicePicker role="modeling" needsVision={!!content.promo?.model?.references.length}>
+            session={session} variant={variant} servicePicker={<DesignServicePicker role="modeling">
               <DesignSettingsLink href={"/settings?" + settings + "#llm-services"} className="promo-settings-link"
                 label={t("settings.llm.servicesHeading")} run={run} />
             </DesignServicePicker>} />

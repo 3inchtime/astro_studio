@@ -1,3 +1,4 @@
+import { MAX_THREE_PROGRAM_LENGTH } from "./threeProgramLimits";
 import { validSculptureRegistration, type SculptureRegistration } from "./sculptureRegistration";
 import { surfaceTriangleCount, type Hull } from "./surfaceHull";
 import { newLoft, validateLoft, type Loft } from "./loft";
@@ -120,6 +121,8 @@ export interface ArmrestReviewRecord {
   method: "measured" | "ai";
 }
 export interface ModelDraft {
+  /** Body of a synchronous factory receiving THREE and returning a Group. */
+  program?: string;
   sculpture?: SculptureRegistration;
   armrestReview?: ArmrestReviewRecord;
   parts: ModelPart[];
@@ -551,6 +554,10 @@ function validDraft(draft: ModelDraft, refs: ReferenceView[]) {
       !hasId(draft.source.name))
   )
     return false;
+  if (draft.program !== undefined && (
+    typeof draft.program !== "string" || !draft.program.trim() || draft.program.length > MAX_THREE_PROGRAM_LENGTH ||
+    draft.source || draft.sculpture || draft.parts?.length !== 0
+  )) return false;
   if (draft.sculpture !== undefined && !validSculptureRegistration(draft.sculpture)) return false;
   if (draft.armrestReview !== undefined) {
     const r = draft.armrestReview;

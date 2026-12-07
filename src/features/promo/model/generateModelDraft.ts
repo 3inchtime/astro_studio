@@ -1,3 +1,4 @@
+import { generateProgramDraft } from "./programGeneration";
 import { cancellable } from "./modelAbort";
 import {
   acceptProposedParts,
@@ -13,7 +14,7 @@ import {
 } from "./visualRefinement";
 import type { ModelDraft, PromoSubject } from "./types";
 
-interface Request {
+export interface ModelGenerationRequest {
   documentId: string;
   subject: PromoSubject;
   instruction: string;
@@ -26,7 +27,7 @@ interface Request {
 }
 
 /** One document edit at completion. Until then candidates and renders are transient. */
-export async function generateModelDraft(request: Request) {
+export async function generateModelDraft(request: ModelGenerationRequest) {
   const {
     documentId,
     subject,
@@ -37,6 +38,12 @@ export async function generateModelDraft(request: Request) {
     onDraft,
     onProgress,
   } = request;
+  if (
+    !subject.draft.source &&
+    (subject.draft.program ||
+      (!request.reviewOnly && (fresh || !subject.draft.parts.length)))
+  )
+    return generateProgramDraft(request);
   let primaryImagePath: string | undefined,
     camera: ReferenceCameraEstimate | undefined;
   const reference = subject.references[0];

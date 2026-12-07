@@ -45,3 +45,22 @@ it("waits for the new shooting view after approval and ignores the previous revi
   fireEvent.click(screen.getByRole("button", { name: "Review", exact: true }));
   expect(screen.getByRole("button", { name: "Open camera" })).toBeEnabled();
 });
+
+it("opens a saved program in the composer, confirms its source and enables the camera", async () => {
+  await i18n.changeLanguage("en");
+  const initial = createSubject();
+  const source = "const root = new THREE.Group(); return root;";
+  initial.draft = { ...initial.draft, parts: [], program: source };
+  let saved = initial;
+  function Studio() {
+    const [subject, setSubject] = useState(initial);
+    return <ModelStudio documentId="program" width={256} height={256} subject={subject}
+      onCapture={() => {}} onChange={next => { saved = next; setSubject(next); }} />;
+  }
+  render(<Studio />);
+  expect(screen.getByLabelText("Three.js source", { selector: "textarea" })).toHaveValue(source);
+  act(() => state.notify(true));
+  fireEvent.click(screen.getByRole("button", { name: "Confirm model" }));
+  expect(saved.revisions[0].draft.program).toBe(source);
+  expect(screen.getByRole("button", { name: "Open camera" })).toBeEnabled();
+});

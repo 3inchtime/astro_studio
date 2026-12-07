@@ -62,3 +62,17 @@ it("persists a verified armrest comparison in its revision and rejects a corrupt
   expect(confirmed.revisions[0].draft.armrestReview?.afterMm).toBe(560);
   expect(validStoredModel(s)).toBe(false);
 });
+
+it("preserves editable program source in revisions and rejects ambiguous mixed drafts", () => {
+  const subject = createSubject();
+  const parts = subject.draft.parts;
+  const code = "return new THREE.Group();";
+  subject.draft = { ...subject.draft, parts: [], program: code };
+  const confirmed = confirmDraft(subject);
+  expect(validStoredModel(JSON.parse(JSON.stringify(confirmed)))).toBe(true);
+  subject.draft.program = "changed after confirmation";
+  expect(confirmed.revisions[0].draft.program).toBe(code);
+  for (const overrides of [{ parts }, { program: " " }, { program: 42 }]) {
+    expect(validStoredModel({ ...subject, draft: { ...subject.draft, ...overrides } })).toBe(false);
+  }
+});
