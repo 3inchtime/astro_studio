@@ -2,9 +2,13 @@
   "canvas": "Canevas de nœuds",
   "add": "Ajouter un nœud",
   "types": {
-    "text": "Prompt",
+    "text": "Texte",
     "reference": "Image de référence",
-    "generate": "Générateur d’images"
+    "generate": "Générateur d’images",
+    "textToImage": "Texte en image",
+    "imageToImage": "Image en image",
+    "model": "Modèle 3D",
+    "canvas": "Canevas infini"
   },
   "promptPlaceholder": "Décrivez l’image à créer…",
   "pickImage": "Choisir une image",
@@ -41,13 +45,13 @@
   "loading": "Ouverture du canevas de nœuds…",
   "errors": {
     "missingNode": "Un des nœuds a été supprimé. Sélectionnez à nouveau les nœuds.",
-    "invalidTarget": "Reliez cette sortie à l’entrée d’un générateur d’images.",
+    "invalidTarget": "Ce nœud ne prend pas en charge cette entrée.",
     "self": "Choisissez un autre nœud pour établir la connexion.",
     "duplicate": "Ces nœuds sont déjà connectés.",
     "cycle": "Cette connexion formerait une boucle. Choisissez une autre entrée.",
-    "missingPrompt": "Connectez un nœud de prompt et décrivez l’image avant de la générer.",
-    "emptyPrompt": "Saisissez une description dans le nœud de texte connecté.",
-    "missingImage": "Choisissez une image de référence ou lancez d’abord le générateur connecté.",
+    "missingPrompt": "Connectez un nœud de texte et décrivez l’image avant de la générer.",
+    "emptyPrompt": "Saisissez une description avant de générer.",
+    "missingImage": "Ajoutez une référence ou publiez d’abord l’image connectée.",
     "unsupportedImages": "Choisissez un modèle qui accepte les images de référence ou déconnectez les entrées d’image.",
     "tooManyImages": "Ce modèle accepte moins d’images de référence. Déconnectez certaines entrées d’image et réessayez.",
     "desktopOnly": "Ouvrez l’application de bureau pour générer des images.",
@@ -56,8 +60,25 @@
     "generationFailed": "La génération de l’image a échoué.",
     "providerSetup": "Configurez un fournisseur d’images pour ce modèle dans les paramètres.",
     "uncertain": "Le résultat de la requête est inconnu. Consultez l’historique des générations. Une nouvelle tentative peut être facturée une seconde fois.",
-    "noImage": "La tâche s’est terminée sans renvoyer d’image."
+    "noImage": "La tâche s’est terminée sans renvoyer d’image.",
+    "unavailableModel": "Ce modèle est indisponible. Choisissez un modèle pour relancer la génération."
   },
   "detachRequest": "Arrêter le suivi de la requête",
-  "variation": "Créer une variante"
+  "variation": "Créer une variante",
+  "uploadModel": "Importer un modèle",
+  "openModel": "Aperçu du modèle",
+  "openCanvas": "Modifier le canevas",
+  "fixedView": "Cadrage fixe",
+  "changed": "Entrées modifiées · relancer la génération",
+  "selectResult": "Utiliser le résultat {{n}}",
+  "addImages": "Ajouter des images",
+  "showInput": "Afficher l’image {{n}}",
+  "connectedImage": "Image connectée",
+  "moveUp": "Monter l’image {{n}}",
+  "moveDown": "Descendre l’image {{n}}",
+  "removeInput": "Retirer l’image {{n}}",
+  "referenceOrigin": {
+    "generated": "Référence générée",
+    "capture": "Référence capturée"
+  }
 }

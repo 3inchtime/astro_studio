@@ -3,10 +3,10 @@ import { useReactFlow, useViewport } from "@xyflow/react";
 import { Scan, Minus, Plus, Undo2 } from "lucide-react";
 import type { RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import type { NodeKind } from "./graph";
+import { paletteKinds, type NodeKind } from "./graph";
 import { nodeIcons } from "./WorkflowCard";
 
-export const kinds: NodeKind[] = ["text", "reference", "generate"];
+export const kinds: NodeKind[] = [...paletteKinds];
 export const dragFormat = "application/x-astro-workflow-node";
 export const fitOptions = { padding: 0.12, maxZoom: 1 };
 

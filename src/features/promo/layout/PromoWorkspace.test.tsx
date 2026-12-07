@@ -318,3 +318,9 @@ it("reopens a collapsed inspector when editing text on the artboard", async () =
   expect(toggle).toHaveAttribute("aria-expanded", "true");
   expect(await screen.findByRole("textbox", { name: "Text", exact: true })).toHaveValue("Bench");
 });
+
+it("offers an imported model without exposing the AI reconstruction workflow", () => {
+  render(<Harness />);
+  expect(screen.getByRole("button", { name: "3D models" })).toBeEnabled();
+  expect(screen.queryByRole("button", { name: "Reference views or sketches" })).toBeNull();
+});

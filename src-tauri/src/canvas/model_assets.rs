@@ -1,4 +1,4 @@
-//! Self-contained GLB files remain separate from image sources and image decoders.
+//! Imported model files have their own managed storage.
 use super::promo::invalid;
 use crate::{
     canvas_assets::write_new_file, db::Database, error::AppError, storage::assets::ImageAsset,
@@ -134,6 +134,24 @@ pub(crate) fn validate(bytes: &[u8]) -> Result<(), AppError> {
     Ok(())
 }
 
+fn embedded_scene_image(value: &Value) -> bool {
+    match value {
+        Value::String(url) => [
+            "data:image/png;base64,",
+            "data:image/jpeg;base64,",
+            "data:image/webp;base64,",
+        ]
+        .iter()
+        .any(|prefix| {
+            url.get(..prefix.len())
+                .is_some_and(|s| s.eq_ignore_ascii_case(prefix))
+        }),
+        Value::Array(faces) => faces.iter().all(embedded_scene_image),
+        Value::Object(image) => image.get("data").is_some_and(Value::is_array),
+        _ => false,
+    }
+}
+
 #[derive(serde::Serialize)]
 pub(crate) struct ImportedModel {
     pub id: String,
@@ -149,11 +167,45 @@ pub(crate) fn import(db: &Database, root: &Path, source: &Path) -> Result<Import
         .into_owned();
     let file = fs::File::open(source)?;
     if file.metadata()?.len() > MAX_FILE as u64 {
-        return Err(invalid("GLB exceeds 64 MiB"));
+        return Err(invalid("modelTooLarge"));
     }
     let mut data = Vec::new();
     file.take(MAX_FILE as u64 + 1).read_to_end(&mut data)?;
-    validate(&data)?;
+    if data.len() > MAX_FILE {
+        return Err(invalid("modelTooLarge"));
+    }
+    let extension = if source
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("json"))
+    {
+        let scene: Value = serde_json::from_slice(&data).map_err(|_| invalid("invalidScene"))?;
+        if !scene["metadata"]["type"]
+            .as_str()
+            .is_some_and(|kind| kind.eq_ignore_ascii_case("object"))
+            || !scene["object"]["type"].is_string()
+        {
+            return Err(invalid("invalidScene"));
+        }
+        if !array(&scene, "images")
+            .map_err(|_| invalid("invalidScene"))?
+            .iter()
+            .all(|image| embedded_scene_image(&image["url"]))
+        {
+            return Err(invalid("externalAsset"));
+        }
+        "json"
+    } else {
+        validate(&data).map_err(|error| match error {
+            AppError::Validation { message }
+                if message.starts_with("Embed textures")
+                    || message.starts_with("Pack geometry") =>
+            {
+                invalid("externalAsset")
+            }
+            _ => invalid("invalidGlb"),
+        })?;
+        "glb"
+    };
     let dir = root.join("canvas/models");
     fs::create_dir_all(&dir)?;
     let canonical = dir.canonicalize()?;
@@ -161,7 +213,7 @@ pub(crate) fn import(db: &Database, root: &Path, source: &Path) -> Result<Import
         return Err(invalid("Model storage escapes library"));
     }
     let id = uuid::Uuid::new_v4().to_string();
-    let path = canonical.join(format!("{id}.glb"));
+    let path = canonical.join(format!("{id}.{extension}"));
     let file_path = path.to_string_lossy().into_owned();
     write_new_file(&path, &data)?;
     let insert = (|| -> Result<(), AppError> {
@@ -224,6 +276,33 @@ mod tests {
         }
         bytes
     }
+    #[test]
+    fn three_scene_import_copies_registered_json_and_rejects_external_images() {
+        use crate::canvas::test_support::{remove_temp_test_db, temp_test_db};
+        let (db, db_path) = temp_test_db("object-scene-import");
+        let root = db_path.with_extension("assets");
+        fs::create_dir_all(&root).unwrap();
+        let original = root.join("original.JSON");
+        let mut scene = serde_json::json!({
+            "metadata": {"type": "Object"}, "object": {"type": "Scene"}
+        });
+        fs::write(&original, scene.to_string()).unwrap();
+        let asset = import(&db, &root, &original).unwrap();
+        fs::remove_file(&original).unwrap();
+        let restored = resolve(&db, &root, asset.id).unwrap();
+        assert!(restored.file_path.ends_with(".json"));
+        assert_eq!(
+            fs::read_to_string(restored.file_path).unwrap(),
+            scene.to_string()
+        );
+        scene["images"] = serde_json::json!([{"url":"texture.png"}]);
+        fs::write(&original, scene.to_string()).unwrap();
+        assert!(import(&db, &root, &original).is_err());
+        fs::remove_dir_all(root).unwrap();
+        drop(db);
+        remove_temp_test_db(db_path);
+    }
+
     #[test]
     fn validates_before_publication() {
         let good = glb(

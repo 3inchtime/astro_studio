@@ -55,7 +55,7 @@ fn probe_target(model: &str, profile: &ModelProviderProfile) -> Result<(Method, 
     let generation =
         image_endpoint_url_for_model_settings(model, settings, ImageEndpointKind::Generate);
     validated_url(&generation)?;
-    if settings.mode == ENDPOINT_MODE_FULL_URL || is_seedream_model(model) {
+    if settings.mode == ENDPOINT_MODE_FULL_URL {
         return Ok((Method::HEAD, validated_url(&generation)?));
     }
     let entry = require_image_model(model)?;
@@ -508,8 +508,6 @@ mod safety_tests {
         let result = probe_profile(ENGINE_GPT_IMAGE_2, &profile, Duration::from_secs(1)).await;
         assert_eq!(result.transport.status, "failed");
         assert_eq!(result.authentication.status, "unverified");
-        let (method, _) = probe_target(ENGINE_SEEDREAM_FLASH, &profile).unwrap();
-        assert_eq!(method, Method::HEAD);
     }
     #[test]
     fn all_smoke_options_are_supported_without_saved_defaults() {
@@ -520,9 +518,6 @@ mod safety_tests {
             ENGINE_NANO_BANANA_2,
             ENGINE_NANO_BANANA_PRO,
             ENGINE_NANO_BANANA_21,
-            ENGINE_GROK,
-            ENGINE_SEEDREAM_PRO,
-            ENGINE_SEEDREAM_FLASH,
         ] {
             let profile = ModelProviderProfile {
                 id: "p".into(),

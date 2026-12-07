@@ -9,8 +9,6 @@ pub(crate) enum ImageProtocol {
     OpenaiImages,
     GeminiGenerateContent,
     GeminiInteractions,
-    XaiImages,
-    SeedreamImages,
 }
 
 #[derive(Deserialize)]

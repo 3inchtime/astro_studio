@@ -1684,3 +1684,7 @@ dialog::backdrop {
     width: clamp(32px, 10vw, 42px);
   }
 }
+
+.demo-project-switch { display: inline-flex; align-items: center; gap: 6px; color: var(--ink); }
+.demo-project-switch svg { width: 16px; height: 16px; }
+.demo-project-switch select { max-width: 35vw; border: 0; color: inherit; background: var(--panel); font: inherit; cursor: pointer; }

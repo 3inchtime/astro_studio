@@ -108,7 +108,7 @@ describe("generation request helpers", () => {
 
 it("preserves ratio and resolution across generation and reference-image retry requests", () => {
   const retry = request({
-    model: "grok-imagine-image-2.0",
+    model: "gemini-nano-banana-2.1",
     aspectRatio: "16:9",
     resolution: "2K",
     quality: "max",
@@ -117,14 +117,14 @@ it("preserves ratio and resolution across generation and reference-image retry r
     expect(params).toMatchObject({
       aspectRatio: "16:9",
       resolution: "2K",
-      quality: "auto",
+      outputFormat: "png",
     });
     expect(params).not.toHaveProperty("background");
-    expect(params).not.toHaveProperty("outputFormat");
+    expect(params).not.toHaveProperty("quality");
   }
   expect(
     buildGenerationParams(
-      request({ model: "doubao-seedream-5-0-pro-260628", imageCount: 4 }),
+      request({ model: "gemini-nano-banana-2.1", imageCount: 4 }),
     ),
   ).toMatchObject({ imageCount: 1 });
 });

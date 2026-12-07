@@ -1,5 +1,3 @@
-import { Settings } from "lucide-react";
-import { IconButton } from "../../components/common/IconButton";
 import type { Viewport } from "@xyflow/react";
 import { lazy, Suspense } from "react";
 import { useGenerationMode } from "./useGenerationMode";
@@ -247,8 +245,10 @@ export default function GenerationSession({ scope, activeProjectId, activeConver
       const target = projectId === undefined && conversationId === undefined
         ? scope : conversationDraftKey(projectId ?? null, conversationId ?? null);
       writeConversationDraft(target, handoff);
+      const requestedConversation = (location.state as { activateConversationId?: string } | null)?.activateConversationId;
       const canRestoreGlobalConversation = location.pathname === ROUTES.generate
-        && (projectId ?? "default") === "default" && !activeConversationId && !!conversationId;
+        && (projectId ?? "default") === "default" && !!conversationId && !requestedConversation
+        && (!activeConversationId || activeConversationId === conversationId);
       if (target === scope || canRestoreGlobalConversation) {
         saved = handoff;
         restoredIntentState.current = location.state;
@@ -855,6 +855,8 @@ export default function GenerationSession({ scope, activeProjectId, activeConver
   }, [markComposerDraftStarted]);
 
   const configuredProfile = providerQuery.data?.profiles.find(profile => profile.id === (recipeIdentity.providerProfileId ?? providerQuery.data?.active_provider_id));
+  const canReplaceMissingProfile = !!recipeIdentity.providerProfileId && !configuredProfile &&
+    providerQuery.data?.profiles.some(profile => profile.api_key_configured);
   const needsProviderSetup = !!providerSetup || (!!providerQuery.data && !configuredProfile?.api_key_configured) || providerQuery.isError;
   const draft: ProviderSettingsDraft = {
     request: currentRequest,
@@ -882,8 +884,15 @@ export default function GenerationSession({ scope, activeProjectId, activeConver
     navigate(`/settings?${query.toString()}`);
   }
 
+  const hasHistory = messages.length > 0 || promptAgentMessages.length > 0 || startPromptAgentSessionMutation.isPending || sendPromptAgentMessageMutation.isPending || acceptPromptAgentDraftMutation.isPending;
+  const blank = !hasHistory && editSources.length === 0;
+
   return (
-    <GenerationWorkbench mode={mode} onModeChange={selectMode} onOpenDesign={() => navigate(ROUTES.canvas + "?promo=layout")}>
+    <GenerationWorkbench mode={mode} onModeChange={selectMode} onOpenDesign={() => {
+      const search = new URLSearchParams({ promo: "layout" });
+      if (activeProjectId) search.set("project", activeProjectId);
+      navigate(ROUTES.canvas + "?" + search);
+    }}>
       {(parametersTarget, drawerOpen) => mode === "nodes" ? (
         <Suspense fallback={<p role="status" className="p-5 text-sm text-muted">{t("nodes.loading")}</p>}>
           <NodeWorkspace viewportRef={nodeViewport} scope={scope} activeProjectId={activeProjectId} activeConversationId={activeConversationId} />
@@ -894,12 +903,13 @@ export default function GenerationSession({ scope, activeProjectId, activeConver
           <div
             ref={scrollRef}
             onScroll={handleScroll}
+            hidden={blank}
             className="flex-1 min-h-0 overflow-y-auto"
           >
             <GenerationFeed
-              source={editSources[0]}
-              output={{ model: imageModel, size, aspectRatio, format: outputFormat, count: imageCount }}
-              onFocusPrompt={() => textareaRef.current?.focus()}
+              sources={editSources}
+              onRemoveSource={handleRemoveEditSource}
+              showSourceStrip={composerMode === "direct"}
               messages={messages}
               chatViewportHeight={chatViewportHeight}
               isPromptFavorited={(message) =>
@@ -936,18 +946,10 @@ export default function GenerationSession({ scope, activeProjectId, activeConver
               {recipeError}
             </p>
           )}
-          {needsProviderSetup && <div role="status" className="flex flex-wrap items-center justify-between gap-2 border-t border-border-subtle px-5 py-3 text-sm"><span className="text-muted">{t("generate.providerSetupRequired")}</span><IconButton
-            icon={Settings}
-            label={t("generate.configureProvider")}
-            disabled={
-              startPromptAgentSessionMutation.isPending ||
-              sendPromptAgentMessageMutation.isPending ||
-              acceptPromptAgentDraftMutation.isPending
-            }
-            onClick={openProviderSettings}
-            className="studio-control focus-ring min-h-9 rounded-lg px-3 py-2 text-xs font-medium"
-          /></div>}
           <GenerationComposer
+            blank={blank}
+            previewShowsSources={!hasHistory && composerMode === "direct"}
+            onConfigureProvider={needsProviderSetup ? openProviderSettings : undefined}
             parametersTarget={parametersTarget}
             interactionDisabled={drawerOpen}
             advancedOptions={advancedOptions}
@@ -1036,7 +1038,12 @@ export default function GenerationSession({ scope, activeProjectId, activeConver
               sendPromptAgentMessageMutation.isPending || acceptPromptAgentDraftMutation.isPending
             }
             providerName={configuredProfile?.name}
-            onReviewRecipe={recipeWarnings.length ? () => setReviewRestoredDraft(true) : undefined}
+            onReviewRecipe={recipeWarnings.length || canReplaceMissingProfile ? () => {
+              if (canReplaceMissingProfile && !recipeWarnings.includes("provider_missing")) {
+                setRecipeWarnings(current => [...current, "provider_missing"]);
+              }
+              setReviewRestoredDraft(true);
+            } : undefined}
             isGenerating={isGenerating}
           />
 

@@ -1,5 +1,4 @@
 import { invoke } from "@tauri-apps/api/core";
-import { flushCanvasSaves } from "../../lib/canvas/persistence";
 import type { GenerationSearchFilters, SearchResult, Folder, PromptFavorite } from "../../types";
 
 export async function createPromptFavorite(
@@ -89,7 +88,6 @@ export async function restoreGeneration(id: string): Promise<void> {
 }
 
 export async function permanentlyDeleteGeneration(id: string): Promise<void> {
-  await flushCanvasSaves();
   await invoke("permanently_delete_generation", { id });
 }
 

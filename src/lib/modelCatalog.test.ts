@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getImageModelCatalogEntry } from "./modelCatalog";
+import { IMAGE_MODEL_CATALOG, getImageModelCatalogEntry } from "./modelCatalog";
 
 describe("model catalog", () => {
   it("exposes common GPT Image 2 output sizes from the OpenAI API", () => {
@@ -43,19 +43,6 @@ it("separates new model capabilities instead of exposing OpenAI controls everywh
   expect(
     getImageModelCatalogEntry("gpt-image-2").parameterCapabilities.qualities,
   ).not.toContain("max");
-  const grok = getImageModelCatalogEntry("grok-imagine-image-2.0");
-  expect(grok.maxReferenceImages).toBe(5);
-  expect(grok.parameterCapabilities.qualities).toEqual([
-    "auto",
-    "low",
-    "medium",
-  ]);
-  expect(grok.parameterCapabilities.resolutions).toEqual(["1K", "2K"]);
-  const seedream = getImageModelCatalogEntry("doubao-seedream-5-0-pro-260628");
-  expect(seedream.connectionDefaults.editUrl).toBe(
-    seedream.connectionDefaults.generationUrl,
-  );
-  expect(seedream.parameterCapabilities.imageCounts).toEqual([1]);
   expect(
     getImageModelCatalogEntry("gemini-nano-banana-2.1").connectionDefaults
       .generationUrl,
@@ -94,13 +81,17 @@ it("resolves a manifest-only extension, its aliases and existing protocol preset
   const catalog = createImageCatalog(fixture);
   const entry = catalog.find("former-fixture-id");
   expect(entry).toBe(catalog.find("provider-fixture-model"));
-  expect(entry).toBe(catalog.find("fixture-seedream"));
-  expect(entry?.protocol).toBe("seedream-images");
+  expect(entry).toBe(catalog.find("fixture-interactions"));
+  expect(entry?.protocol).toBe("gemini-interactions");
   expect(entry?.parameterCapabilities.outputFormats).toEqual(["png", "jpeg"]);
-  expect(entry?.connectionDefaults.generationUrl).toBe("https://ark.cn-beijing.volces.com/api/v3/images/generations");
+  expect(entry?.connectionDefaults.generationUrl).toBe("https://generativelanguage.googleapis.com/v1beta/interactions");
 });
 
 it("resolves the same builtin aliases as the persisted provider profiles", () => {
   expect(getImageModelCatalogEntry("gemini-3-pro-image-preview").id).toBe("nano-banana-pro");
   expect(getImageModelCatalogEntry("gemini-2.5-flash-image").id).toBe("nano-banana");
+});
+
+it("offers only OpenAI and Google image models", () => {
+  expect(new Set(IMAGE_MODEL_CATALOG.map(model => model.provider))).toEqual(new Set(["openai", "google"]));
 });

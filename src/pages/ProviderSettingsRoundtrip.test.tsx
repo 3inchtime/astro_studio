@@ -27,8 +27,9 @@ vi.mock("../components/generate/RecoveryNotice", () => ({ default: () => null })
 vi.mock("../components/gallery/ExportStatus", () => ({ default: () => null }));
 vi.mock("../components/settings/BackupOperationStatus", () => ({ default: () => null }));
 vi.mock("../components/generate/GenerationComposer", () => ({
-  default: ({ prompt, onPromptChange, onGenerate }: { prompt: string; onPromptChange: (value: string) => void; onGenerate: () => void }) => <>
+  default: ({ prompt, onPromptChange, onGenerate, onConfigureProvider }: { onConfigureProvider?: () => void; prompt: string; onPromptChange: (value: string) => void; onGenerate: () => void }) => <>
     <input aria-label="Draft prompt" value={prompt} onChange={(event) => onPromptChange(event.target.value)} />
+    {onConfigureProvider && <button onClick={onConfigureProvider}>Configure provider</button>}
     <button onClick={onGenerate}>Submit draft</button>
   </>,
 }));

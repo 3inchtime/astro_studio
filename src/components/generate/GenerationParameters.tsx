@@ -125,8 +125,6 @@ export default function GenerationParameters({
       {
         google: "Google",
         openai: "OpenAI",
-        xai: "xAI",
-        volcengine: "Volcengine",
       } as Record<string, string>
     )[modelCatalogEntry.provider] ?? modelCatalogEntry.provider);
   const modelModule = (

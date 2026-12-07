@@ -12,9 +12,9 @@ export async function runGenerationBatch(
   kind: CollectionAction,
   operation: (id: string) => Promise<void>,
   checkpoint: Set<string>,
-): Promise<{ succeeded: string[]; failed: string[] }> {
+): Promise<{ succeeded: string[]; failed: Map<string, unknown> }> {
   const succeeded: string[] = [];
-  const failed: string[] = [];
+  const failed = new Map<string, unknown>();
   for (const row of rows) {
     try {
       const ids = kind === "favorite" ? row.images.map(image => image.id) : [row.generation.id];
@@ -24,8 +24,8 @@ export async function runGenerationBatch(
         checkpoint.add(id);
       }
       succeeded.push(row.generation.id);
-    } catch {
-      failed.push(row.generation.id);
+    } catch (error) {
+      failed.set(row.generation.id, error);
     }
   }
   return { succeeded, failed };

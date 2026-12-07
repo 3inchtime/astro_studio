@@ -507,7 +507,7 @@ impl GptImageEngine {
         self.read_attempt_response(response, options).await
     }
 
-    async fn request_native_images(
+    async fn request_interaction_images(
         &self,
         model: ImageModelSpec<'_>,
         api_key: &str,
@@ -520,11 +520,7 @@ impl GptImageEngine {
             .map_err(|_| EngineCallError::request_rejected())?;
         let body = crate::image_engines::native::build_request(model, prompt, sources, options);
         let request = self.client.post(endpoint_url).json(&body);
-        let request = if model.profile.protocol == ImageProtocol::GeminiInteractions {
-            request.header("x-goog-api-key", api_key)
-        } else {
-            request.bearer_auth(api_key)
-        };
+        let request = request.header("x-goog-api-key", api_key);
         let response = request
             .send()
             .await
@@ -772,11 +768,9 @@ impl GptImageEngine {
                     .request_gemini_images(model, api_key, endpoint, prompt, sources, options)
                     .await
             }
-            ImageProtocol::GeminiInteractions
-            | ImageProtocol::XaiImages
-            | ImageProtocol::SeedreamImages => {
+            ImageProtocol::GeminiInteractions => {
                 return self
-                    .request_native_images(model, api_key, endpoint, prompt, sources, options)
+                    .request_interaction_images(model, api_key, endpoint, prompt, sources, options)
                     .await
             }
             ImageProtocol::OpenaiImages => {}
@@ -1496,7 +1490,7 @@ mod tests {
             .extend(extension.as_object().unwrap().clone());
         let catalog = ModelCatalog::parse(&manifest.to_string()).unwrap();
         let model = catalog.image_model("former-fixture-id").unwrap();
-        assert_eq!(model.id, "fixture-seedream");
+        assert_eq!(model.id, "fixture-interactions");
         let mut options = test_options(1);
         options.output_format = "webp".into();
         assert!(crate::model_registry::validate_model_options(model, &options, 1).is_err());
@@ -1527,8 +1521,7 @@ mod tests {
             .unwrap();
         let body = server.await.unwrap();
         assert_eq!(body["model"], "provider-fixture-model");
-        assert_eq!(body["size"], "2K");
-        assert_eq!(body["output_format"], "jpeg");
+        assert_eq!(body["response_format"]["mime_type"], "image/jpeg");
     }
 
     #[tokio::test]
@@ -1537,9 +1530,6 @@ mod tests {
         for model in [
             ENGINE_GPT_IMAGE_FLARE,
             ENGINE_GPT_IMAGE_SUNBURST,
-            ENGINE_GROK,
-            ENGINE_SEEDREAM_PRO,
-            ENGINE_SEEDREAM_FLASH,
             ENGINE_NANO_BANANA_21,
         ] {
             for editing in [false, true] {
@@ -1561,10 +1551,6 @@ mod tests {
                 let mut options = test_options(1);
                 if !model.starts_with("gpt-image") {
                     options.resolution = Some("2K".to_string());
-                }
-                if model == ENGINE_GROK {
-                    options.output_format = "jpeg".to_string();
-                    options.aspect_ratio = Some("16:9".to_string());
                 }
                 let url = format!("http://{address}/custom-endpoint");
                 let result = if editing {
@@ -1602,25 +1588,11 @@ mod tests {
                     let json: Value = serde_json::from_str(payload).unwrap();
                     assert_eq!(json["model"], model);
                     assert!(json.get("input_fidelity").is_none());
-                    if model == ENGINE_NANO_BANANA_21 {
-                        assert_eq!(json["response_format"]["image_size"], "2K");
-                        assert_eq!(
-                            json["input"].as_array().unwrap().len(),
-                            if editing { 3 } else { 1 }
-                        );
-                    } else if model == ENGINE_GROK {
-                        assert_eq!(json["resolution"], "2k");
-                        assert_eq!(json["aspect_ratio"], "16:9");
-                        if editing {
-                            assert_eq!(json["images"].as_array().unwrap().len(), 2);
-                        }
-                    } else {
-                        assert!(json.get("n").is_none());
-                        assert_eq!(json["size"], "2K");
-                        if editing {
-                            assert_eq!(json["image"].as_array().unwrap().len(), 2);
-                        }
-                    }
+                    assert_eq!(json["response_format"]["image_size"], "2K");
+                    assert_eq!(
+                        json["input"].as_array().unwrap().len(),
+                        if editing { 3 } else { 1 }
+                    );
                 }
                 // The mock server has closed: decoding a saved response must be entirely local.
                 for _ in 0..2 {

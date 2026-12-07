@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { useState } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import NodeCanvas from "./NodeCanvas";
-import { makeNode, type WorkflowGraph } from "./graph";
+import { inputSignature, makeNode, resolveInputs, type WorkflowGraph } from "./graph";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string, args?: Record<string, string>) => args?.name ? key + "/" + args.name : key }),
@@ -75,16 +75,80 @@ describe("node canvas", () => {
 
   it("starts a variation from a result with an editable prompt and a connected generator", () => {
     const { getGraph, target } = renderCanvas(false, "/output.png");
-    fireEvent.click(screen.getByLabelText("nodes.variation"));
-    const [prompt, generator] = getGraph().nodes.slice(2);
+    fireEvent.click(screen.getByText("nodes.variation"));
+    const [prompt, generator] = getGraph().nodes.slice(-2);
     expect(prompt).toMatchObject({ kind: "text", text: "" });
     expect(generator).toMatchObject({ kind: "generate", model: target.model });
-    expect(getGraph().edges).toEqual([{ source: target.id, target: generator.id }, { source: prompt.id, target: generator.id }]);
+    expect(getGraph().edges).toContainEqual({ source: prompt.id, target: generator.id });
+    expect(getGraph().edges).toContainEqual({ source: target.id, target: generator.id });
   });
 
-  it("adds a reference image node from the palette", () => {
+  it("continues from generated reference images in the order displayed on their card", () => {
+    const source = makeNode("generate", 0, 0);
+    const reference = { ...makeNode("reference", 380, 0), snapshotSourceId: source.id, snapshotRequestId: "job",
+      localImages: [{ id: "a", path: "/a.png" }, { id: "b", path: "/b.png" }] };
+    let current: WorkflowGraph = { version: 1, nodes: [source, reference], edges: [{ source: source.id, target: reference.id }] };
+    function Harness() {
+      const [graph, setGraph] = useState(current);
+      return <NodeCanvas graph={graph} busyIds={new Set()} onChange={next => { current = next; setGraph(next); }}
+        onPick={vi.fn()} onRun={vi.fn()} />;
+    }
+    const { container } = render(<Harness />);
+    expect(screen.getByText("nodes.referenceOrigin.generated")).toBeInTheDocument();
+    fireEvent.click(screen.getAllByLabelText("nodes.moveUp")[1]);
+    fireEvent.click(screen.getByText("nodes.variation"));
+    const [prompt, generator] = current.nodes.slice(-2);
+    const editor = container.querySelector<HTMLTextAreaElement>(`[data-id="${prompt.id}"] textarea`)!;
+    fireEvent.change(editor, { target: { value: "Change the lighting" } });
+    expect(resolveInputs(current, generator.id)).toEqual({ prompt: "Change the lighting", paths: ["/b.png", "/a.png"] });
+  });
+
+  it("publishes the selected result, marks dependent images stale, and reorders connected and imported images without running", () => {
+    const source = { ...makeNode("textToImage", 0, 0), resultPath: "/a", results: ["/a", "/b"] };
+    const edit = { ...makeNode("imageToImage", 400, 0), resultPath: "/previous", text: "compose",
+      localImages: [{ id: "local", path: "/local" }] };
+    let current: WorkflowGraph = { version: 1, nodes: [source, edit], edges: [{ source: source.id, target: edit.id }] };
+    current.nodes[1].resultInputs = inputSignature(edit, resolveInputs(current, edit.id));
+    const run = vi.fn();
+    function Harness() {
+      const [graph, setGraph] = useState(current);
+      return <NodeCanvas graph={graph} busyIds={new Set()} onChange={next => { current = next; setGraph(next); }} onPick={vi.fn()} onRun={run} />;
+    }
+    const { container } = render(<Harness />);
+    expect(screen.queryByText("nodes.changed")).toBeNull();
+    fireEvent.click(container.querySelectorAll<HTMLButtonElement>(".workflow-output-options button")[1]);
+    expect(current.nodes[0].resultPath).toBe("/b");
+    expect(screen.getByText("nodes.changed")).toBeInTheDocument();
+    fireEvent.click(screen.getAllByLabelText("nodes.moveUp")[1]);
+    expect(resolveInputs(current, edit.id).paths).toEqual(["/local", "/b"]);
+    expect(current.nodes[1].resultPath).toBe("/previous");
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it("places model, canvas and edit cards side by side so publishing a taller preview cannot cover its neighbor", () => {
+    const starter = { ...makeNode("textToImage", -180, 75) };
+    let current: WorkflowGraph = { version: 1, nodes: [starter], edges: [] };
+    function Harness() {
+      const [graph, setGraph] = useState(current);
+      return <NodeCanvas graph={graph} busyIds={new Set()} onChange={next => { current = next; setGraph(next); }} onPick={vi.fn()} onRun={vi.fn()} />;
+    }
+    render(<Harness />);
+    const palette = within(screen.getByRole("group", { name: "nodes.add" }));
+    for (const kind of ["model", "canvas", "generate"]) fireEvent.click(palette.getByRole("button", { name: "nodes.types." + kind }));
+    expect(current.nodes[0]).toEqual(starter);
+    for (let i = 1; i < current.nodes.length; i++) {
+      const previous = current.nodes[i - 1];
+      const width = previous.kind === "textToImage" ? 294 : 272;
+      expect(current.nodes[i].y).toBe(starter.y);
+      expect(current.nodes[i].x - previous.x).toBeGreaterThanOrEqual(width + 32);
+    }
+  });
+
+  it("adds the five production node types from the palette", () => {
     const { getGraph } = renderCanvas();
-    fireEvent.click(within(screen.getByRole("group", { name: "nodes.add" })).getByRole("button", { name: "nodes.types.reference" }));
-    expect(getGraph().nodes.map(node => node.kind)).toEqual(["text", "generate", "reference"]);
+    for (const kind of ["text", "reference", "generate", "model", "canvas"]) {
+      fireEvent.click(within(screen.getByRole("group", { name: "nodes.add" })).getByRole("button", { name: "nodes.types." + kind }));
+    }
+    expect(getGraph().nodes.slice(2).map(node => node.kind)).toEqual(["text", "reference", "generate", "model", "canvas"]);
   });
 });

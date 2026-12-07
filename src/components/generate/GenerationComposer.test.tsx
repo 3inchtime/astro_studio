@@ -90,16 +90,16 @@ describe("GenerationComposer workbench", () => {
   it("identifies the selected model provider accurately", () => {
     const { rerender } = render(
       <GenerationComposer
-        {...props({ imageModel: "grok-imagine-image-2.0" })}
+        {...props({ imageModel: "gpt-image-2" })}
       />,
     );
-    expect(screen.getByText("xAI")).toBeInTheDocument();
+    expect(screen.getByText("OpenAI")).toBeInTheDocument();
     rerender(
       <GenerationComposer
-        {...props({ imageModel: "doubao-seedream-5-0-pro-260628" })}
+        {...props({ imageModel: "nano-banana" })}
       />,
     );
-    expect(screen.getByText("Volcengine")).toBeInTheDocument();
+    expect(screen.getByText("Google")).toBeInTheDocument();
   });
 
   it("keeps common controls visible and secondary controls in an advanced disclosure", () => {

@@ -8,8 +8,10 @@ import { useEffect, useRef, useState, type DragEvent, type RefObject } from "rea
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useDialogFocus } from "../../hooks/useDialogFocus";
-import { connectNodes, GraphError, makeNode, type NodeKind, type WorkflowGraph, type WorkflowNode } from "./graph";
-import WorkflowCard, { WorkflowImage, type CardNode, type Port } from "./WorkflowCard";
+import { connectedImageSource, connectNodes, GraphError, inputSignature, isGenerator, makeNode, orderedImages, resolveInputs, type NodeKind, type WorkflowGraph, type WorkflowNode } from "./graph";
+import { continueIteration } from "./graphComposition";
+import WorkflowImage from "./WorkflowImage";
+import WorkflowCard, { type CardNode, type Port } from "./WorkflowCard";
 import NodeToolbar, { dragFormat, fitOptions, kinds } from "./NodeToolbar";
 import "@xyflow/react/dist/style.css";
 import "./nodes.css";
@@ -19,6 +21,7 @@ type Props = {
   inputErrors?: ReadonlyMap<string, string>;
   graph: WorkflowGraph;
   onChange: (graph: WorkflowGraph) => boolean | void;
+  onEditFrame?: (node: WorkflowNode) => void;
   onRun: (id: string) => void;
   onPick: (id: string) => void;
   onDetach?: (id: string) => void;
@@ -29,7 +32,7 @@ type Layout = Pick<CardNode, "measured" | "selected"> & { position?: XYPosition 
 const nodeTypes = { workflow: WorkflowCard };
 const edgeId = (edge: Pick<Edge, "source" | "target">) => JSON.stringify([edge.source, edge.target]);
 
-function Canvas({ viewportRef, inputErrors, graph, onChange, onRun, onPick, onDetach, busyIds }: Props) {
+function Canvas({ viewportRef, inputErrors, graph, onChange, onRun, onPick, onEditFrame, onDetach, busyIds }: Props) {
   const { t } = useTranslation();
   const { screenToFlowPosition, getZoom, setCenter, fitView } = useReactFlow();
   const [initialViewport] = useState(() => viewportRef?.current ?? undefined);
@@ -121,7 +124,16 @@ function Canvas({ viewportRef, inputErrors, graph, onChange, onRun, onPick, onDe
     setPending(null);
     if (busyIds.has(source) || busyIds.has(target)) return;
     try {
-      if (!commit(connectNodes(current.current, source, target))) return;
+      const previous = current.current;
+      const next = connectNodes(previous, source, target);
+      const destination = previous.nodes.find(node => node.id === target);
+      if (destination?.kind === "imageToImage" || destination?.kind === "reference") {
+        const existing = orderedImages(previous, destination).map(image => image.id);
+        const existingIds = new Set(existing);
+        const added = orderedImages(next, destination).map(image => image.id).filter(id => !existingIds.has(id));
+        next.nodes = next.nodes.map(node => node === destination ? { ...node, inputOrder: [...existing, ...added] } : node);
+      }
+      if (!commit(next)) return;
       setRemoved(null);
       setNotice("");
     } catch (error) {
@@ -139,16 +151,19 @@ function Canvas({ viewportRef, inputErrors, graph, onChange, onRun, onPick, onDe
     connect(port.type === "source" ? { source: port.id, target: pending.id } : { source: pending.id, target: port.id });
   }
 
-  function openSpace(x: number, y: number, occupied: WorkflowNode[]) {
-    // Sorting lets each collision move the candidate below a card in a single pass.
-    for (const node of [...occupied].sort((a, b) => a.y - b.y)) {
-      const width = layout[node.id]?.measured?.width ?? 294;
-      const height = layout[node.id]?.measured?.height ?? (node.kind === "text" ? 210 : 360);
-      if (x < node.x + width + 24 && x + 318 > node.x && y < node.y + height + 24 && y + 384 > node.y) {
-        y = node.y + height + 32;
-      }
+  // Frame previews and ordered references can grow vertically after publication.
+  // Reserve a column by width so these edits never push a card over its neighbor.
+  function placeBeside(anchor: WorkflowNode, occupied: WorkflowNode[], kind: NodeKind): XYPosition {
+    const gap = 48;
+    const defaultWidth = (kind: NodeKind) => isGenerator(kind) ? 294 : 272;
+    const widthOf = (node: WorkflowNode) => layout[node.id]?.measured?.width || defaultWidth(node.kind);
+    let x = anchor.x + widthOf(anchor) + gap;
+    const width = defaultWidth(kind);
+    for (const node of [...occupied].sort((a, b) => a.x - b.x)) {
+      if (x + width + gap <= node.x) break;
+      x = Math.max(x, node.x + widthOf(node) + gap);
     }
-    return { x, y };
+    return { x, y: anchor.y };
   }
 
   useEffect(() => {
@@ -168,15 +183,10 @@ function Canvas({ viewportRef, inputErrors, graph, onChange, onRun, onPick, onDe
   function variation(id: string) {
     const next = current.current;
     const source = next.nodes.find(node => node.id === id);
-    if (!source || busyIds.has(id) || !(source.kind === "reference" ? source.path : source.resultPath)) return;
-    const promptPosition = openSpace(source.x, source.y + (layout[id]?.measured?.height ?? 360) + 32, next.nodes);
-    const prompt = makeNode("text", promptPosition.x, promptPosition.y);
-    const generatorPosition = openSpace(source.x + (layout[id]?.measured?.width ?? 294) + 85,
-      (source.y + prompt.y) / 2, [...next.nodes, prompt]);
-    const generator = makeNode("generate", generatorPosition.x, generatorPosition.y);
-    if (source.kind === "generate") generator.model = source.model;
-    const branch = { ...next, nodes: [...next.nodes, prompt, generator] };
-    if (!commit(connectNodes(connectNodes(branch, source.id, generator.id), prompt.id, generator.id))) return;
+    if (!source || busyIds.has(id)) return;
+    const branch = continueIteration(next, source.id);
+    const prompt = branch.nodes[branch.nodes.length - 2];
+    if (!prompt || branch === next || !commit(branch)) return;
     setRemoved(null);
     selectNewNode(prompt);
     void setCenter(prompt.x + 136, prompt.y + 105, { zoom: Math.max(getZoom(), 0.75) });
@@ -196,7 +206,8 @@ function Canvas({ viewportRef, inputErrors, graph, onChange, onRun, onPick, onDe
     if (!rect) return;
     const next = current.current;
     const center = screenToFlowPosition({ x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
-    const position = point ?? openSpace(center.x - 136, center.y - 96, next.nodes);
+    const anchor = next.nodes[next.nodes.length - 1];
+    const position = point ?? (anchor ? placeBeside(anchor, next.nodes, kind) : { x: center.x - 136, y: center.y - 96 });
     const node = makeNode(kind, position.x, position.y);
     if (!commit({ ...next, nodes: [...next.nodes, node] })) return;
     setRemoved(null);
@@ -240,10 +251,32 @@ function Canvas({ viewportRef, inputErrors, graph, onChange, onRun, onPick, onDe
     }
   }
 
+  function removeInput(node: WorkflowNode, id: string) {
+    const source = connectedImageSource(current.current, node.id, id);
+    if (source) {
+      disconnect(edgeId({ source, target: node.id }));
+    } else {
+      update(node.id, { path: id === "local:legacy" ? "" : node.path,
+        localImages: node.localImages?.filter(input => "local:" + input.id !== id),
+        inputOrder: node.inputOrder?.filter(key => key !== id) });
+    }
+  }
+
+  function inputsChanged(node: WorkflowNode) {
+    if (!node.resultInputs || !node.resultPath || !isGenerator(node.kind)) return false;
+    try { return node.resultInputs !== inputSignature(node, resolveInputs(graph, node.id)); }
+    catch (error) { if (error instanceof GraphError) return true; throw error; }
+  }
+
+  const publishedSources = new Set(graph.nodes.map(node => node.snapshotSourceId).filter(Boolean));
   const nodes: CardNode[] = graph.nodes.map(node => ({
     id: node.id, type: "workflow", ...layout[node.id], position: layout[node.id]?.position ?? { x: node.x, y: node.y },
     ariaLabel: t(`nodes.types.${node.kind}`), dragHandle: ".workflow-card-header", draggable: !busyIds.has(node.id),
-    data: { node, inputError: inputErrors?.get(node.id), busy: busyIds.has(node.id), removable: !protectedNodes.has(node.id), pending, update, remove,
+    data: { node, published: publishedSources.has(node.id),
+      referenceOrigin: node.kind === "reference" && node.snapshotSourceId
+        ? (node.snapshotRequestId ? "generated" : "capture") : undefined,
+      inputsChanged: inputsChanged(node), imageInputs: orderedImages(graph, node),
+      removeInput, editFrame: onEditFrame, inputError: inputErrors?.get(node.id), busy: busyIds.has(node.id), removable: !protectedNodes.has(node.id), pending, update, remove,
       port: selectPort, run: onRun, pick: onPick, preview: setPreview, variation, detach: onDetach },
   }));
   const titles = new Map(nodes.map(node => [node.id, node.ariaLabel]));

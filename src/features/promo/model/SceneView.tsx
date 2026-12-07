@@ -82,6 +82,7 @@ export interface SceneApi {
   ) => { camera: CameraRecipe; rgbaPng: string; rgbPng: string };
 }
 interface Props {
+  freeViewport?: boolean;
   draft: ModelDraft;
   width: number;
   height: number;
@@ -97,9 +98,9 @@ interface Props {
   saved?: CameraRecipe;
   poseKey: number;
   markers?: Vec2[];
-  marking: boolean;
-  onMark: (point: Vec2) => void;
-  onSelect: (id: string) => void;
+  marking?: boolean;
+  onMark?: (point: Vec2) => void;
+  onSelect?: (id: string) => void;
   onMove: () => void;
   onError: (error: string) => void;
   viewIdentity?: object;
@@ -176,7 +177,7 @@ export const SceneView = forwardRef<SceneApi, Props>(
     const [version, setVersion] = useState(0);
     const sourceSize = props.review
       ? orientedSize(props.review)
-      : [props.width, props.height];
+      : props.freeViewport ? [size.width, size.height] : [props.width, props.height];
     const fit = Math.min(
       size.width / sourceSize[0],
       size.height / sourceSize[1],
@@ -252,9 +253,10 @@ export const SceneView = forwardRef<SceneApi, Props>(
         const p = latest.current;
         if (p.marking && p.review) {
           const [w, h] = orientedSize(p.review);
-          p.onMark([x * w, y * h]);
+          p.onMark?.([x * w, y * h]);
           return;
         }
+        if (!p.onSelect) return;
         const ray = new Raycaster();
         ray.setFromCamera(new Vector2(x * 2 - 1, 1 - y * 2), e.camera);
         const hit = ray.intersectObjects(e.root.children, true)[0];
@@ -455,10 +457,10 @@ export const SceneView = forwardRef<SceneApi, Props>(
       lightSettings(e, props.light);
       e.renderer.setClearColor(
         props.saved?.background ?? "#e5e3df",
-        props.review || !hasDraftGeometry(props.draft) ? 0 : 1,
+        props.freeViewport || props.review || !hasDraftGeometry(props.draft) ? 0 : 1,
       );
       draw(e);
-    }, [width, height, props.light, props.review, props.saved, props.draft, version]);
+    }, [width, height, props.light, props.review, props.saved, props.draft, props.freeViewport, version]);
     useImperativeHandle(
       ref,
       () => ({

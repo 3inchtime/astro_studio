@@ -1,8 +1,9 @@
+import { legacyGraph } from "./legacyGraph.fixture";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { conversationDraftKey } from "../../lib/providerSettingsDraft";
-import { initialGraph, loadGraph, makeNode, saveGraph, type WorkflowGraph } from "./graph";
+import { isGenerator, loadGraph, makeNode, orderedImages, saveGraph, type WorkflowGraph } from "./graph";
 import NodeWorkspace from "./NodeWorkspace";
 
 const api = vi.hoisted(() => ({
@@ -21,10 +22,10 @@ vi.mock("./NodeCanvas", () => ({
   }) => <>
     <output>{JSON.stringify(graph)}</output>
     {[...inputErrors].map(([id, message]) => <p key={id} role="alert">{message}</p>)}
-    {graph.nodes.filter(n => n.kind === "reference").map(n => <button key={n.id} onClick={() => onPick(n.id)}>pick</button>)}
+    {graph.nodes.filter(n => n.kind === "reference" || n.kind === "imageToImage").map(n => <button key={n.id} onClick={() => onPick(n.id)}>pick</button>)}
     {graph.nodes.filter(n => n.error && n.clientRequestId).map(n => <button key={n.id} onClick={() => onDetach(n.id)}>detach</button>)}
     <button onClick={() => onChange({ ...graph, nodes: graph.nodes.map(n => n.kind === "text" ? { ...n, text: "later edit" } : n) })}>edit</button>
-    {graph.nodes.filter(n => n.kind === "generate").map(n =>
+    {graph.nodes.filter(n => isGenerator(n.kind)).map(n =>
       <button key={n.id} data-busy={busyIds.has(n.id)} onClick={() => onRun(n.id)}>{n.id}</button>)}
   </>,
 }));
@@ -38,7 +39,7 @@ function mount(conversation: string | null, project: string | null = "project", 
 }
 
 function seed(conversation: string | null, withRef = false) {
-  const graph = initialGraph();
+  const graph = legacyGraph();
   graph.nodes[0].text = "a lighthouse";
   const generator = graph.nodes[1];
   if (withRef) {
@@ -71,6 +72,61 @@ describe("node workspace generation", () => {
     api.onGenerationJob.mockResolvedValue(() => {});
     api.getGenerationJob.mockImplementation(() => new Promise(() => {}));
     recipe.mockResolvedValue(null);
+  });
+
+  it("imports all selected images and submits the ordered frame and local references", async () => {
+    const scope = conversationDraftKey("project", "accepted");
+    const model = { ...makeNode("model", 0, 0), resultPath: "/assets/view.png" };
+    const reference = makeNode("reference", 340, 0);
+    const prompt = { ...makeNode("text", 340, 400), text: "combine" };
+    const edit = { ...makeNode("generate", 680, 0), imageCount: 2 };
+    const graph: WorkflowGraph = { version: 1, nodes: [model, reference, prompt, edit], edges: [
+      { source: model.id, target: reference.id }, { source: reference.id, target: edit.id }, { source: prompt.id, target: edit.id },
+    ] };
+    saveGraph(scope, graph);
+    api.pickSourceImages.mockResolvedValue(["a.jpg", "b.jpg"]);
+    api.importCanvasAsset.mockImplementation(async (name: string) => ({ file_path: "/assets/" + name }));
+    const view = mount("accepted");
+    fireEvent.click(screen.getByText("pick"));
+    await waitFor(() => expect(loadGraph(scope).nodes[1].localImages).toHaveLength(2));
+    view.unmount();
+    const restored = loadGraph(scope);
+    const [a, b] = restored.nodes[1].localImages!;
+    restored.nodes[1].inputOrder = ["local:" + b.id, "node:" + model.id, "local:" + a.id];
+    saveGraph(scope, restored);
+    api.enqueueGeneration.mockImplementation(() => new Promise(() => {}));
+    mount("accepted");
+    fireEvent.click(screen.getByText(edit.id));
+    expect(api.enqueueGeneration).toHaveBeenCalledWith(expect.objectContaining({
+      imageCount: 2, prompt: "combine", sourceImagePaths: ["/assets/b.jpg", "/assets/view.png", "/assets/a.jpg"],
+    }));
+  });
+
+  it("appends a multi-image upload to a reference and submits all images in reference order", async () => {
+    const { scope, id } = seed("accepted", true);
+    api.pickSourceImages.mockResolvedValue(["a.png", "b.png"]);
+    api.importCanvasAsset.mockImplementation(async (path: string) => ({ file_path: "/managed/" + path }));
+    api.enqueueGeneration.mockImplementation(() => new Promise(() => {}));
+    mount("accepted");
+    fireEvent.click(screen.getByText("pick"));
+    await waitFor(() => expect(loadGraph(scope).nodes[2].localImages).toHaveLength(3));
+    fireEvent.click(screen.getByText(id));
+    expect(api.enqueueGeneration).toHaveBeenCalledWith(expect.objectContaining({
+      prompt: "a lighthouse", sourceImagePaths: ["/tmp/source.png", "/managed/a.png", "/managed/b.png"],
+    }));
+  });
+
+  it("keeps every completed output for selection and ties its inputs to the submitted request", async () => {
+    const scope = conversationDraftKey("project", "accepted");
+    const node = { ...makeNode("textToImage", 0, 0), text: "product", clientRequestId: "client", jobId: "job", submittedInputs: "hash-at-dispatch" };
+    saveGraph(scope, { version: 1, nodes: [node], edges: [] });
+    api.getGenerationJob.mockResolvedValue(completed("client"));
+    api.waitGenerationResult.mockResolvedValue({ images: [{ file_path: "/first.png" }, { file_path: "/second.png" }] });
+    mount("accepted");
+    await waitFor(() => expect(loadGraph(scope).nodes[0]).toMatchObject({
+      results: ["/first.png", "/second.png"], resultPath: "/first.png", resultInputs: "hash-at-dispatch",
+    }));
+    expect(api.enqueueGeneration).not.toHaveBeenCalled();
   });
 
   it("records one request before submitting an edit and moves intervening edits into the first acknowledged project chat", async () => {
@@ -125,7 +181,7 @@ describe("node workspace generation", () => {
     fireEvent.click(screen.getByText(id));
     first.unmount();
     const destination = conversationDraftKey("project", "accepted");
-    const edited = initialGraph();
+    const edited = legacyGraph();
     edited.nodes[0].text = "existing destination prompt";
     // A shared node may also have been moved in the assigned chat.
     edited.nodes.push({ ...graph.nodes[1], x: 920 });
@@ -350,7 +406,7 @@ describe("node workspace generation", () => {
     api.pickSourceImages.mockResolvedValue(["/tmp/new.png"]);
     mount("accepted");
     fireEvent.click(screen.getByText("pick"));
-    await waitFor(() => expect(loadGraph(scope).nodes[2].path).toBe("/tmp/new.png"));
+    await waitFor(() => expect(loadGraph(scope).nodes[2].localImages?.map(image => image.path)).toEqual(["/tmp/source.png", "/tmp/new.png"]));
     fireEvent.click(screen.getByText(id));
     expect(loadGraph(scope).nodes[1].error).toBeTruthy();
     expect(loadGraph(scope).nodes[1].clientRequestId).toBeUndefined();
@@ -369,12 +425,12 @@ describe("node workspace generation", () => {
     expect(api.pickSourceImages).toHaveBeenCalledTimes(1);
     await act(async () => selection.resolve(["/Downloads/reference.png"]));
     expect(api.importCanvasAsset).toHaveBeenCalledWith("/Downloads/reference.png");
-    expect(loadGraph(scope).nodes[2].path).toBe(imported);
+    expect(loadGraph(scope).nodes[2].localImages?.map(image => image.path)).toEqual(["/tmp/source.png", imported]);
     first.unmount();
     api.enqueueGeneration.mockImplementation(() => new Promise(() => {}));
     mount("accepted");
     fireEvent.click(screen.getByText(id));
-    expect(api.enqueueGeneration).toHaveBeenCalledWith(expect.objectContaining({ sourceImagePaths: [imported] }));
+    expect(api.enqueueGeneration).toHaveBeenCalledWith(expect.objectContaining({ sourceImagePaths: ["/tmp/source.png", imported] }));
     expect(api.pickSourceImages).toHaveBeenCalledTimes(1);
   });
 
@@ -385,7 +441,8 @@ describe("node workspace generation", () => {
     mount("accepted");
     fireEvent.click(screen.getByText("pick"));
     await waitFor(() => expect(loadGraph(scope).nodes[2].error).toBeTruthy());
-    expect(loadGraph(scope).nodes[2].path).toBe("/tmp/source.png");
+    const graph = loadGraph(scope);
+    expect(orderedImages(graph, graph.nodes[2]).map(input => input.path)).toEqual(["/tmp/source.png"]);
   });
 
   it("updates input feedback as the connected prompt is edited without saving a stale job error", () => {

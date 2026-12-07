@@ -14,7 +14,20 @@ vi.mock("./SceneView", () => ({
 it("waits for the new shooting view after approval and ignores the previous review's delayed ready callback", async () => {
   await i18n.changeLanguage("en");
   function Studio() {
-    const [subject, setSubject] = useState(createSubject);
+    const [subject, setSubject] = useState(() => {
+      const saved = createSubject();
+      const part = saved.draft.parts[0];
+      part.name = "Existing sculpture";
+      saved.draft.sculpture = {
+        partId: part.id,
+        frame: {target: [0, 0, 0], height: 1},
+        views: [0, 120, 240].map(azimuth => ({
+          file: azimuth + ".png", azimuth, elevation: 0,
+          image: {assetId: String(azimuth), path: azimuth + ".png"},
+        })),
+      };
+      return saved;
+    });
     return (
       <ModelStudio
         documentId="doc"
@@ -27,11 +40,8 @@ it("waits for the new shooting view after approval and ignores the previous revi
     );
   }
   render(<Studio />);
-  fireEvent.click(screen.getByRole("button", { name: "Advanced editing" }));
-  expect(screen.queryByRole("combobox",{name:"Starting geometry"})).toBeNull();
-  act(() => state.notify(true));
-  expect(screen.getByRole("button",{name:"Confirm model"})).toBeDisabled();
-  fireEvent.click(screen.getByRole("button",{name:"Add Parts"}));
+  expect(screen.queryByRole("button", { name: "Advanced editing" })).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Sculpture" })).not.toBeInTheDocument();
   const oldReady = state.notify;
   act(() => oldReady(true));
   fireEvent.click(screen.getByRole("button", { name: "Confirm model" }));

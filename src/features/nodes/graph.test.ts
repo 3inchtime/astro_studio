@@ -1,6 +1,7 @@
+import { legacyGraph } from "./legacyGraph.fixture";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
-  connectNodes, GraphError, initialGraph, loadGraph, makeNode, removeGraph, resolveInputs, saveGraph,
+  connectNodes, GraphError, loadGraph, makeNode, removeGraph, resolveInputs, saveGraph,
   type WorkflowGraph, type WorkflowNode,
 } from "./graph";
 
@@ -13,18 +14,18 @@ function expectCode(operation: () => unknown, code: GraphError["code"]) {
 }
 
 describe("workflow connections", () => {
-  it("starts with a prompt connected to a generation node", () => {
-    const graph = initialGraph();
+  it("preserves the prompt and generator from a legacy project", () => {
+    const graph = legacyGraph();
     const [text, generator] = graph.nodes;
     expect(text.kind).toBe("text");
     expect(generator.kind).toBe("generate");
     expect(generator.x - text.x).toBeGreaterThanOrEqual(300);
     expect(graph.edges).toEqual([{ source: text.id, target: generator.id }]);
-    expect(text.id).not.toBe(initialGraph().nodes[0].id);
+    expect(text.id).not.toBe(legacyGraph().nodes[0].id);
   });
 
   it("rejects missing endpoints, duplicate edges, invalid targets and self-connections", () => {
-    const graph = initialGraph();
+    const graph = legacyGraph();
     const [text, generator] = graph.nodes;
     expectCode(() => connectNodes(graph, "missing", generator.id), "missingNode");
     expectCode(() => connectNodes(graph, generator.id, "missing"), "missingNode");
@@ -60,7 +61,7 @@ describe("generation inputs", () => {
   });
 
   it("requires a nonempty prompt and an image from each connected image source", () => {
-    let graph = initialGraph();
+    let graph = legacyGraph();
     const [text, target] = graph.nodes;
     expectCode(() => resolveInputs({ ...graph, edges: [] }, target.id), "missingPrompt");
     text.text = "  ";
@@ -76,25 +77,40 @@ describe("generation inputs", () => {
   });
 
   it("uses the target model's reference limit", () => {
-    let graph = initialGraph();
+    let graph = legacyGraph();
     const [text, target] = graph.nodes;
     text.text = "compose";
-    target.model = "grok-imagine-image-2.0";
-    for (let index = 0; index < 6; index++) {
+    target.model = "gemini-nano-banana-2.1";
+    for (let index = 0; index < 15; index++) {
       const ref = { ...makeNode("reference", 0, 0), path: String(index) };
       graph = connectNodes({ ...graph, nodes: [...graph.nodes, ref] }, ref.id, target.id);
     }
     expectCode(() => resolveInputs(graph, target.id), "tooManyImages");
     target.model = "gpt-image-2";
-    expect(resolveInputs(graph, target.id).paths).toHaveLength(6);
+    expect(resolveInputs(graph, target.id).paths).toHaveLength(15);
   });
 });
 
 describe("scoped workflow persistence", () => {
   beforeEach(() => localStorage.clear());
 
+  it("restores a single-image reference in its previous downstream position and keeps it editable", () => {
+    const reference = { ...makeNode("reference", 0, 0), path: "old.png" };
+    const edit = { ...makeNode("imageToImage", 0, 0), text: "blend",
+      localImages: [{ id: "first", path: "first.png" }],
+      inputOrder: ["local:first", "node:" + reference.id] };
+    const graph = connectNodes(graphWith(reference, edit), reference.id, edit.id);
+    saveGraph("old-reference", graph);
+    const restored = loadGraph("old-reference");
+    expect(restored.nodes[0].localImages).toEqual([{ id: "legacy", path: "old.png" }]);
+    expect(resolveInputs(restored, edit.id).paths).toEqual(["first.png", "old.png"]);
+    restored.nodes[0].localImages = [];
+    saveGraph("old-reference", restored);
+    expectCode(() => resolveInputs(loadGraph("old-reference"), edit.id), "missingImage");
+  });
+
   it("preserves job identity and user-deleted nodes across reloads and isolates scopes", () => {
-    const graph = initialGraph();
+    const graph = legacyGraph();
     Object.assign(graph.nodes[1], { x: -28, jobId: "job-1", clientRequestId: "attempt", resultPath: "/out.png", error: "timeout" });
     saveGraph("chat/1", graph);
     saveGraph("chat/10", graphWith());
@@ -110,13 +126,13 @@ describe("scoped workflow persistence", () => {
     ["unknown version", (graph: WorkflowGraph) => JSON.stringify({ ...graph, version: 2 })],
     ["invalid node", (graph: WorkflowGraph) => JSON.stringify({ ...graph, nodes: [null] })],
     ["duplicate node", (graph: WorkflowGraph) => JSON.stringify({ ...graph, nodes: [...graph.nodes, graph.nodes[0]] })],
-    ["invalid model", (graph: WorkflowGraph) => { graph.nodes[1].model = "unknown" as never; return JSON.stringify(graph); }],
+    ["invalid model", (graph: WorkflowGraph) => { graph.nodes[1].model = null as never; return JSON.stringify(graph); }],
     ["invalid coordinates", (graph: WorkflowGraph) => { graph.nodes[0].x = Infinity; return JSON.stringify(graph); }],
     ["invalid job id", (graph: WorkflowGraph) => { graph.nodes[1].jobId = 2 as never; return JSON.stringify(graph); }],
     ["dangling edge", (graph: WorkflowGraph) => { graph.edges[0].source = "missing"; return JSON.stringify(graph); }],
     ["cycle", (graph: WorkflowGraph) => { graph.nodes[0].kind = "generate"; graph.edges.push({ source: graph.nodes[1].id, target: graph.nodes[0].id }); return JSON.stringify(graph); }],
   ])("opens a usable starter for %s", (_, corrupt) => {
-    const graph = initialGraph();
+    const graph = legacyGraph();
     saveGraph("one", graph);
     const key = localStorage.key(0)!;
     localStorage.setItem(key, corrupt(graph));

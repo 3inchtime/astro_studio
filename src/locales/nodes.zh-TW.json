@@ -2,9 +2,13 @@
   "canvas": "節點畫布",
   "add": "新增節點",
   "types": {
-    "text": "提示詞",
+    "text": "文字",
     "reference": "參考圖",
-    "generate": "影像生成器"
+    "generate": "生圖",
+    "textToImage": "文生圖",
+    "imageToImage": "圖生圖",
+    "model": "3D 模型",
+    "canvas": "無限畫布"
   },
   "promptPlaceholder": "描述你想生成的影像…",
   "pickImage": "選擇影像",
@@ -41,13 +45,13 @@
   "loading": "正在開啟節點畫布…",
   "errors": {
     "missingNode": "其中一個節點已刪除。請重新選取節點。",
-    "invalidTarget": "請將此輸出連接至影像生成器的輸入端。",
+    "invalidTarget": "此節點不接受此類輸入。",
     "self": "請選取其他節點進行連接。",
     "duplicate": "這兩個節點已連接。",
     "cycle": "此連線會形成循環。請選取其他輸入端。",
-    "missingPrompt": "請連接提示詞節點，輸入影像描述後再生成影像。",
-    "emptyPrompt": "請在已連接的提示詞節點中輸入圖像描述。",
-    "missingImage": "請先選擇參考圖，或執行已連接的影像生成器。",
+    "missingPrompt": "請連接文字節點，輸入影像描述後再生成影像。",
+    "emptyPrompt": "請先填寫提示詞。",
+    "missingImage": "請新增參考圖，或先在上游節點發布影像。",
     "unsupportedImages": "請選擇支援參考圖的模型，或中斷影像輸入連線。",
     "tooManyImages": "參考圖數量超過此模型的上限。請中斷部分影像輸入連線後重試。",
     "desktopOnly": "請開啟桌面應用程式以生成影像。",
@@ -56,8 +60,25 @@
     "generationFailed": "影像生成失敗。",
     "providerSetup": "請前往設定，為此模型設定影像服務供應商。",
     "uncertain": "尚無法確認請求結果。請查看生成紀錄。再次執行可能會產生第二筆費用。",
-    "noImage": "工作已完成，但未傳回影像。"
+    "noImage": "工作已完成，但未傳回影像。",
+    "unavailableModel": "此模型已無法使用。請先選擇模型再產生。"
   },
   "detachRequest": "停止追蹤請求",
-  "variation": "建立變體"
+  "variation": "繼續迭代",
+  "uploadModel": "上傳模型",
+  "openModel": "預覽模型",
+  "openCanvas": "編輯畫布",
+  "fixedView": "固定取景",
+  "changed": "輸入已更新，可重新產生",
+  "selectResult": "使用結果 {{n}}",
+  "addImages": "新增參考圖",
+  "showInput": "預覽參考圖 {{n}}",
+  "connectedImage": "上游影像",
+  "moveUp": "上移參考圖 {{n}}",
+  "moveDown": "下移參考圖 {{n}}",
+  "removeInput": "移除參考圖 {{n}}",
+  "referenceOrigin": {
+    "generated": "生成的參考圖",
+    "capture": "取景參考圖"
+  }
 }

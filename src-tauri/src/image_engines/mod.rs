@@ -8,8 +8,6 @@ use crate::model_registry;
 pub(crate) enum ImageProvider {
     OpenAi,
     Gemini,
-    Xai,
-    Seedream,
     Unknown,
 }
 
@@ -20,8 +18,6 @@ pub(crate) fn provider_for_model(model: &str) -> ImageProvider {
         Some(ImageProtocol::GeminiGenerateContent | ImageProtocol::GeminiInteractions) => {
             ImageProvider::Gemini
         }
-        Some(ImageProtocol::SeedreamImages) => ImageProvider::Seedream,
-        Some(ImageProtocol::XaiImages) => ImageProvider::Xai,
         None => ImageProvider::Unknown,
     }
 }

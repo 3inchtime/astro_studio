@@ -16,9 +16,6 @@ mod test_models {
     pub const ENGINE_GPT_IMAGE_SUNBURST: &str = "gpt-image-2.5-sunburst";
     pub const ENGINE_GPT_IMAGE_FLARE: &str = "gpt-image-2.5-flare";
     pub const ENGINE_NANO_BANANA_21: &str = "gemini-nano-banana-2.1";
-    pub const ENGINE_GROK: &str = "grok-imagine-image-2.0";
-    pub const ENGINE_SEEDREAM_PRO: &str = "doubao-seedream-5-0-pro-260628";
-    pub const ENGINE_SEEDREAM_FLASH: &str = "doubao-seedream-5-0-flash-260915";
     pub const ENGINE_NANO_BANANA: &str = "nano-banana";
     pub const ENGINE_NANO_BANANA_2: &str = "nano-banana-2";
     pub const GEMINI_MODEL_NANO_BANANA: &str = "gemini-2.5-flash-image";

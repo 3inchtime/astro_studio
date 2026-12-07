@@ -2,9 +2,13 @@
   "canvas": "Knotenfläche",
   "add": "Knoten hinzufügen",
   "types": {
-    "text": "Prompt",
+    "text": "Text",
     "reference": "Referenzbild",
-    "generate": "Bildgenerator"
+    "generate": "Bildgenerator",
+    "textToImage": "Text zu Bild",
+    "imageToImage": "Bild zu Bild",
+    "model": "3D-Modell",
+    "canvas": "Unendliche Leinwand"
   },
   "promptPlaceholder": "Beschreibe das gewünschte Bild…",
   "pickImage": "Bild auswählen",
@@ -41,13 +45,13 @@
   "loading": "Knotenfläche wird geöffnet…",
   "errors": {
     "missingNode": "Einer der Knoten wurde entfernt. Wähle die Knoten erneut aus.",
-    "invalidTarget": "Verbinde diesen Ausgang mit dem Eingang eines Bildgenerators.",
+    "invalidTarget": "Dieser Knoten akzeptiert diese Eingabe nicht.",
     "self": "Wähle einen anderen Knoten als Verbindungsziel.",
     "duplicate": "Diese Knoten sind bereits verbunden.",
     "cycle": "Diese Verbindung würde eine Schleife bilden. Wähle einen anderen Eingang.",
-    "missingPrompt": "Verbinde einen Prompt-Knoten und gib vor dem Generieren eine Bildbeschreibung ein.",
-    "emptyPrompt": "Gib im verbundenen Prompt-Knoten eine Bildbeschreibung ein.",
-    "missingImage": "Wähle zuerst ein Referenzbild aus oder starte den verbundenen Bildgenerator.",
+    "missingPrompt": "Verbinde einen Textknoten und gib vor dem Generieren eine Bildbeschreibung ein.",
+    "emptyPrompt": "Gib zuerst eine Beschreibung ein.",
+    "missingImage": "Füge ein Referenzbild hinzu oder veröffentliche das verbundene Bild.",
     "unsupportedImages": "Wähle ein Modell, das Referenzbilder unterstützt, oder trenne die Bildeingänge.",
     "tooManyImages": "Die Anzahl der Referenzbilder überschreitet das Modelllimit. Trenne einige Bildeingänge und versuche es erneut.",
     "desktopOnly": "Öffne die Desktop-App, um Bilder zu generieren.",
@@ -56,8 +60,25 @@
     "generationFailed": "Die Bildgenerierung ist fehlgeschlagen.",
     "providerSetup": "Richte in den Einstellungen einen Bildanbieter für dieses Modell ein.",
     "uncertain": "Das Ergebnis der Anfrage ist unbekannt. Prüfe den Generierungsverlauf. Ein weiterer Durchlauf kann erneut Kosten verursachen.",
-    "noImage": "Der abgeschlossene Auftrag enthält kein Bild."
+    "noImage": "Der abgeschlossene Auftrag enthält kein Bild.",
+    "unavailableModel": "Dieses Modell ist nicht verfügbar. Wähle ein Modell für die nächste Generierung."
   },
   "detachRequest": "Anfrage nicht weiter verfolgen",
-  "variation": "Variante erstellen"
+  "variation": "Variante erstellen",
+  "uploadModel": "Modell hochladen",
+  "openModel": "Modellvorschau",
+  "openCanvas": "Leinwand bearbeiten",
+  "fixedView": "Fixierter Ausschnitt",
+  "changed": "Eingaben geändert · erneut generieren",
+  "selectResult": "Ergebnis {{n}} verwenden",
+  "addImages": "Bilder hinzufügen",
+  "showInput": "Bild {{n}} ansehen",
+  "connectedImage": "Verbundenes Bild",
+  "moveUp": "Bild {{n}} nach oben",
+  "moveDown": "Bild {{n}} nach unten",
+  "removeInput": "Bild {{n}} entfernen",
+  "referenceOrigin": {
+    "generated": "Generiertes Referenzbild",
+    "capture": "Aufgenommenes Referenzbild"
+  }
 }

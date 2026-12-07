@@ -119,3 +119,23 @@ describe("canvas frame helpers", () => {
     });
   });
 });
+
+describe("fixed frame aspect changes", () => {
+  const frame = {x: -19.5, y: -10, width: 300, height: 100, aspect: "3:1"};
+  it("preserves the center and accepts padded decimal components", () => {
+    expect(resizeFrameByAspect(frame, " 1.25 : 2.5 ")).toMatchObject({ x: -19.5, width: 300, y: -260, height: 600 });
+  });
+  it.each(["", "1:2:3", "-1:-2", "0:1", "NaN:1", "1:Infinity", "0xf:3", "1e5:1"])("rejects %s without modifying the frame", ratio => {
+    expect(resizeFrameByAspect(frame, ratio)).toBe(frame);
+  });
+  it("keeps representable sizes when intermediate division overflows", () => {
+    const tiny = "0." + "0".repeat(319) + "1";
+    const next = resizeFrameByAspect({...frame, width: 1e-5}, tiny + ":0.0000000001");
+    expect(next.height / ((1e-5 * 1e-10) / Number(tiny))).toBeCloseTo(1, 10);
+    expect(resizeFrameByAspect({...frame, width: Number(tiny)}, tiny + ":3000").height).toBe(3000);
+  });
+  it("preserves the original when the resulting geometry cannot be represented", () => {
+    const huge = {...frame, width: Number.MAX_VALUE};
+    expect(resizeFrameByAspect(huge, "1:2")).toBe(huge);
+  });
+});

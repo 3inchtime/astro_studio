@@ -75,6 +75,7 @@ export async function getProjects(
 
 export async function renameProject(id: string, name: string): Promise<void> {
   await invoke("rename_project", { id, name });
+  window.dispatchEvent(new Event("astro:projects-changed"));
 }
 
 export async function archiveProject(id: string): Promise<void> {

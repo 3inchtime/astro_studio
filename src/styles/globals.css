@@ -927,3 +927,21 @@ h1, h2, h3, label { text-align: start; }
   animation-duration:.01ms !important; animation-iteration-count:1 !important;
   transition-duration:0s !important; scroll-behavior:auto !important;
 }
+
+.workspace-switcher { position: relative; min-width: 0; padding-inline-start: 12px; border-inline-start: 1px solid var(--color-border); }
+.workspace-switch-trigger, .workspace-switch-menu button { display: flex; align-items: center; gap: 8px; min-height: 34px; border-radius: 7px; padding-inline: 9px; cursor: pointer; font-size: var(--text-sm); }
+.workspace-switch-trigger { max-width: min(38vw, 280px); }
+.workspace-switch-trigger span, .workspace-switch-menu button span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-switcher svg { flex: none; }
+.workspace-switch-trigger:hover, .workspace-switch-trigger[aria-expanded="true"], .workspace-switch-menu button:hover { background: var(--color-surface-muted); }
+.workspace-switch-menu { position: absolute; z-index: 45; top: calc(100% + 5px); left: 0; width: min(260px, 70vw); padding: 6px; border: 1px solid var(--color-border); border-radius: 10px; background: var(--color-surface); box-shadow: var(--shadow-float); }
+.workspace-switch-menu button { width: 100%; text-align: start; }
+.workspace-project-options { max-height: 45vh; overflow-y: auto; padding-bottom: 4px; margin-bottom: 4px; border-bottom: 1px solid var(--color-border); }
+.workspace-project-options svg { margin-inline-start: auto; }
+.workspace-global-scope, .workspace-project-options p { color: var(--color-muted); font-size: var(--text-xs); }
+.studio-command-trigger { margin-inline-start: auto; }
+@media (max-width: 620px) {
+  .studio-topbar .studio-brand span { display: none; }
+  .studio-topbar { gap: 8px; }
+  .workspace-switcher { padding-inline-start: 6px; }
+}

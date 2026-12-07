@@ -3,6 +3,7 @@ import { getGenerationJob, listGenerationJobs, waitGenerationResult } from "../.
 import { getGenerationRecipeForRequest } from "../../lib/recipeApi";
 import { conversationDraftKey } from "../../lib/providerSettingsDraft";
 import { connectNodes, GraphError, readSavedGraph, removeGraph, saveGraph, type WorkflowGraph, type WorkflowNode } from "./graph";
+import { appendGenerationOutput } from "./graphComposition";
 
 export interface NodeJob {
   scope: string;
@@ -55,6 +56,9 @@ export function updateNodeJob(job: NodeJob, patch: Partial<WorkflowNode>, conver
     if (assigned) graph = mergeAssignedDraft(graph, assigned);
   }
   graph.nodes = graph.nodes.map(n => n.id === node.id ? { ...n, clientRequestId: job.requestId, ...patch } : n);
+  if (patch.clientRequestId === undefined && patch.resultPath && patch.results?.length) {
+    graph = appendGenerationOutput(graph, node, patch.results, job.requestId);
+  }
   saveGraph(destination, graph);
   if (destination !== job.scope) removeGraph(job.scope);
   for (const notify of graphChangeListeners) notify({ scope: job.scope, destination, conversation, graph });
@@ -95,8 +99,10 @@ export async function reconcileNodeJob(job: NodeJob, jobId: string | undefined, 
   if (record.status === "completed") {
     const result = await waitGenerationResult(record.id);
     if (!active()) return;
-    const path = result.images[0]?.file_path;
-    updateNodeJob(job, path ? { ...done, resultPath: path, error: undefined } : { ...done, error: t("nodes.errors.noImage") });
+    const paths = result.images.map(image => image.file_path).filter(Boolean);
+    const path = paths[0];
+    const node = readSavedGraph(job.scope)?.nodes.find(item => item.clientRequestId === job.requestId);
+    updateNodeJob(job, path ? { ...done, resultPath: path, results: paths, resultInputs: node?.submittedInputs, submittedInputs: undefined, error: undefined } : { ...done, error: t("nodes.errors.noImage") });
   } else {
     const providerMissing = ["provider_configuration_invalid", "provider_profile_missing"].includes(record.error_code ?? "");
     updateNodeJob(job, { ...done, error: providerMissing ? t("nodes.errors.providerSetup") : record.error_message || t("nodes.errors.generationFailed") });

@@ -27,6 +27,14 @@ describe("CollectionBatchActions", () => {
     }
   );
 
+  it("shows the canvas that blocks permanent deletion in selection mode", async () => {
+    vi.mocked(permanentlyDeleteGeneration).mockRejectedValueOnce("Asset is still in use:\nCanvas: REA 画布验收 (canvas-1), object result-1");
+    render(<CollectionBatchActions scope="trash" rows={rows} selectedIds={new Set(["a"])} onSelectLoaded={vi.fn()} onClear={vi.fn()} onSucceeded={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Permanently delete selected" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("REA 画布验收");
+  });
+
   it("confirms deleting all images and retains only failed generations for retry", async () => {
     vi.mocked(deleteGeneration).mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("locked")).mockResolvedValueOnce(undefined);
     const removed = vi.fn();

@@ -2,9 +2,13 @@
   "canvas": "Node canvas",
   "add": "Add node",
   "types": {
-    "text": "Prompt",
+    "text": "Text",
     "reference": "Reference image",
-    "generate": "Image generator"
+    "generate": "Image generator",
+    "textToImage": "Text to image",
+    "imageToImage": "Image to image",
+    "model": "3D model",
+    "canvas": "Infinite canvas"
   },
   "promptPlaceholder": "Describe the image you want to create…",
   "pickImage": "Choose image",
@@ -41,13 +45,13 @@
   "loading": "Opening node canvas…",
   "errors": {
     "missingNode": "One of these nodes was removed. Select the nodes again.",
-    "invalidTarget": "Connect this output to the input of an image generator.",
+    "invalidTarget": "This node cannot accept that input.",
     "self": "Choose a different node to connect to.",
     "duplicate": "These nodes are already connected.",
     "cycle": "This connection would create a loop. Choose another input.",
-    "missingPrompt": "Connect a prompt node and enter a description before generating.",
-    "emptyPrompt": "Enter a description in the connected prompt node.",
-    "missingImage": "Choose an image or run the connected generator first.",
+    "missingPrompt": "Connect a text node and enter a description before generating.",
+    "emptyPrompt": "Enter a prompt before generating.",
+    "missingImage": "Add a reference image or publish the connected image first.",
     "unsupportedImages": "Choose a model that accepts reference images, or disconnect the image inputs.",
     "tooManyImages": "This model accepts fewer reference images. Disconnect some image inputs and try again.",
     "desktopOnly": "Open the desktop app to generate images.",
@@ -56,8 +60,25 @@
     "generationFailed": "Image generation failed.",
     "providerSetup": "Configure an image provider for this model in Settings.",
     "uncertain": "The request outcome is unknown. Check generation history. Starting another run may incur a second charge.",
-    "noImage": "The completed job has no image."
+    "noImage": "The completed job has no image.",
+    "unavailableModel": "This model is unavailable. Select a model to generate again."
   },
   "detachRequest": "Stop tracking request",
-  "variation": "Create variation"
+  "variation": "Continue iteration",
+  "uploadModel": "Upload model",
+  "openModel": "Preview model",
+  "openCanvas": "Edit canvas",
+  "fixedView": "Fixed view",
+  "changed": "Inputs changed · run to update",
+  "selectResult": "Use output {{n}}",
+  "addImages": "Add images",
+  "showInput": "Preview image {{n}}",
+  "connectedImage": "Connected image",
+  "moveUp": "Move image {{n}} up",
+  "moveDown": "Move image {{n}} down",
+  "removeInput": "Remove image {{n}}",
+  "referenceOrigin": {
+    "generated": "Generated reference",
+    "capture": "Captured reference"
+  }
 }

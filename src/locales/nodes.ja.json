@@ -2,9 +2,13 @@
   "canvas": "ノードキャンバス",
   "add": "ノードを追加",
   "types": {
-    "text": "プロンプト",
+    "text": "テキスト",
     "reference": "参照画像",
-    "generate": "画像生成"
+    "generate": "画像生成",
+    "textToImage": "テキストから画像",
+    "imageToImage": "画像から画像",
+    "model": "3D モデル",
+    "canvas": "無限キャンバス"
   },
   "promptPlaceholder": "生成したい画像の説明を入力…",
   "pickImage": "画像を選択",
@@ -41,13 +45,13 @@
   "loading": "ノードキャンバスを開いています…",
   "errors": {
     "missingNode": "いずれかのノードが削除されました。ノードを選び直してください。",
-    "invalidTarget": "この出力を画像生成ノードの入力に接続してください。",
+    "invalidTarget": "このノードはその入力を受け付けません。",
     "self": "別のノードを選んで接続してください。",
     "duplicate": "これらのノードは接続済みです。",
     "cycle": "この接続はループを作ります。別の入力を選んでください。",
-    "missingPrompt": "プロンプトノードを接続し、画像の説明を入力してから生成してください。",
-    "emptyPrompt": "接続済みのプロンプトノードに画像の説明を入力してください。",
-    "missingImage": "先に参照画像を選ぶか、接続元の画像生成ノードを実行してください。",
+    "missingPrompt": "テキストノードを接続し、画像の説明を入力してから生成してください。",
+    "emptyPrompt": "生成する前にプロンプトを入力してください。",
+    "missingImage": "参照画像を追加するか、接続元の画像を先に公開してください。",
     "unsupportedImages": "参照画像に対応したモデルを選ぶか、画像入力の接続を解除してください。",
     "tooManyImages": "参照画像の数がこのモデルの上限を超えています。一部の画像入力を外してから再試行してください。",
     "desktopOnly": "画像を生成するにはデスクトップアプリを開いてください。",
@@ -56,8 +60,25 @@
     "generationFailed": "画像の生成に失敗しました。",
     "providerSetup": "設定でこのモデルの画像プロバイダーを構成してください。",
     "uncertain": "リクエストの結果を確認できません。生成履歴を確認してください。再実行すると、再度料金が発生する場合があります。",
-    "noImage": "ジョブは完了しましたが、画像がありません。"
+    "noImage": "ジョブは完了しましたが、画像がありません。",
+    "unavailableModel": "このモデルは利用できません。再生成するにはモデルを選択してください。"
   },
   "detachRequest": "リクエストの追跡を終了",
-  "variation": "バリエーションを作成"
+  "variation": "次のバリエーションを作成",
+  "uploadModel": "モデルを読み込む",
+  "openModel": "モデルをプレビュー",
+  "openCanvas": "キャンバスを編集",
+  "fixedView": "固定フレーム",
+  "changed": "入力が更新されました。再生成できます",
+  "selectResult": "結果 {{n}} を使用",
+  "addImages": "参照画像を追加",
+  "showInput": "画像 {{n}} をプレビュー",
+  "connectedImage": "接続された画像",
+  "moveUp": "画像 {{n}} を上へ",
+  "moveDown": "画像 {{n}} を下へ",
+  "removeInput": "画像 {{n}} を削除",
+  "referenceOrigin": {
+    "generated": "生成した参照画像",
+    "capture": "キャプチャした参照画像"
+  }
 }

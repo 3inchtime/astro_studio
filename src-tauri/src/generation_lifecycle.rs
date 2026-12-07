@@ -1233,8 +1233,6 @@ pub(crate) fn validate_provider_execution_snapshot(
     let expected_provider_kind = match provider_for_model(&snapshot.context.model) {
         ImageProvider::OpenAi => "openai",
         ImageProvider::Gemini => "gemini",
-        ImageProvider::Xai => "xai",
-        ImageProvider::Seedream => "seedream",
         ImageProvider::Unknown => "unresolved",
     };
     if snapshot.context.provider_kind != expected_provider_kind
@@ -2938,10 +2936,7 @@ pub(crate) fn prepare_generation_job(
         });
     }
     runtime_options.aspect_ratio = request.aspect_ratio.clone();
-    runtime_options.resolution = request
-        .resolution
-        .clone()
-        .or_else(|| crate::model_registry::default_wire_resolution(&model));
+    runtime_options.resolution = request.resolution.clone();
     crate::model_registry::validate_request_options(
         &model,
         &runtime_options,
@@ -3072,8 +3067,6 @@ pub(crate) fn prepare_generation_job(
                 let provider_kind = match provider_for_model(&model) {
                     ImageProvider::OpenAi => "openai",
                     ImageProvider::Gemini => "gemini",
-                    ImageProvider::Xai => "xai",
-                    ImageProvider::Seedream => "seedream",
                     ImageProvider::Unknown => "unresolved",
                 };
                 let provider_profile_id = profile.id;
@@ -3188,9 +3181,6 @@ pub(crate) fn prepare_generation_job(
                                     options.moderation = Some(effective.moderation);
                                     options.input_fidelity = Some(effective.input_fidelity);
                                     options.image_count = Some(effective.image_count);
-                                    options.resolution = options.resolution.or_else(|| {
-                                        crate::model_registry::default_wire_resolution(&model)
-                                    });
                                     let mut advanced =
                                         options.advanced_options.take().unwrap_or_default();
                                     options.stream =

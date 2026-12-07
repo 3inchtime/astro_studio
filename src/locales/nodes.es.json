@@ -2,9 +2,13 @@
   "canvas": "Lienzo de nodos",
   "add": "Añadir nodo",
   "types": {
-    "text": "Prompt",
+    "text": "Texto",
     "reference": "Imagen de referencia",
-    "generate": "Generador de imágenes"
+    "generate": "Generador de imágenes",
+    "textToImage": "Texto a imagen",
+    "imageToImage": "Imagen a imagen",
+    "model": "Modelo 3D",
+    "canvas": "Lienzo infinito"
   },
   "promptPlaceholder": "Describe la imagen que quieres crear…",
   "pickImage": "Elegir imagen",
@@ -41,13 +45,13 @@
   "loading": "Abriendo el lienzo de nodos…",
   "errors": {
     "missingNode": "Se ha eliminado uno de los nodos. Vuelve a seleccionarlos.",
-    "invalidTarget": "Conecta esta salida a la entrada de un generador de imágenes.",
+    "invalidTarget": "Este nodo no admite esa entrada.",
     "self": "Elige otro nodo para establecer la conexión.",
     "duplicate": "Estos nodos ya están conectados.",
     "cycle": "Esta conexión crearía un ciclo. Elige otra entrada.",
-    "missingPrompt": "Conecta un nodo de prompt y describe la imagen antes de generarla.",
-    "emptyPrompt": "Escribe una descripción en el nodo de texto conectado.",
-    "missingImage": "Elige una imagen de referencia o ejecuta primero el generador conectado.",
+    "missingPrompt": "Conecta un nodo de texto y describe la imagen antes de generarla.",
+    "emptyPrompt": "Escribe una descripción antes de generar.",
+    "missingImage": "Añade una referencia o publica primero la imagen conectada.",
     "unsupportedImages": "Elige un modelo que admita imágenes de referencia o desconecta las entradas de imagen.",
     "tooManyImages": "Hay demasiadas imágenes de referencia para este modelo. Desconecta algunas entradas de imagen y vuelve a intentarlo.",
     "desktopOnly": "Abre la aplicación de escritorio para generar imágenes.",
@@ -56,8 +60,25 @@
     "generationFailed": "No se pudo generar la imagen.",
     "providerSetup": "Configura un proveedor de imágenes para este modelo en Ajustes.",
     "uncertain": "Se desconoce el resultado de la solicitud. Consulta el historial de generación. Una nueva ejecución podría suponer un segundo cargo.",
-    "noImage": "La tarea ha finalizado sin devolver ninguna imagen."
+    "noImage": "La tarea ha finalizado sin devolver ninguna imagen.",
+    "unavailableModel": "Este modelo no está disponible. Selecciona un modelo para volver a generar."
   },
   "detachRequest": "Dejar de seguir la solicitud",
-  "variation": "Crear variante"
+  "variation": "Crear una variante",
+  "uploadModel": "Subir modelo",
+  "openModel": "Vista previa del modelo",
+  "openCanvas": "Editar lienzo",
+  "fixedView": "Encuadre fijo",
+  "changed": "Entradas modificadas · vuelve a generar",
+  "selectResult": "Usar resultado {{n}}",
+  "addImages": "Añadir imágenes",
+  "showInput": "Ver imagen {{n}}",
+  "connectedImage": "Imagen conectada",
+  "moveUp": "Subir imagen {{n}}",
+  "moveDown": "Bajar imagen {{n}}",
+  "removeInput": "Quitar imagen {{n}}",
+  "referenceOrigin": {
+    "generated": "Referencia generada",
+    "capture": "Referencia capturada"
+  }
 }

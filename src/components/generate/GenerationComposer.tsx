@@ -1,4 +1,4 @@
-import { ArrowUp, BrainCircuit, ImagePlus, ListX, Loader2, RotateCcw, SendHorizontal, Sparkles, Undo2, Wand2, X } from "lucide-react";
+import { ArrowUp, BrainCircuit, ImagePlus, ListX, Loader2, RotateCcw, Settings, SendHorizontal, Sparkles, Undo2, Wand2, X } from "lucide-react";
 import { IconButton } from "../common/IconButton";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -79,6 +79,9 @@ export interface GenerationComposerProps {
   onRetryPromptAgent?: () => void;
   onReviewRecipe?: () => void;
   providerName?: string;
+  blank?: boolean;
+  previewShowsSources?: boolean;
+  onConfigureProvider?: () => void;
   isGenerating?: boolean;
 }
 
@@ -133,6 +136,9 @@ export default function GenerationComposer({
   onRetryPromptAgent,
   onReviewRecipe,
   providerName,
+  blank,
+  previewShowsSources,
+  onConfigureProvider,
   isGenerating = false,
 }: GenerationComposerProps) {
   const { t } = useTranslation();
@@ -325,7 +331,8 @@ export default function GenerationComposer({
     (!onReviewRecipe && isVisualThinking && !agentTextOnly && (selectedVisualPaths.length === 0 || selectedVisualPaths.length > 3));
   const submit =
     onReviewRecipe ?? (composerMode === "deep-thinking" ? onDeepThinkingSend : onGenerate);
-  const submitLabel = t(onReviewRecipe ? "recipe.retrySettings" : "generate.submit");
+  const setupPrimary = !!onConfigureProvider && composerMode === "direct" && !onReviewRecipe;
+  const submitLabel = t(setupPrimary ? "generate.configureProvider" : onReviewRecipe ? "recipe.retrySettings" : "generate.submit");
 
   const parameters = (
     <GenerationParameters
@@ -375,8 +382,9 @@ export default function GenerationComposer({
               />
             </div>}
 
-      <div className="generation-composer proof-composer shrink-0 border-t border-border bg-surface px-5 py-3">
+      <div data-blank={blank || undefined} className="generation-composer proof-composer">
         <div className="mx-auto w-full max-w-[980px]">
+          {blank && <h2 className="compose-heading">{t("generate.emptyTitle")}</h2>}
           <div
             data-testid="generation-command-surface"
             className="relative flex w-full min-h-0 flex-col gap-2"
@@ -415,12 +423,12 @@ export default function GenerationComposer({
                   )
                     return;
                   event.preventDefault();
-                  if (!cannotSubmit) submit();
+                  if (!setupPrimary && !cannotSubmit) submit();
                 }}
                 rows={2}
                 className="focus-ring studio-input generation-prompt block min-h-10 w-full resize-none rounded-lg bg-background px-3 py-2 text-sm leading-relaxed text-foreground placeholder:text-muted focus:border-primary"
               />
-              {editSources.length > 0 && (
+              {editSources.length > 0 && !previewShowsSources && (
                 <div className="min-h-0 overflow-y-auto">
                   {isVisualThinking && <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-body-sm">
                     <span>{t("promptVision.selectedCount", { count: agentTextOnly ? 0 : selectedVisualPaths.length, total: uniqueSourcePaths.length })}</span>
@@ -518,11 +526,11 @@ export default function GenerationComposer({
               </div>
 
               <div className="proof-composer-send flex shrink-0 flex-wrap items-center justify-end gap-2">
-                <span className="proof-shortcut text-xs text-muted">
+                {!setupPrimary && <span className="proof-shortcut text-xs text-muted">
                   {t("studio.submitShortcut", {
                     defaultValue: "⌘ / Ctrl + Enter to send",
                   })}
-                </span>
+                </span>}
                 {agentConfigs.length > 1 && (
                   <select
                     ref={configSelectRef}
@@ -559,9 +567,11 @@ export default function GenerationComposer({
                   )}
                 </motion.button>
 
+                {onConfigureProvider && !setupPrimary && <IconButton icon={Settings} label={t("generate.configureProvider")}
+                  disabled={interactionDisabled || isPromptAgentRunning} onClick={onConfigureProvider} />}
                 {/* Send button */}
                 <motion.button
-                  onClick={submit}
+                  onClick={setupPrimary ? onConfigureProvider : submit}
                   onPointerMove={({ currentTarget, pointerType, clientX, clientY }) => {
                     if (pointerType !== "mouse" || document.documentElement.dataset.reduceMotion === "true") return;
                     const box = currentTarget.getBoundingClientRect();
@@ -572,7 +582,7 @@ export default function GenerationComposer({
                     currentTarget.style.removeProperty("--arrow-x");
                     currentTarget.style.removeProperty("--arrow-y");
                   }}
-                  disabled={cannotSubmit}
+                  disabled={setupPrimary ? interactionDisabled || isPromptAgentRunning : cannotSubmit}
                   aria-label={submitLabel}
                   title={submitLabel}
                   className="proof-generate-submit studio-control-primary focus-ring flex h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
@@ -580,7 +590,7 @@ export default function GenerationComposer({
                   {isGenerating || isPromptAgentRunning ? (
                     <Loader2 size={15} className="animate-spin" />
                   ) : (
-                    <ArrowUp size={16} aria-hidden />
+                    setupPrimary ? <Settings size={16} aria-hidden /> : <ArrowUp size={16} aria-hidden />
                   )}
                   <span>{submitLabel}</span>
                 </motion.button>
@@ -588,6 +598,7 @@ export default function GenerationComposer({
 
             </div>
 
+            {onConfigureProvider && <p role="status" className="provider-draft-note">{t("generate.providerSetupRequired")}</p>}
             {validationError && parametersTarget && (
               <p role="alert" className="text-xs text-error">
                 {t(`generate.advanced.${validationError}`)}

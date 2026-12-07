@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
 import type { CanvasDocumentContent } from "../types";
 import CanvasPage from "./CanvasPage";
 import * as settingsCommands from "../features/settings/commands";
@@ -37,6 +38,20 @@ const createCanvasDocument = vi.fn();
 const getCanvasDocument = vi.fn();
 const saveCanvasDocument = vi.fn();
 const saveCanvasExport = vi.fn();
+const publishNodeFrame = vi.fn();
+const readFrameDocument = vi.fn();
+const savePromoImage = vi.fn();
+vi.mock("../features/nodes/frameBridge", () => ({
+  readFrameTarget: (search: string) => new URLSearchParams(search).get("nodeId") ? {scope:"s", nodeId:"n"} : null,
+  readFrameDocument: (...args: unknown[]) => readFrameDocument(...args),
+  bindFrameDocument: vi.fn(),
+  readFrameInputs: () => [{id:"source-a",path:"/ref1.png"}, {id:"source-b",path:"/ref2.png"}],
+  publishNodeFrame: (...args: unknown[]) => publishNodeFrame(...args),
+}));
+vi.mock("../features/promo/commands", async (original) => ({
+  ...await original<typeof import("../features/promo/commands")>(),
+  savePromoImage: (...args: unknown[]) => savePromoImage(...args),
+}));
 const editImage = vi.fn();
 const cancelGenerationJob = vi.fn();
 const getCanvasGenerationStatus = vi.fn().mockResolvedValue(null);
@@ -466,6 +481,44 @@ describe("CanvasPage", () => {
     vi.restoreAllMocks();
   });
 
+  it("places connected images and publishes only the chosen world-space frame to its workflow", async () => {
+    const frame = { x: -150, y: 200, width: 480, height: 270, aspect: "16:9" };
+    readFrameDocument.mockReturnValue({documentId: "canvas-1", fixedFrame: frame});
+    savePromoImage.mockResolvedValue({id: "asset", path: "/managed/frame.png"});
+    publishNodeFrame.mockClear();
+    render(<MemoryRouter initialEntries={["/generate", "/canvas?nodeId=n&nodeScope=s&document=canvas-1&project=project-1"]}>
+      <Routes><Route path="/canvas" element={<CanvasPage/>}/><Route path="/generate" element={<span>Node graph</span>}/></Routes>
+    </MemoryRouter>, {wrapper:TestWrapper});
+    fireEvent.click(await screen.findByRole("button", {name:"canvasNode.restore"}));
+    fireEvent.click(screen.getByRole("button", {name:"canvasNode.placeInputs"}));
+    await waitFor(() => expect(saveCanvasDocument).toHaveBeenCalledWith("canvas-1", expect.objectContaining({
+      frame, layers: [expect.objectContaining({objects: [
+        expect.objectContaining({image_path:"/ref1.png"}), expect.objectContaining({image_path:"/ref2.png"}),
+      ]})],
+    }), expect.anything(), expect.anything()));
+    expect(publishNodeFrame).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", {name:"canvasNode.update"}));
+    await waitFor(() => expect(publishNodeFrame).toHaveBeenCalledWith({scope:"s",nodeId:"n"}, "canvas", "canvas-1", "/managed/frame.png", frame));
+    fireEvent.click(screen.getByRole("button", {name:"canvasNode.back"}));
+    expect(await screen.findByText("Node graph")).toBeInTheDocument();
+  });
+
+  it("keeps the published frame when rendering an updated canvas fails", async () => {
+    const fixedFrame = {x: 5, y: 7, width: 100, height: 80, aspect: "custom"};
+    readFrameDocument.mockReturnValue({documentId: "canvas-1", fixedFrame});
+    publishNodeFrame.mockClear();
+    exportCanvasFrame.mockRejectedValue(new Error("Image failed to decode"));
+    render(<MemoryRouter initialEntries={["/canvas?nodeId=n&nodeScope=s&project=project-1"]}>
+      <CanvasPage/>
+    </MemoryRouter>, {wrapper: TestWrapper});
+    const publish = await screen.findByRole("button", {name: "canvasNode.update"});
+    await waitFor(() => expect(publish).toBeEnabled());
+    fireEvent.click(publish);
+    expect(await screen.findByText("canvasNode.failed")).toBeInTheDocument();
+    expect(publishNodeFrame).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", {name: "canvasNode.restore"})).toBeEnabled();
+  });
+
   it("shows a saved preview for a newer poster format and keeps it read-only", async () => {
     const record = canvasDocumentWithImage();
     const preview = "/tmp/future-preview.png";
@@ -771,14 +824,14 @@ describe("CanvasPage", () => {
     expect(saveCanvasExport).not.toHaveBeenCalled();
   });
 
-  it.each(["jpeg", "png"] as const)("retries a saved Grok canvas edit with compatible parameters (%s)", async (format) => {
+  it.each(["jpeg", "png"] as const)("retries a saved Nano Banana canvas edit with compatible parameters (%s)", async (format) => {
     const document = canvasDocumentWithImage();
     const parameters = {
-      model: "grok-imagine-image-2.0", prompt: "Wide variations", imageCount: 3,
-      aspectRatio: "16:9", resolution: "2K", quality: "medium",
+      model: "gemini-nano-banana-2.1", prompt: "Wide variations", imageCount: 1,
+      aspectRatio: "16:9", resolution: "2K", quality: "auto",
     } as const;
     document.content.generation_requests = [{
-      request_id: "grok-edit", project_id: "project-1", prompt: parameters.prompt,
+      request_id: "banana-edit", project_id: "project-1", prompt: parameters.prompt,
       frame: document.content.frame, status: "failed", error: "Provider unavailable", image_ids: [], created_at: "",
       source_image_path: "/tmp/original-export.png", parameters: { ...parameters, outputFormat: format },
     }];
@@ -790,20 +843,16 @@ describe("CanvasPage", () => {
     await waitFor(() => expect(editImage).toHaveBeenCalledWith(expect.objectContaining({
       ...parameters, sourceImagePaths: ["/tmp/original-export.png"],
     })));
-    if (format === "jpeg") {
-      expect(editImage.mock.calls[0][0].outputFormat).toBe("jpeg");
-    } else {
-      expect(editImage.mock.calls[0][0]).not.toHaveProperty("outputFormat");
-    }
+    expect(editImage.mock.calls[0][0].outputFormat).toBe(format);
   });
 
   it("retries historical canvas placeholders with the saved model's defaults", async () => {
     const document = canvasDocumentWithImage();
     document.content.generation_requests = [{
-      request_id: "old-grok", project_id: "project-1", prompt: "Retry sketch",
+      request_id: "old-banana", project_id: "project-1", prompt: "Retry sketch",
       frame: document.content.frame, status: "failed", error: "Provider unavailable", image_ids: [], created_at: "",
       source_image_path: "/tmp/original-export.png",
-      parameters: { model: "grok-imagine-image-2.0", prompt: "", size: "auto", quality: "auto", outputFormat: "png" },
+      parameters: { model: "gemini-nano-banana-2.1", prompt: "", size: "auto", quality: "auto", outputFormat: "png" },
     }];
     getCanvasDocument.mockResolvedValueOnce(document);
     render(<CanvasPage />, { wrapper: TestWrapper });
@@ -811,7 +860,7 @@ describe("CanvasPage", () => {
     fireEvent.click(screen.getByRole("tab", { name: "Generation" }));
     fireEvent.click(screen.getByRole("button", { name: "canvas.generationRetry" }));
     await waitFor(() => expect(editImage).toHaveBeenCalledTimes(1));
-    expect(editImage.mock.calls[0][0]).toMatchObject({ model: "grok-imagine-image-2.0" });
+    expect(editImage.mock.calls[0][0]).toMatchObject({ model: "gemini-nano-banana-2.1" });
     for (const field of ["quality", "size", "outputFormat"]) {
       expect(editImage.mock.calls[0][0]).not.toHaveProperty(field);
     }
@@ -907,7 +956,7 @@ describe("CanvasPage", () => {
     render(<CanvasPage />, { wrapper: TestWrapper });
     await screen.findByText("Canvas stage");
     const properties = screen.getByRole("tab", {
-      name: "canvas.propertiesTitle",
+      name: "canvas.properties",
     });
     expect(properties).toHaveAttribute("aria-selected", "true");
     const generation = screen.getByRole("tab", { name: "Generation" });

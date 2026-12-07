@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { LoadingManager } from "three";
+import { generationErrorMessage } from "../../../lib/generationMessages";
 import { hasTauriRuntime, toAssetUrl } from "../../../lib/desktop";
 import { importCanvasAsset } from "../../canvas/commands";
 import { pickNamedSourceImages } from "../../assets/commands";
@@ -11,6 +12,13 @@ import {
   type ModelDraft,
 } from "./types";
 import { checkEmbeddedGlb, MAX_GLB_BYTES, type PortableModel } from "./glb";
+import { parseThreeObject, readThreeObject } from "./threeObject";
+
+function inspectModel(name: string, bytes: ArrayBuffer) {
+  if (/\.json$/i.test(name)) { readThreeObject(bytes); return undefined; }
+  return checkEmbeddedGlb(bytes);
+}
+
 type ModelSource = NonNullable<ModelDraft["source"]>;
 type FileRecord = {
   id: string;
@@ -53,7 +61,12 @@ export function draftFromGlb({ portable, ...source }: PickedGlb): ModelDraft {
 }
 export async function pickGlb(): Promise<PickedGlb | null> {
   if (hasTauriRuntime()) {
-    const item = await invoke<FileRecord | null>("pick_promo_model");
+    const item = await invoke<FileRecord | null>("pick_promo_model").catch((cause: unknown) => {
+      const reason = generationErrorMessage(cause);
+      if (reason && ["invalidScene", "invalidGlb", "externalAsset", "modelTooLarge"].includes(reason))
+        throw new Error(reason);
+      throw new Error("modelTransferError");
+    });
     if (!item) return null;
     const source = {
       modelAssetId: item.id,
@@ -68,21 +81,21 @@ export async function pickGlb(): Promise<PickedGlb | null> {
     if (!response.ok) throw new Error("missingModel");
     return {
       ...source,
-      portable: checkEmbeddedGlb(await response.arrayBuffer()),
+      portable: inspectModel(source.name, await response.arrayBuffer()),
     };
   }
   const file = await new Promise<File | null>((resolve) => {
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = ".glb";
+    input.accept = ".glb,.json";
     input.onchange = () => resolve(input.files?.[0] ?? null);
     input.oncancel = () => resolve(null);
     input.click();
   });
   if (!file) return null;
-  if (file.size > MAX_GLB_BYTES) throw new Error("invalidGlb");
+  if (file.size > MAX_GLB_BYTES) throw new Error("modelTooLarge");
   const bytes = await file.arrayBuffer();
-  const portable = checkEmbeddedGlb(bytes);
+  const portable = inspectModel(file.name, bytes);
   const modelAssetId = crypto.randomUUID();
   await storeBrowserModel("readwrite", (s) => s.put(bytes, modelAssetId));
   return { modelAssetId, path: "", name: file.name, portable };
@@ -92,7 +105,7 @@ export async function loadGlb(source: ModelSource) {
   if (hasTauriRuntime()) {
     const { file_path } = await invoke<FileRecord>("resolve_promo_model", {
       id: source.modelAssetId,
-    });
+    }).catch(() => { throw new Error("missingModel"); });
     const response = await fetch(toAssetUrl(file_path));
     if (!response.ok) throw new Error("missingModel");
     data = await response.arrayBuffer();
@@ -102,7 +115,7 @@ export async function loadGlb(source: ModelSource) {
     );
     if (!data) throw new Error("missingModel");
   }
-  return parseModelGlb(data);
+  return /\.json$/i.test(source.name) ? parseThreeObject(data) : parseModelGlb(data);
 }
 export async function parseModelGlb(data: ArrayBuffer, restoreAppUnits = true) {
   const portable = checkEmbeddedGlb(data);

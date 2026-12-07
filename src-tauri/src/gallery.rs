@@ -8,15 +8,16 @@ fn trash_cutoff_timestamp(retention_days: u32) -> String {
 }
 
 fn permanently_delete_generation_files_and_records(
-    app: &tauri::AppHandle,
+    fm: &file_manager::FileManager,
     conn: &Connection,
     generation_id: &str,
+    automatic: bool,
 ) -> Result<(), String> {
-    let fm =
-        file_manager::FileManager::new(crate::storage::asset_root(app).map_err(|e| e.to_string())?);
     let tx = rusqlite::Transaction::new_unchecked(conn, rusqlite::TransactionBehavior::Immediate)
         .map_err(|e| e.to_string())?;
-    crate::canvas_assets::ensure_generation_unreferenced(&tx, generation_id)?;
+    if automatic {
+        crate::canvas_assets::ensure_generation_unreferenced(&tx, generation_id)?;
+    }
     let paths = {
         let mut stmt = tx
             .prepare("SELECT file_path, thumbnail_path FROM images WHERE generation_id=?1")
@@ -70,9 +71,11 @@ pub(crate) fn purge_trashed_generations(
     let conn = db.conn.lock().map_err(|e| e.to_string())?;
     let ids = purge_candidates(&conn, &cutoff)?;
 
+    let fm =
+        file_manager::FileManager::new(crate::storage::asset_root(app).map_err(|e| e.to_string())?);
     let mut deleted = 0;
     for id in &ids {
-        permanently_delete_generation_files_and_records(app, &conn, id)?;
+        permanently_delete_generation_files_and_records(&fm, &conn, id, true)?;
         deleted += 1;
     }
 
@@ -144,5 +147,54 @@ pub(crate) fn permanently_delete_generation(
     let _library_operation = crate::storage::write_operation::<String>()?;
     log::info!("Permanently deleting generation {}", id);
     let conn = db.conn.lock().map_err(|e| e.to_string())?;
-    permanently_delete_generation_files_and_records(&app, &conn, &id)
+    let fm = file_manager::FileManager::new(
+        crate::storage::asset_root(&app).map_err(|e| e.to_string())?,
+    );
+    permanently_delete_generation_files_and_records(&fm, &conn, &id, false)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn confirmed_deletion_removes_a_referenced_image_and_thumbnail() {
+        let root = std::env::temp_dir().join(format!("astro-trash-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(root.join("images")).unwrap();
+        fs::create_dir_all(root.join("thumbnails")).unwrap();
+        let image = root.join("images/result.png");
+        let thumbnail = root.join("thumbnails/result.png");
+        fs::write(&image, b"image").unwrap();
+        fs::write(&thumbnail, b"thumbnail").unwrap();
+        let db = Database::open(&root.join("library.db")).unwrap();
+        db.run_migrations().unwrap();
+        let conn = db.conn.lock().unwrap();
+        conn.execute("INSERT INTO generations(id,prompt,engine,status,deleted_at) VALUES('item','test','test','completed','2000')", []).unwrap();
+        conn.execute("INSERT INTO images(id,generation_id,file_path,thumbnail_path) VALUES('image','item',?1,?2)", params![image.to_str().unwrap(), thumbnail.to_str().unwrap()]).unwrap();
+        let document = root.join("canvas.json");
+        fs::write(
+            &document,
+            r#"{"layers":[{"objects":[{"id":"obj","asset_id":"image"}]}]}"#,
+        )
+        .unwrap();
+        conn.execute("INSERT INTO canvas_documents(id,project_id,name,document_path) VALUES('canvas','default','Test',?1)", [document.to_str().unwrap()]).unwrap();
+        assert!(crate::canvas_assets::ensure_generation_unreferenced(&conn, "item").is_err());
+        let fm = file_manager::FileManager::new(root.clone());
+        permanently_delete_generation_files_and_records(&fm, &conn, "item", false).unwrap();
+        assert_eq!(
+            conn.query_row(
+                "SELECT count(*) FROM generations WHERE id='item'",
+                [],
+                |r| r.get::<_, i64>(0)
+            )
+            .unwrap(),
+            0
+        );
+        assert!(!image.exists() && !thumbnail.exists());
+        assert!(document.exists());
+        drop(conn);
+        drop(db);
+        fs::remove_dir_all(root).unwrap();
+    }
 }

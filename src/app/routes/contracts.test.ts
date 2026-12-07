@@ -140,13 +140,13 @@ describe("routes/contracts", () => {
     expect(getRouteLayout("gallery")).toEqual({
       kind: "gallery",
       sidebar: { type: "hidden", useProjectFromPath: false },
-      clearProjectOnEnter: true,
+      clearProjectOnEnter: false,
     });
 
     expect(getRouteLayout("trash")).toEqual({
       kind: "trash",
       sidebar: { type: "hidden", useProjectFromPath: false },
-      clearProjectOnEnter: true,
+      clearProjectOnEnter: false,
     });
 
     expect(getRouteLayout("unknown")).toEqual(getRouteLayout("default"));

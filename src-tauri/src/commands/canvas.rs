@@ -173,7 +173,7 @@ pub(crate) async fn pick_promo_model(
     app: tauri::AppHandle,
 ) -> Result<Option<crate::canvas::model_assets::ImportedModel>, AppError> {
     let Some(picked) = rfd::AsyncFileDialog::new()
-        .add_filter("glTF Binary", &["glb"])
+        .add_filter("3D models", &["glb", "json"])
         .pick_file()
         .await
     else {

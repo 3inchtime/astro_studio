@@ -2,9 +2,13 @@
   "canvas": "节点画布",
   "add": "添加节点",
   "types": {
-    "text": "提示词",
+    "text": "文字",
     "reference": "参考图",
-    "generate": "图像生成器"
+    "generate": "生图",
+    "textToImage": "文生图",
+    "imageToImage": "图生图",
+    "model": "3D 模型",
+    "canvas": "无限画布"
   },
   "promptPlaceholder": "描述你想生成的图像…",
   "pickImage": "选择图像",
@@ -41,13 +45,13 @@
   "loading": "正在打开节点画布…",
   "errors": {
     "missingNode": "其中一个节点已被删除。请重新选择节点。",
-    "invalidTarget": "请将此输出连接到图像生成器的输入端口。",
+    "invalidTarget": "此节点不接受该类型的输入。",
     "self": "请选择另一个节点进行连接。",
     "duplicate": "这两个节点已经连接。",
     "cycle": "该连接会形成循环。请选择其他输入端口。",
-    "missingPrompt": "请连接提示词节点，输入图像描述后再生成。",
-    "emptyPrompt": "在已连接的提示词节点中输入图像描述。",
-    "missingImage": "请先选择参考图，或运行已连接的图像生成器。",
+    "missingPrompt": "请连接文字节点，输入图像描述后再生成。",
+    "emptyPrompt": "请先填写提示词。",
+    "missingImage": "请添加参考图，或先在上游节点发布图像。",
     "unsupportedImages": "请选择支持参考图的模型，或断开图像输入。",
     "tooManyImages": "参考图数量超过此模型的上限。请断开部分图像输入后重试。",
     "desktopOnly": "请打开桌面应用以生成图像。",
@@ -56,8 +60,25 @@
     "generationFailed": "图像生成失败。",
     "providerSetup": "请前往设置，为此模型配置图像服务提供商。",
     "uncertain": "请求的结果尚不明确。请检查生成历史。再次生成可能会重复产生费用。",
-    "noImage": "任务已完成，但没有返回图像。"
+    "noImage": "任务已完成，但没有返回图像。",
+    "unavailableModel": "此模型已不可用。请先选择模型再生成。"
   },
   "detachRequest": "停止跟踪请求",
-  "variation": "创建变体"
+  "variation": "继续迭代",
+  "uploadModel": "上传模型",
+  "openModel": "预览模型",
+  "openCanvas": "编辑画布",
+  "fixedView": "固定取景",
+  "changed": "输入已更新，可重新生成",
+  "selectResult": "使用结果 {{n}}",
+  "addImages": "添加参考图",
+  "showInput": "预览参考图 {{n}}",
+  "connectedImage": "上游图像",
+  "moveUp": "上移参考图 {{n}}",
+  "moveDown": "下移参考图 {{n}}",
+  "removeInput": "移除参考图 {{n}}",
+  "referenceOrigin": {
+    "generated": "生成的参考图",
+    "capture": "取景参考图"
+  }
 }

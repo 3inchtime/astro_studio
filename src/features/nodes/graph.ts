@@ -1,7 +1,17 @@
+import { upgradeCombinedGenerators } from "./graphMigration";
 import { DEFAULT_IMAGE_MODEL, findImageModel, getImageModelCatalogEntry } from "../../lib/modelCatalog";
-import type { ImageModel } from "../../types";
+import type { CanvasFrame, ImageModel, ImageSize } from "../../types";
 
-export type NodeKind = "text" | "reference" | "generate";
+export const paletteKinds = ["text", "reference", "generate", "model", "canvas"] as const;
+export type NodeKind = typeof paletteKinds[number] | "textToImage" | "imageToImage";
+export type FrameKind = "model" | "canvas";
+export function isGenerator(kind: NodeKind) {
+  return kind === "generate" || kind === "textToImage" || kind === "imageToImage";
+}
+export interface ImageInput {
+  id: string;
+  path: string;
+}
 
 export interface WorkflowNode {
   id: string;
@@ -11,7 +21,21 @@ export interface WorkflowNode {
   text: string;
   path: string;
   model: ImageModel;
+  unavailableModel?: string;
   resultPath?: string;
+  snapshotSourceId?: string;
+  snapshotRequestId?: string;
+  results?: string[];
+  documentId?: string;
+  cameraId?: string;
+  fixedFrame?: CanvasFrame;
+  localImages?: ImageInput[];
+  inputOrder?: string[];
+  size?: ImageSize;
+  aspectRatio?: string;
+  imageCount?: number;
+  submittedInputs?: string;
+  resultInputs?: string;
   jobId?: string;
   clientRequestId?: string;
   error?: string;
@@ -25,7 +49,7 @@ export interface WorkflowGraph {
 
 export type GraphErrorCode =
   | "missingNode" | "invalidTarget" | "self" | "duplicate" | "cycle"
-  | "missingPrompt" | "emptyPrompt" | "missingImage" | "unsupportedImages" | "tooManyImages";
+  | "missingPrompt" | "emptyPrompt" | "missingImage" | "unavailableModel" | "unsupportedImages" | "tooManyImages";
 
 export class GraphError extends Error {
   constructor(public readonly code: GraphErrorCode) {
@@ -40,15 +64,21 @@ export function makeNode(kind: NodeKind, x: number, y: number): WorkflowNode {
 
 export function initialGraph(): WorkflowGraph {
   const prompt = makeNode("text", 40, 80);
-  const generate = makeNode("generate", 370, 120);
-  return { version: 1, nodes: [prompt, generate], edges: [{ source: prompt.id, target: generate.id }] };
+  const generator = makeNode("generate", 400, 80);
+  return { version: 1, nodes: [prompt, generator], edges: [{ source: prompt.id, target: generator.id }] };
 }
 
 export function connectNodes(graph: WorkflowGraph, source: string, target: string): WorkflowGraph {
   const destination = graph.nodes.find(node => node.id === target);
-  if (!destination || !graph.nodes.some(node => node.id === source)) throw new GraphError("missingNode");
+  const input = graph.nodes.find(node => node.id === source);
+  if (!destination || !input) throw new GraphError("missingNode");
   if (source === target) throw new GraphError("self");
-  if (destination.kind !== "generate") throw new GraphError("invalidTarget");
+  const acceptsImage = destination.kind === "canvas" || destination.kind === "imageToImage";
+  const acceptsProducer = destination.kind === "reference"
+    && (isGenerator(input.kind) || input.kind === "canvas" || input.kind === "model");
+  if (destination.kind !== "generate" && !(acceptsImage && input.kind !== "text") && !acceptsProducer) {
+    throw new GraphError("invalidTarget");
+  }
 
   const outgoing = new Map<string, string[]>();
   for (const edge of graph.edges) {
@@ -71,34 +101,72 @@ export function connectNodes(graph: WorkflowGraph, source: string, target: strin
   return { ...graph, edges: [...graph.edges, { source, target }] };
 }
 
-export function resolveInputs(graph: WorkflowGraph, target: string): { prompt: string; paths: string[] } {
-  const nodes = new Map(graph.nodes.map(node => [node.id, node]));
-  const generator = nodes.get(target);
-  if (!generator) throw new GraphError("missingNode");
-  if (generator.kind !== "generate") throw new GraphError("invalidTarget");
+export function connectedImageSource(graph: WorkflowGraph, nodeId: string, inputId: string): string | undefined {
+  return graph.edges.find(edge => edge.target === nodeId && (
+    inputId === "node:" + edge.source || inputId.startsWith("node:" + edge.source + "/")
+  ))?.source;
+}
 
-  let hasPromptNode = false;
-  const prompts: string[] = [];
-  const paths: string[] = [];
+export function orderedImages(graph: WorkflowGraph, node: WorkflowNode): ImageInput[] {
+  const byId = new Map(graph.nodes.map(item => [item.id, item]));
+  const inputs = new Map<string, ImageInput>();
   for (const edge of graph.edges) {
-    if (edge.target !== target) continue;
-    const input = nodes.get(edge.source);
-    if (!input) throw new GraphError("missingNode");
-    if (input.kind === "text") {
-      hasPromptNode = true;
-      const text = input.text.trim();
-      if (text) prompts.push(text);
+    if (edge.target !== node.id) continue;
+    const source = byId.get(edge.source);
+    if (!source) throw new GraphError("missingNode");
+    if (source.kind === "text" || (node.kind === "reference" && node.snapshotSourceId === source.id)) continue;
+    const sourceId = "node:" + source.id;
+    if (source.kind === "reference") {
+      const images = orderedImages(graph, source);
+      if (!images.length) inputs.set(sourceId, { id: sourceId, path: "" });
+      for (const image of images) {
+        const id = image.id === "local:legacy" ? sourceId : sourceId + "/" + image.id;
+        inputs.set(id, { id, path: image.path });
+      }
     } else {
-      const path = input.kind === "reference" ? input.path : input.resultPath;
-      if (!path?.trim()) throw new GraphError("missingImage");
-      paths.push(path);
+      inputs.set(sourceId, { id: sourceId, path: source.resultPath ?? "" });
     }
   }
-  if (!prompts.length) throw new GraphError(hasPromptNode ? "emptyPrompt" : "missingPrompt");
+  if (node.kind === "reference" && node.path && !node.localImages) {
+    inputs.set("local:legacy", { id: "local:legacy", path: node.path });
+  }
+  for (const local of node.localImages ?? []) {
+    const id = "local:" + local.id;
+    inputs.set(id, { id, path: local.path });
+  }
+  const ordered: ImageInput[] = [];
+  for (const id of node.inputOrder ?? []) {
+    const input = inputs.get(id);
+    if (input) { ordered.push(input); inputs.delete(id); }
+  }
+  return [...ordered, ...inputs.values()];
+}
+
+export function resolveInputs(graph: WorkflowGraph, target: string): { prompt: string; paths: string[] } {
+  const generator = graph.nodes.find(node => node.id === target);
+  if (!generator) throw new GraphError("missingNode");
+  if (!isGenerator(generator.kind)) throw new GraphError("invalidTarget");
+  if (generator.unavailableModel) throw new GraphError("unavailableModel");
+  const nodes = new Map(graph.nodes.map(node => [node.id, node]));
+  const promptNodes = graph.edges.filter(edge => edge.target === target)
+    .map(edge => nodes.get(edge.source)).filter(node => node?.kind === "text");
+  const prompts = [generator.text, ...promptNodes.map(node => node!.text)]
+    .map(text => text.trim()).filter(Boolean);
+  if (!prompts.length) throw new GraphError(generator.kind === "generate" && !promptNodes.length ? "missingPrompt" : "emptyPrompt");
+  const paths = orderedImages(graph, generator).map(input => input.path);
+  if (paths.some(path => !path.trim()) || (generator.kind === "imageToImage" && !paths.length)) throw new GraphError("missingImage");
   const model = getImageModelCatalogEntry(generator.model);
   if (paths.length && !model.supportsEdit) throw new GraphError("unsupportedImages");
   if (paths.length > (model.maxReferenceImages ?? 16)) throw new GraphError("tooManyImages");
   return { prompt: prompts.join("\n\n"), paths };
+}
+
+// Stored only as a change indicator; image bytes stay out of the job fingerprint.
+export function inputSignature(node: WorkflowNode, inputs: ReturnType<typeof resolveInputs>) {
+  const text = JSON.stringify([inputs.prompt, inputs.paths, node.model, node.size, node.aspectRatio, node.imageCount]);
+  let hash = 2166136261;
+  for (let i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619);
+  return String(hash >>> 0);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -108,13 +176,25 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 function isWorkflowNode(value: unknown): value is WorkflowNode {
   if (!isRecord(value)) return false;
   return typeof value.id === "string" && value.id.trim() !== ""
-    && (value.kind === "generate" || value.kind === "text" || value.kind === "reference")
+    && (typeof value.kind === "string" && [...paletteKinds, "textToImage", "imageToImage"].includes(value.kind))
     && Number.isFinite(value.x) && Number.isFinite(value.y)
     && typeof value.text === "string" && typeof value.path === "string"
     && typeof value.model === "string" && findImageModel(value.model)?.id === value.model
-    && ["resultPath", "jobId", "clientRequestId", "error"].every(
+    && (value.imageCount === undefined || Number.isInteger(value.imageCount))
+    && [value.results, value.inputOrder].every(list => list === undefined || (Array.isArray(list) && list.every(id => typeof id === "string")))
+    && (value.localImages === undefined || (Array.isArray(value.localImages) && value.localImages.every(item => isRecord(item) && typeof item.id === "string" && typeof item.path === "string")))
+    && (value.fixedFrame === undefined || (isRecord(value.fixedFrame) && [value.fixedFrame.x, value.fixedFrame.y, value.fixedFrame.width, value.fixedFrame.height].every(Number.isFinite) && typeof value.fixedFrame.aspect === "string"))
+    && ["snapshotRequestId", "snapshotSourceId", "resultPath", "unavailableModel", "jobId", "clientRequestId", "error", "documentId", "size", "aspectRatio", "submittedInputs", "resultInputs", "cameraId"].every(
       key => value[key] === undefined || typeof value[key] === "string",
     );
+}
+
+function restoreCatalogModel(value: unknown): unknown {
+  if (!isRecord(value) || typeof value.model !== "string" || !value.model.trim()) return value;
+  const previous = typeof value.unavailableModel === "string" ? value.unavailableModel : value.model;
+  const current = findImageModel(previous);
+  if (current?.id === value.model && !value.unavailableModel) return value;
+  return { ...value, model: current?.id ?? DEFAULT_IMAGE_MODEL, unavailableModel: current ? undefined : previous };
 }
 
 function graphKey(scope: string): string {
@@ -126,16 +206,19 @@ export function readSavedGraph(scope: string): WorkflowGraph | null {
   if (stored === null) return null;
   try {
     const data: unknown = JSON.parse(stored);
-    if (!isRecord(data) || data.version !== 1 || !Array.isArray(data.nodes)
-      || !data.nodes.every(isWorkflowNode) || !Array.isArray(data.edges)
-      || new Set(data.nodes.map(node => node.id)).size !== data.nodes.length) return null;
+    if (!isRecord(data) || data.version !== 1 || !Array.isArray(data.nodes) || !Array.isArray(data.edges)) return null;
+    const nodes = data.nodes.map(restoreCatalogModel);
+    if (!nodes.every(isWorkflowNode) || new Set(nodes.map(node => node.id)).size !== nodes.length) return null;
 
-    let graph: WorkflowGraph = { version: 1, nodes: data.nodes, edges: [] };
+    const restored = nodes.map(node => node.kind === "reference" && node.path && !node.localImages
+      ? { ...node, path: "", localImages: [{ id: "legacy", path: node.path }] }
+      : node);
+    let graph: WorkflowGraph = { version: 1, nodes: restored, edges: [] };
     for (const edge of data.edges) {
       if (!isRecord(edge) || typeof edge.source !== "string" || typeof edge.target !== "string") return null;
       graph = connectNodes(graph, edge.source, edge.target);
     }
-    return graph;
+    return upgradeCombinedGenerators(graph);
   } catch (error) {
     if (error instanceof SyntaxError || error instanceof GraphError) return null;
     throw error;

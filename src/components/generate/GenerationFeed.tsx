@@ -1,10 +1,9 @@
-import { ArrowUpRight, PencilLine } from "lucide-react";
 import { AnimatePresence } from "framer-motion";
 
-import type { CSSProperties } from "react";
-import { getImageModelCatalogEntry } from "../../lib/modelCatalog";
+import { X } from "lucide-react";
+import { useState } from "react";
 import { toAssetUrl } from "../../lib/api";
-import type { EditSourceImage, ImageModel, ImageOutputFormat, ImageSize } from "../../types";
+import type { EditSourceImage } from "../../types";
 import "./proofing.css";
 import { useTranslation } from "react-i18next";
 import type { Message, MessageImage, PromptAgentMessage } from "../../types";
@@ -12,9 +11,9 @@ import MessageBubble from "./MessageBubble";
 
 interface GenerationFeedProps {
   messages: Message[];
-  output: { model: ImageModel; size: ImageSize; aspectRatio?: string; format: ImageOutputFormat; count: number };
-  onFocusPrompt: () => void;
-  source?: EditSourceImage;
+  sources: EditSourceImage[];
+  onRemoveSource: (id: string) => void;
+  showSourceStrip: boolean;
   chatViewportHeight: number;
   isPromptFavorited: (message: Message) => boolean;
   onImageClick: (images: MessageImage[], index: number) => void;
@@ -49,9 +48,9 @@ function groupTurns(messages: Message[]) {
 
 export default function GenerationFeed({
   messages,
-  output,
-  source,
-  onFocusPrompt,
+  sources,
+  onRemoveSource,
+  showSourceStrip,
   chatViewportHeight,
   isPromptFavorited,
   onImageClick,
@@ -87,7 +86,7 @@ export default function GenerationFeed({
     : agentMessages;
 
   if (messages.length === 0 && visibleAgentMessages.length === 0) {
-    return <EmptyState output={output} source={source} onFocusPrompt={onFocusPrompt} />;
+    return sources.length ? <SourcePreview sources={sources} onRemoveSource={onRemoveSource} showSourceStrip={showSourceStrip} /> : null;
   }
 
   return (
@@ -132,41 +131,28 @@ export default function GenerationFeed({
   );
 }
 
-function EmptyState({ output, source, onFocusPrompt }: Pick<GenerationFeedProps, "output" | "source" | "onFocusPrompt">) {
+function SourcePreview({ sources, onRemoveSource, showSourceStrip }: Pick<GenerationFeedProps, "sources" | "onRemoveSource" | "showSourceStrip">) {
   const { t } = useTranslation();
-  const model = getImageModelCatalogEntry(output.model);
-  const shape = model.parameterCapabilities.aspectRatios
-    ? output.aspectRatio ?? "1:1"
-    : output.size;
-  const [width, height] = shape.split(/[:x]/).map(Number);
-  const ratio = width > 0 && height > 0 ? width / height : 1.5;
-  const shapeLabel = shape === "auto" ? t("generate.auto") : shape.replace("x", " × ");
-
+  const [selectedId, setSelectedId] = useState<string>();
+  const active = sources.find(source => source.id === selectedId) ?? sources[0];
   return (
-    <div className="proof-start">
-      <div className="proof-start-layout">
-        <div className="proof-start-copy">
-          <h2>{t(source ? "generationDesign.editTitle" : "generate.emptyTitle")}</h2>
-          <button type="button" className="focus-ring proof-start-prompt" onClick={onFocusPrompt}>
-            <PencilLine size={15} aria-hidden />
-            {t("studio.writePrompt", { defaultValue: "Write a prompt" })}
-            <ArrowUpRight size={14} aria-hidden />
-          </button>
-        </div>
-        <figure className="proof-format">
-          <div className="proof-format-window">
-            <div className="proof-format-plate" style={{ "--plate-ratio": ratio } as CSSProperties}>
-              {source
-                ? <img src={toAssetUrl(source.path)} alt={source.label} />
-                : <div className="proof-chrome-object" aria-hidden><i /><i /><i /></div>}
-            </div>
-          </div>
-          <figcaption>
-            <span>{t(model.i18nKey)}</span>
-            <span>{shapeLabel}<span className="proof-format-spec">{output.format.toUpperCase()} × {output.count}</span></span>
-          </figcaption>
-        </figure>
+    <figure className="source-preview">
+      <div className="source-preview-image">
+        <img src={toAssetUrl(active.path)} alt={active.label} />
       </div>
-    </div>
+      <figcaption>
+        <span>{t("generate.editingSources", { count: sources.length })}</span>
+        <span className="truncate" title={active.label}>{active.label}</span>
+        {showSourceStrip && <button type="button" className="source-remove focus-ring"
+          aria-label={t("generate.removeSource")} title={t("generate.removeSource")}
+          onClick={() => onRemoveSource(active.id)}><X size={15} /></button>}
+      </figcaption>
+      {sources.length > 1 && <div className="source-filmstrip">
+        {sources.map(source => <button type="button" key={source.id} title={source.label}
+          aria-pressed={source.id === active.id} onClick={() => setSelectedId(source.id)}>
+          <img src={toAssetUrl(source.path)} alt={source.label} />
+        </button>)}
+      </div>}
+    </figure>
   );
 }

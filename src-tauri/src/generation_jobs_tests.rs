@@ -6058,8 +6058,8 @@ fn modern_startup_candidate_loader_rejects_corrupt_recovery_without_mutation() {
 fn dimensions_survive_execution_metadata_and_retry_without_changing_legacy_snapshots() {
     let fixture = JobFixture::new();
     let mut request = fixture.prepared("native-dimensions", "native-dimensions");
-    request.model = crate::models::ENGINE_GROK.to_string();
-    request.provider_kind = "xai".to_string();
+    request.model = crate::models::ENGINE_NANO_BANANA_21.to_string();
+    request.provider_kind = "gemini".to_string();
     request.request_options.aspect_ratio = Some("16:9".to_string());
     request.request_options.resolution = Some("2K".to_string());
     let queued = fixture.enqueue_prepared(&request).unwrap();

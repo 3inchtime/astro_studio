@@ -12,7 +12,6 @@ import {
   Group,
   Image,
   ImagePlus,
-  Images,
   Layers,
   LayoutTemplate,
   LockKeyhole,
@@ -153,7 +152,6 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
       /* The unfinished brief remains editable if the storage quota is full. */
     }
   }, [briefKey, brief, promo]);
-  const designRole = promo && tab === "model" ? "modeling" : "layout";
   const textSettings =
     "/settings?" +
     new URLSearchParams({
@@ -162,7 +160,7 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
         "/canvas?" + new URLSearchParams({ document: selectedDocumentId ?? "", promo: tab }),
     }) + "#llm-services";
   const servicePicker = inRouter && (
-    <DesignServicePicker role={designRole}>
+    <DesignServicePicker role="layout">
       <DesignSettingsLink
         className="promo-settings-link"
         href={textSettings}
@@ -303,7 +301,7 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
     setPreview(null);
     setError("");
   }
-  function draft(input?: "photo" | "views" | "glb") {
+  function draft(input?: "photo" | "glb") {
     void run(async () => {
       const snapshot = historyPresentRef.current;
       let photo: PromoAsset | undefined;
@@ -311,19 +309,12 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
       if (input === "photo") {
         photo = await pickPromoImage();
         if (!photo) return;
-      } else if (input) {
-        const { pickReferenceImages, pickGlb, draftFromGlb } = await import("./model/modelAssets");
+      } else if (input === "glb") {
+        const { pickGlb, draftFromGlb } = await import("./model/modelAssets");
+        const source = await pickGlb();
+        if (!source) return;
         const { createSubject } = await import("./model/types");
-        model = createSubject();
-        if (input === "glb") {
-          const source = await pickGlb();
-          if (!source) return;
-          model.draft = draftFromGlb(source);
-        } else {
-          const views = await pickReferenceImages();
-          if (!views.length) return;
-          model.references = views;
-        }
+        model = { ...createSubject(), draft: draftFromGlb(source) };
       }
       const assets = existingLayoutAssets(snapshot);
       if (photo) assets.push(photo);
@@ -742,10 +733,8 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
             <div className="promo-start-sources" role="group" aria-label={msg("startFrom")}>
               <span>{msg("startFrom")}</span>
               <div className="promo-inline-tools">
-                {(["photo", "views", "glb"] as const).map((kind, i) => {
-                  const Icon = [ImagePlus, Images, Box][i];
-                  return <IconButton icon={Icon} label={msg(["fromPhoto", "fromViews", "fromGlb"][i])} key={kind} disabled={busy} onClick={() => draft(kind)} />;
-                })}
+                <IconButton icon={ImagePlus} label={msg("fromPhoto")} disabled={busy} onClick={() => draft("photo")} />
+                <IconButton icon={Box} label={t("nav.modeling")} disabled={busy} onClick={() => draft("glb")} />
               </div>
             </div>
             {error && (
@@ -773,7 +762,6 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
                   session={session}
                   generation={generation}
                   tab={tab}
-                  servicePicker={servicePicker}
                   onOpenCamera={() => {
                     selectTab("model");
                     setCaptureTarget(promo.activeVariantId);

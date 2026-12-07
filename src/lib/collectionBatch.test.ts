@@ -25,10 +25,10 @@ describe("collection batches", () => {
     };
     const first = await runGenerationBatch(records, "favorite", operation, checkpoint);
     expect(first.succeeded).toEqual(["b"]);
-    expect(first.failed).toEqual(["a"]);
+    expect(first.failed.get("a")).toEqual(new Error("offline"));
     expect(calls).toEqual(["a1", "a2", "b1"]);
     fail = false;
-    const remaining = selectLoadedGenerations(records, new Set(first.failed));
+    const remaining = selectLoadedGenerations(records, new Set(first.failed.keys()));
     const second = await runGenerationBatch(remaining, "favorite", operation, checkpoint);
     expect(second.succeeded).toEqual(["a"]);
     expect(calls).toEqual(["a1", "a2", "b1", "a2"]);
@@ -40,6 +40,6 @@ describe("collection batches", () => {
       if (id === "b") throw new Error("locked");
     }, new Set());
     expect(calls).toEqual(["a", "b"]);
-    expect(result).toEqual({ succeeded: ["a"], failed: ["b"] });
+    expect(result).toEqual({ succeeded: ["a"], failed: new Map([["b", new Error("locked")]]) });
   });
 });

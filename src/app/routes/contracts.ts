@@ -132,17 +132,17 @@ export const ROUTE_LAYOUTS: Record<RouteCategory, RouteLayout> = {
   extract: {
     kind: "extract",
     sidebar: { type: "hidden", useProjectFromPath: false },
-    clearProjectOnEnter: true,
+    clearProjectOnEnter: false,
   },
   modeling: {
     kind: "modeling",
     sidebar: { type: "hidden", useProjectFromPath: false },
-    clearProjectOnEnter: true,
+    clearProjectOnEnter: false,
   },
   canvas: {
     kind: "canvas",
     sidebar: { type: "hidden", useProjectFromPath: false },
-    clearProjectOnEnter: true,
+    clearProjectOnEnter: false,
   },
   projects: {
     kind: "projects",
@@ -162,22 +162,22 @@ export const ROUTE_LAYOUTS: Record<RouteCategory, RouteLayout> = {
   gallery: {
     kind: "gallery",
     sidebar: { type: "hidden", useProjectFromPath: false },
-    clearProjectOnEnter: true,
+    clearProjectOnEnter: false,
   },
   trash: {
     kind: "trash",
     sidebar: { type: "hidden", useProjectFromPath: false },
-    clearProjectOnEnter: true,
+    clearProjectOnEnter: false,
   },
   favorites: {
     kind: "favorites",
     sidebar: { type: "hidden", useProjectFromPath: false },
-    clearProjectOnEnter: true,
+    clearProjectOnEnter: false,
   },
   settings: {
     kind: "settings",
     sidebar: { type: "hidden", useProjectFromPath: false },
-    clearProjectOnEnter: true,
+    clearProjectOnEnter: false,
   },
   default: {
     kind: "default",

@@ -81,19 +81,25 @@ export function resizeFrameByAspect(
   frame: CanvasFrame,
   aspect: string,
 ): CanvasFrame {
-  const [widthRatio, heightRatio] = aspect.split(":").map(Number);
-  if (!widthRatio || !heightRatio) {
-    return frame;
+  const components = aspect.split(":").map(value => value.trim());
+  const decimal = /^(?:\d+(?:\.\d*)?|\.\d+)$/;
+  if (components.length !== 2 || !components.every(value => decimal.test(value))) return frame;
+  const [horizontal, vertical] = components.map(Number);
+  if (![horizontal, vertical, frame.width, frame.height].every(value => Number.isFinite(value) && value > 0)
+      || !Number.isFinite(frame.x) || !Number.isFinite(frame.y)) return frame;
+
+  // Divide first when possible. Reorder the same product for extreme ratios
+  // whose intermediate quotient overflows or loses precision below the normal range.
+  const scaledWidth = frame.width / horizontal;
+  let height = scaledWidth * vertical;
+  if (!Number.isFinite(scaledWidth) || scaledWidth < 2 ** -1022) {
+    const product = frame.width * vertical;
+    height = Number.isFinite(product) && product >= 2 ** -1022
+      ? product / horizontal : frame.width * (vertical / horizontal);
   }
-
-  const width = frame.width;
-  const height = width / (widthRatio / heightRatio);
-
-  return {
-    ...frame,
-    height,
-    aspect,
-  };
+  const y = frame.y + (frame.height - height) / 2;
+  if (!Number.isFinite(y) || !Number.isFinite(height) || height <= 0) return frame;
+  return { ...frame, y, height, aspect };
 }
 
 export function viewportFromWheel(

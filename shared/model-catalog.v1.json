@@ -14,18 +14,6 @@
       "generationPath": "interactions",
       "editPath": "interactions"
     },
-    "xai-images": {
-      "provider": "xai",
-      "baseUrl": "https://api.x.ai/v1",
-      "generationPath": "images/generations",
-      "editPath": "images/edits"
-    },
-    "seedream-images": {
-      "provider": "volcengine",
-      "baseUrl": "https://ark.cn-beijing.volces.com/api/v3",
-      "generationPath": "images/generations",
-      "editPath": "images/generations"
-    },
     "gemini-generate-content": {
       "provider": "google",
       "baseUrl": "https://generativelanguage.googleapis.com/v1beta/models",
@@ -147,63 +135,6 @@
         "moderationLevels": ["auto"],
         "inputFidelityOptions": ["high"],
         "imageCounts": [1]
-      }
-    },
-    "grok-imagine-image-2.0": {
-      "protocol": "xai-images",
-      "supportsEdit": true,
-      "maxReferenceImages": 5,
-      "advancedOptions": false,
-      "parameterDefaults": {
-        "size": "auto",
-        "quality": "auto",
-        "background": "auto",
-        "outputFormat": "jpeg",
-        "moderation": "auto",
-        "inputFidelity": "high",
-        "imageCount": 1,
-        "resolution": "1K",
-        "aspectRatio": "1:1"
-      },
-      "parameterCapabilities": {
-        "sizes": ["auto"],
-        "qualities": ["auto", "low", "medium"],
-        "backgrounds": ["auto"],
-        "outputFormats": ["jpeg"],
-        "moderationLevels": ["auto"],
-        "inputFidelityOptions": ["high"],
-        "imageCounts": [1, 2, 3, 4],
-        "resolutions": ["1K", "2K"],
-        "aspectRatios": ["1:1", "2:1", "1:2", "2:3", "3:2", "3:4", "4:3", "9:16", "16:9", "19.5:9", "9:19.5", "20:9", "9:20"]
-      },
-      "acceptedRequestValues": {
-        "imageCounts": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-      }
-    },
-    "seedream-5": {
-      "protocol": "seedream-images",
-      "supportsEdit": true,
-      "maxReferenceImages": 10,
-      "advancedOptions": false,
-      "parameterDefaults": {
-        "size": "auto",
-        "quality": "auto",
-        "background": "auto",
-        "outputFormat": "png",
-        "moderation": "auto",
-        "inputFidelity": "high",
-        "imageCount": 1,
-        "resolution": "2K"
-      },
-      "parameterCapabilities": {
-        "sizes": ["auto"],
-        "qualities": ["auto"],
-        "backgrounds": ["auto"],
-        "outputFormats": ["png", "jpeg"],
-        "moderationLevels": ["auto"],
-        "inputFidelityOptions": ["high"],
-        "imageCounts": [1],
-        "resolutions": ["auto", "1K", "1.5K", "2K"]
       }
     },
     "nano-banana": {
@@ -330,21 +261,6 @@
       "label": "Nano Banana 2.1",
       "i18nKey": "models.nanoBanana21",
       "profile": "gemini-nano-banana-2.1"
-    },
-    "grok-imagine-image-2.0": {
-      "label": "Grok Imagine 2.0",
-      "i18nKey": "models.grokImagine",
-      "profile": "grok-imagine-image-2.0"
-    },
-    "doubao-seedream-5-0-pro-260628": {
-      "label": "Seedream 5.0 Pro",
-      "i18nKey": "models.seedreamPro",
-      "profile": "seedream-5"
-    },
-    "doubao-seedream-5-0-flash-260915": {
-      "label": "Seedream 5.0 Flash",
-      "i18nKey": "models.seedreamFlash",
-      "profile": "seedream-5"
     },
     "nano-banana": {
       "label": "Nano Banana",

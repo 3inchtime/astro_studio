@@ -541,9 +541,7 @@ export interface ImageModelCatalogEntry {
   protocol:
     | "openai-images"
     | "gemini-generate-content"
-    | "gemini-interactions"
-    | "xai-images"
-    | "seedream-images";
+    | "gemini-interactions";
   advancedOptions: boolean;
   supportsEdit: boolean;
   maxReferenceImages?: number;

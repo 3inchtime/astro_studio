@@ -697,25 +697,6 @@
   color: var(--color-muted); font: 0.76rem/1.6 var(--font-mono, monospace);
 }
 .model-studio .model-inspector { padding: 14px; }
-.model-workflow-switch {
-  position: relative; isolation: isolate; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
-  padding: 3px; border: 1px solid var(--color-border-subtle);
-  border-radius: 12px; background: var(--color-subtle);
-}
-.model-workflow-switch::before {
-  content: ""; position: absolute; z-index: -1; inset: 3px auto 3px 3px;
-  width: calc((100% - 6px) / 3); border-radius: 9px; background: var(--color-signal);
-  transition: transform var(--motion-fast, 140ms) ease-out;
-}
-.model-workflow-switch[data-mode="sculpture"]::before { transform: translateX(100%); }
-.model-workflow-switch[data-mode="advanced"]::before { transform: translateX(200%); }
-.model-inspector .model-workflow-switch button {
-  display: inline-flex; justify-content: center; align-items: center; gap: 6px;
-  min-height: 36px; border: 0; border-radius: 9px; background: transparent; color: var(--color-muted);
-}
-.model-inspector .model-workflow-switch button[aria-pressed="true"] {
-  background: transparent; color: var(--color-on-signal); font-weight: 650;
-}
 .model-composer { display: grid; gap: 16px; padding: 3px 0 0; }
 .model-brief, .model-composer-photos { display: grid; gap: 7px; }
 .model-brief > span, .model-photos-heading > span { font-size: var(--text-body-sm); font-weight: 600; color: var(--color-foreground); }
@@ -739,14 +720,21 @@
 .model-composer-service { min-width: 0; margin: 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--color-border-subtle); }
 .model-composer-service .promo-settings-link { display: grid; place-items: center; width: 36px; height: 36px; }
 .model-studio .model-composer > .model-primary { justify-content: center; min-height: 40px; border-radius: 12px; }
-@media (prefers-reduced-motion: reduce) { .model-workflow-switch::before { transition: none; } }
 @container (max-width: 600px) {
   .model-studio[data-workspace="compose"] .model-stage-views { flex-basis: clamp(180px, 34vh, 340px); }
   .model-stage-column > .model-output { flex-basis: 100px; }
 }
-.model-effort { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
-.model-effort label { flex: 1; font-size: var(--text-xs); color: var(--color-muted); }
-.model-inspector .model-effort select { max-width: 60%; min-height: 30px; padding-inline: 7px; }
+/* Both parameter fields span the inspector. Keep settings beside the model label. */
+.model-service-fields { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.model-service-fields > label { grid-area: 1 / 1; }
+.model-service-fields .service-control-row { display: contents; }
+.model-service-fields .service-actions { grid-area: 1 / 2; justify-self: end; }
+.model-service-fields .service-control-row > select { grid-row: 2; }
+.model-service-fields .service-control-row > select,
+.model-service-fields > :is(div:not(.service-control-row), p) { grid-column: 1 / -1; }
+.model-service-fields > div:not(.service-control-row) { margin-block-start: 6px; }
+.model-service-fields select { width: 100%; }
+.model-composer-service .service-actions .promo-settings-link { width: 28px; height: 28px; }
 
 .model-sculpture { display: grid; gap: 10px; min-width: 0; }
 .model-sculpture p, .model-sculpture-steps small { margin: 0; color: var(--color-muted); }
@@ -761,3 +749,23 @@
 .model-sculpture .model-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 
 .model-details textarea.model-program-source { font-family: var(--font-mono, monospace); white-space: pre; overflow: auto; }
+
+.model-stage-column > details.model-output { display: block; flex: none; border-top: 1px solid var(--color-border); margin: 0; }
+.model-output summary { display: flex; align-items: center; gap: 8px; padding: 10px 14px; cursor: pointer; }
+.model-output summary::after { content: "⌄"; margin-inline-start: auto; }
+.model-output[open] pre { max-height: 8rem; overflow: auto; }
+.model-output > button { margin: 0 14px 5px; }
+.model-stage-column > .model-empty-guide { margin: 0; }
+.model-studio .model-composer-photo { width: 68px; height: 68px; }
+.model-studio .model-composer-photo .model-reference-thumb {
+  position: static; width: 100%; height: 100%; padding: 0; border-radius: 8px; overflow: hidden;
+}
+.model-studio .model-reference-thumb img { display: block; width: 100%; height: 100%; object-fit: contain; background: var(--color-subtle); }
+.model-studio .model-composer-photo button:not(.model-reference-thumb) {
+  width: 22px; height: 22px; min-width: 22px; padding: 0; inset: -4px -4px auto auto;
+}
+.model-reference-dialog { margin: auto; padding: 12px; width: min(78vw, 760px); color: var(--color-foreground); border: 1px solid var(--color-border); border-radius: 12px; background: var(--color-surface); }
+.model-reference-dialog::backdrop { background: #101313bd; }
+.model-reference-dialog header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+.model-reference-dialog header strong { overflow-wrap: anywhere; }
+.model-reference-dialog img { width: 100%; max-height: 70vh; object-fit: contain; }

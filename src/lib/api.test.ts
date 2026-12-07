@@ -751,25 +751,25 @@ describe("canvas generation recovery API", () => {
   });
 });
 
-describe("deletion waits for canvas references", () => {
-  it("waits for a pending canvas preview and save before deleting", async () => {
+describe("confirmed trash deletion", () => {
+  it("deletes independently of a pending canvas save", async () => {
     const { queueCanvasSave } = await import("./canvas/persistence");
     let resolve!:()=>void;
     queueCanvasSave("delete-pending",()=>new Promise<void>(yes=>{resolve=yes;}));
     tauriApi.invoke.mockClear();
     const deletion=permanentlyDeleteGeneration("generation-1");
     await vi.waitFor(()=>expect(resolve).toBeTypeOf("function"));
-    expect(tauriApi.invoke).not.toHaveBeenCalledWith("permanently_delete_generation",expect.anything());
-    resolve();await deletion;
+    await deletion;
+    resolve();
     expect(tauriApi.invoke).toHaveBeenCalledWith("permanently_delete_generation",{id:"generation-1"});
   });
-  it("blocks deletion when a canvas save failed", async () => {
+  it("allows deletion when a canvas save failed", async () => {
     const { queueCanvasSave, waitForCanvasSaves } = await import("./canvas/persistence");
     const write=vi.fn().mockRejectedValueOnce(new Error("disk full")).mockResolvedValue(undefined);
     await expect(queueCanvasSave("delete-failed",write).promise).rejects.toThrow("disk full");
     tauriApi.invoke.mockClear();
-    await expect(permanentlyDeleteGeneration("generation-2")).rejects.toThrow("disk full");
-    expect(tauriApi.invoke).not.toHaveBeenCalledWith("permanently_delete_generation",expect.anything());
+    await permanentlyDeleteGeneration("generation-2");
+    expect(tauriApi.invoke).toHaveBeenCalledWith("permanently_delete_generation",{id:"generation-2"});
     await waitForCanvasSaves("delete-failed",true,()=>true);
   });
 });

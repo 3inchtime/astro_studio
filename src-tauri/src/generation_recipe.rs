@@ -360,9 +360,6 @@ mod tests {
             ENGINE_GPT_IMAGE_FLARE,
             ENGINE_GPT_IMAGE_SUNBURST,
             ENGINE_NANO_BANANA_21,
-            ENGINE_GROK,
-            ENGINE_SEEDREAM_PRO,
-            ENGINE_SEEDREAM_FLASH,
             ENGINE_NANO_BANANA,
             ENGINE_NANO_BANANA_2,
             ENGINE_NANO_BANANA_PRO,
@@ -373,10 +370,10 @@ mod tests {
             );
         }
         let unsupported = GenerationJobOptions {
-            output_format: Some("png".into()),
+            output_format: Some("svg".into()),
             ..Default::default()
         };
-        assert!(validate_saved_recipe_options(ENGINE_GROK, &unsupported, 0).is_err());
+        assert!(validate_saved_recipe_options(ENGINE_NANO_BANANA_21, &unsupported, 0).is_err());
         let advanced = GenerationJobOptions {
             advanced_options: Some(ImageAdvancedOptions {
                 complexity: Some("high".into()),

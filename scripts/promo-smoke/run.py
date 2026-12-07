@@ -134,6 +134,7 @@ def main():
             # The live UI loads its locales with Vite's import.meta.glob transform.
             options = {
                 "configFile": False,
+                "worker": {"format": "es"},
                 "logLevel": "warn",
                 "define": {"process.env.NODE_ENV": '"production"'},
                 "build": {

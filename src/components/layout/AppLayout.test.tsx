@@ -44,6 +44,7 @@ vi.mock("../../lib/api", () => ({
   checkForUpdate: () => checkForUpdate(),
   isUpdateSupported: () => isUpdateSupported(),
   createConversation: vi.fn(),
+  getProjects: async () => [{ id: "a", name: "Poster" }, { id: "b", name: "Album" }],
   installUpdate: vi.fn(),
   relaunchApp: vi.fn(),
 }));
@@ -391,6 +392,31 @@ describe("AppLayout", () => {
         screen.getByTestId("conversation-active-conversation"),
       ).toHaveTextContent("project-conversation-1");
     });
+  });
+
+  it("returns to the right project conversation after changing tools and switching projects", async () => {
+    render(<MemoryRouter initialEntries={[ROUTES.projectChat("a", "first")]}>
+      <Routes><Route element={<AppLayout />}>
+        <Route path={ROUTE_PATHS.projectChatConversation} element={<p>chat</p>} />
+        <Route path={ROUTE_PATHS.projectHome} element={<p>home</p>} />
+        <Route path={ROUTES.canvas} element={<p>canvas</p>} />
+        <Route path={ROUTES.generate} element={<p>global</p>} />
+      </Route></Routes>
+    </MemoryRouter>);
+    fireEvent.click(screen.getByRole("link", { name: "Canvas" }));
+    const generate = screen.getByRole("link", { name: "Generate" });
+    expect(generate).toHaveAttribute("href", ROUTES.projectChat("a", "first"));
+    fireEvent.click(await screen.findByRole("button", { name: "Projects · Poster" }));
+    fireEvent.click(screen.getByRole("button", { name: "Album" }));
+    expect(generate).toHaveAttribute("href", ROUTES.projectChat("b"));
+    fireEvent.click(screen.getByRole("button", { name: "Projects · Album" }));
+    fireEvent.click(screen.getByRole("button", { name: "Poster" }));
+    fireEvent.click(generate);
+    expect(screen.getByTestId("conversation-active-conversation")).toHaveTextContent("first");
+    fireEvent.click(screen.getByRole("button", { name: "Projects · Poster" }));
+    fireEvent.click(screen.getByRole("button", { name: "workspace.unassigned" }));
+    expect(screen.getByText("global")).toBeInTheDocument();
+    expect(generate).toHaveAttribute("href", ROUTES.generate);
   });
 
   it("clears a project conversation selection when returning to global conversations", async () => {

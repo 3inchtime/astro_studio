@@ -1,7 +1,7 @@
 import { IconButton } from "../../components/common/IconButton";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import {
-  Aperture,
+  Aperture, Box, Frame, Images, Scan,
   GitBranchPlus,
   GripVertical,
   Image as ImageIcon,
@@ -12,17 +12,23 @@ import {
   Trash2,
   Unlink,
 } from "lucide-react";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { toAssetUrl } from "../../lib/desktop";
-import { IMAGE_MODEL_CATALOG } from "../../lib/modelCatalog";
-import type { WorkflowNode } from "./graph";
+import WorkflowImage from "./WorkflowImage";
+import { IMAGE_MODEL_CATALOG, getImageModelCatalogEntry } from "../../lib/modelCatalog";
+import NodeImageInputs from "./NodeImageInputs";
+import { isGenerator, type ImageInput, type WorkflowNode } from "./graph";
 
-export const nodeIcons = { text: TextCursorInput, reference: ImagePlus, generate: Aperture };
+export const nodeIcons = { text: TextCursorInput, reference: ImagePlus, generate: Aperture, textToImage: Aperture, imageToImage: Images, model: Box, canvas: Frame };
 export type Port = { id: string; type: "source" | "target" };
 export type CardNode = Node<{
   node: WorkflowNode;
   inputError?: string;
+  imageInputs: ImageInput[];
+  referenceOrigin?: "generated" | "capture";
+  published: boolean;
+  inputsChanged: boolean;
+  removeInput: (node: WorkflowNode, id: string) => void;
+  editFrame?: (node: WorkflowNode) => void;
   busy: boolean;
   removable: boolean;
   pending: Port | null;
@@ -36,21 +42,18 @@ export type CardNode = Node<{
   detach?: (id: string) => void;
 }, "workflow">;
 
-export function WorkflowImage({ path, alt }: { path: string; alt: string }) {
-  const { t } = useTranslation();
-  const [failed, setFailed] = useState(false);
-  return failed ? <span className="workflow-image-fallback">{t("nodes.unableToLoad")}</span> :
-    <img src={toAssetUrl(path)} alt={alt} draggable={false} onError={() => setFailed(true)} />;
-}
-
 export default function WorkflowCard({ data }: NodeProps<CardNode>) {
   const { t } = useTranslation();
   const { node, busy } = data;
   const error = data.inputError || node.error;
-  const title = t(`nodes.types.${node.kind}`);
+  const title = data.referenceOrigin ? t(`nodes.referenceOrigin.${data.referenceOrigin}`) : t(`nodes.types.${node.kind}`);
   const Icon = nodeIcons[node.kind];
   const running = busy && Boolean(node.clientRequestId || node.jobId);
-  const path = node.kind === "reference" ? node.path : node.resultPath;
+  const path = node.kind === "reference" ? data.imageInputs.find(image => image.path)?.path : node.resultPath;
+
+  const generator = isGenerator(node.kind);
+  const frame = node.kind === "model" || node.kind === "canvas";
+  const { parameterCapabilities: options, parameterDefaults: defaults } = getImageModelCatalogEntry(node.model);
 
   function port(type: Port["type"]) {
     const input = type === "target";
@@ -83,19 +86,25 @@ export default function WorkflowCard({ data }: NodeProps<CardNode>) {
         onClick={() => data.remove(node.id)}><Trash2 size={15} /></button>
     </header>
     <div className="workflow-ports">
-      {node.kind === "generate" && <span>{t("nodes.inputs")}{port("target")}</span>}
+      {["generate", "imageToImage", "canvas", "reference"].includes(node.kind) && <span>{t("nodes.inputs")}{port("target")}</span>}
       <span className="workflow-output">{t(node.kind === "text" ? "nodes.textOutput" : "nodes.imageOutput")}{port("source")}</span>
     </div>
     <div className="workflow-card-body nodrag nopan">
-      {node.kind === "text" && <textarea className="nowheel" value={node.text}
+      {(node.kind === "text" || node.kind === "textToImage" || node.kind === "imageToImage") && <textarea className="nowheel" value={node.text}
         aria-label={title} placeholder={t("nodes.promptPlaceholder")} disabled={busy}
         onChange={event => data.update(node.id, { text: event.target.value })} />}
-      {node.kind === "reference" && <>
-        <button type="button" className={`workflow-image-box workflow-pick ${path ? "has-image" : ""}`}
-          disabled={busy} onClick={() => data.pick(node.id)}
-          aria-label={t(path ? "nodes.changeImage" : "nodes.pickImage")} title={t(path ? "nodes.changeImage" : "nodes.pickImage")}>{path ? <WorkflowImage key={path} path={path} alt={title} /> : <><ImagePlus size={23} aria-hidden /><span>{t("nodes.pickImage")}</span></>}</button>
+      {node.kind === "reference" && path && <button type="button" className="workflow-image-box workflow-result"
+        onClick={() => data.preview(path)} aria-label={title}><WorkflowImage key={path} path={path} alt={title} /></button>}
+      {(node.kind === "reference" || node.kind === "imageToImage") && <NodeImageInputs data={data} />}
+      {frame && <>
+        {path && <button className="workflow-image-box workflow-result" type="button" onClick={() => data.preview(path)} aria-label={t("nodes.fixedView")}>
+          <WorkflowImage key={path} path={path} alt={t("nodes.fixedView")} />
+        </button>}
+        <button className="workflow-secondary" type="button" disabled={busy} onClick={() => data.editFrame?.(node)}>
+          <Scan size={16} aria-hidden />{t(node.kind === "canvas" ? "nodes.openCanvas" : node.documentId ? "nodes.openModel" : "nodes.uploadModel")}
+        </button>
       </>}
-      {node.kind === "generate" && <>
+      {generator && <>
         {path ? <button className="workflow-image-box workflow-result" type="button"
           onClick={() => data.preview(path)} aria-label={t("nodes.result")} title={t("nodes.result")}>
           <WorkflowImage key={path} path={path} alt={t("nodes.result")} />
@@ -103,18 +112,39 @@ export default function WorkflowCard({ data }: NodeProps<CardNode>) {
           <ImageIcon size={28} strokeWidth={1.4} aria-hidden="true" />
           <span>{t("nodes.noResult")}</span>
         </div>}
+        {node.results && node.results.length > 1 && <div className="workflow-output-options">
+          {node.results.map((image, i) => <button type="button" key={image} aria-pressed={image === path} disabled={busy}
+            aria-label={t("nodes.selectResult", { n: i + 1 })} title={t("nodes.selectResult", { n: i + 1 })}
+            onClick={() => data.update(node.id, { resultPath: image })}><WorkflowImage path={image} alt="" /></button>)}
+        </div>}
+        {data.inputsChanged && <span role="status" className="workflow-stale">{t("nodes.changed")}</span>}
         <label className="workflow-model">
           <span>{t("nodes.model")}</span>
-          <select className="nowheel" value={node.model} disabled={busy}
-            onChange={event => data.update(node.id, { model: event.target.value as WorkflowNode["model"] })}>
-            {IMAGE_MODEL_CATALOG.map(entry => <option key={entry.id} value={entry.id}>{t(entry.i18nKey)}</option>)}
+          <select className="nowheel" value={node.unavailableModel ? "" : node.model} disabled={busy}
+            onChange={event => data.update(node.id, { model: event.target.value as WorkflowNode["model"], unavailableModel: undefined, size: undefined, aspectRatio: undefined, imageCount: undefined })}>
+            {node.unavailableModel && <option value="" disabled>{node.unavailableModel}</option>}
+            {IMAGE_MODEL_CATALOG.filter(entry => node.kind !== "imageToImage" || entry.supportsEdit).map(entry => <option key={entry.id} value={entry.id}>{t(entry.i18nKey)}</option>)}
           </select>
         </label>
+        <div className="workflow-settings">
+          {options.aspectRatios?.length ? <label className="workflow-model"><span>{t("generate.aspectRatioLabel")}</span>
+            <select disabled={busy} value={node.aspectRatio ?? defaults.aspectRatio} onChange={event => data.update(node.id, { aspectRatio: event.target.value })}>
+              {options.aspectRatios.map(ratio => <option key={ratio}>{ratio}</option>)}
+            </select></label> : options.sizes.length > 1 && <label className="workflow-model"><span>{t("gallery.size")}</span>
+            <select disabled={busy} value={node.size ?? defaults.size} onChange={event => data.update(node.id, { size: event.target.value as WorkflowNode["size"] })}>
+              {options.sizes.map(size => <option key={size}>{size}</option>)}
+            </select></label>}
+          {options.imageCounts.length > 1 && <label className="workflow-model"><span>{t("gallery.imageCount")}</span>
+            <select disabled={busy} value={node.imageCount ?? defaults.imageCount} onChange={event => data.update(node.id, { imageCount: Number(event.target.value) })}>
+              {options.imageCounts.map(count => <option key={count}>{count}</option>)}
+            </select></label>}
+        </div>
         {node.clientRequestId && node.error && data.detach
           ? <IconButton icon={Unlink} label={t("nodes.detachRequest")} className="workflow-secondary" onClick={() => data.detach?.(node.id)} />
           : <button type="button" className="workflow-run" aria-busy={running} disabled={busy} onClick={() => data.run(node.id)} title={t(running ? "nodes.running" : "nodes.run")} aria-label={t(running ? "nodes.running" : "nodes.run")}>{running ? <LoaderCircle size={15} className="animate-spin motion-reduce:animate-none" /> : <Play size={15} aria-hidden />}<span>{t(running ? "nodes.running" : "nodes.run")}</span></button>}
       </>}
-      {path && <IconButton icon={GitBranchPlus} label={t("nodes.variation")} size={15} className="workflow-secondary" disabled={busy} onClick={() => data.variation(node.id)} />}
+      {path && !data.published && <button type="button" className="workflow-secondary" disabled={busy} onClick={() => data.variation(node.id)}>
+        <GitBranchPlus size={15} aria-hidden />{t("nodes.variation")}</button>}
       {error && <p className="workflow-error nowheel" role="alert">{error}</p>}
     </div>
   </article>;

@@ -15,3 +15,84 @@
 .modeling-feedback { padding: 12px var(--studio-gutter); }
 .modeling-start { flex: 1; display: grid; place-content: center; justify-items: center; gap: 20px; }
 .modeling-start > svg { color: var(--color-muted); }
+
+/* One continuous work surface, with document actions above the viewport. */
+.modeling-workspace .modeling-toolbar {
+  flex: none; flex-wrap: nowrap; min-height: 56px; padding: 6px clamp(12px, 2vw, 28px);
+  gap: 10px; background: var(--color-surface);
+}
+.modeling-page-icon { flex: none; color: var(--color-muted); }
+.modeling-toolbar h1 { margin: 0; font-size: 1.08rem; white-space: nowrap; }
+.modeling-toolbar h1 + :is(span, select) {
+  min-width: 0; margin-inline-start: 4px; padding-inline-start: 14px;
+  border-inline-start: 1px solid var(--color-border); text-overflow: ellipsis; overflow: hidden;
+}
+.modeling-toolbar > span { white-space: nowrap; color: var(--color-muted); }
+.modeling-toolbar .studio-icon-button { width: 32px; min-height: 32px; padding: 0; border-color: transparent; background: transparent; }
+.modeling-workspace .promo-production > .model-studio {
+  padding: 0; gap: 0; border: 0; background: var(--color-surface);
+}
+.modeling-workspace .model-stage-column, .modeling-workspace .model-inspector {
+  border: 0; border-radius: 0; min-width: 0;
+}
+.modeling-workspace .model-stage-column { position: relative; }
+.modeling-workspace .model-stage-toolbar {
+  flex: none; min-height: 48px; padding-inline: 18px; gap: 10px;
+  flex-wrap: nowrap; border-bottom: 1px solid var(--color-border);
+}
+.modeling-workspace .model-stage-toolbar .model-stage-name {
+  margin-inline-end: auto; font-size: .84rem; font-weight: 650;
+}
+.modeling-workspace .model-stage-toolbar .model-switch { background: var(--color-subtle); border: 0; }
+.modeling-workspace .model-stage-toolbar .model-switch button { min-height: 29px; height: 29px; width: 34px; }
+.modeling-workspace .model-stage-toolbar .model-icon { border: 0; background: transparent; }
+.modeling-workspace .model-stage-name + .model-switch button[aria-pressed="true"] {
+  color: var(--color-foreground); background: var(--color-surface); box-shadow: 0 1px 3px #0002;
+}
+.modeling-workspace .model-inspector {
+  padding: 0; background: var(--color-surface); border-inline-start: 1px solid var(--color-border);
+}
+.modeling-workspace .model-inspector-scroll { padding: 18px; gap: 20px; }
+.modeling-workspace .model-composer { gap: 18px; padding: 0; }
+.modeling-workspace .model-brief { gap: 9px; }
+.modeling-workspace .model-brief textarea { padding: 12px; min-height: 108px; background: var(--color-subtle); border: 1px solid var(--color-border); border-radius: 10px; line-height: 1.58; }
+.modeling-workspace .model-composer-service { padding-top: 16px; }
+.modeling-workspace .model-composer-service select { width: 100%; border-radius: 8px; background: var(--color-subtle); border-color: var(--color-border); }
+.modeling-workspace .model-composer > .model-primary { min-height: 42px; font-weight: 650; }
+.modeling-workspace .model-composer > button:last-of-type:not(.model-primary) { min-height: 32px; border-color: transparent; color: var(--color-muted); }
+.modeling-workspace .model-inspector > .model-approval { padding: 12px 18px; margin: 0; }
+.modeling-workspace .model-inspector > .model-approval button:not(:disabled) { background: var(--color-surface); border: 1px solid var(--color-control-border); color: var(--color-foreground); border-radius: 9px; }
+.modeling-workspace [data-workspace="compose"] .model-view-shell {
+  background-color: var(--color-subtle);
+  background-image: radial-gradient(ellipse at 50% 45%, var(--color-surface), transparent 72%), radial-gradient(var(--color-border) .8px, transparent .9px);
+  background-size: 100% 100%, 16px 16px;
+}
+.modeling-workspace [data-workspace="compose"] .model-frame { background: transparent; }
+.modeling-workspace .model-caption { padding: 5px 18px; color: var(--color-muted); background: var(--color-surface); border-bottom: 0; }
+.model-stage-name { margin-inline-end: auto; }
+.model-empty-guide {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+  display: grid; justify-items: center; gap: 12px; color: var(--color-muted);
+  pointer-events: none; text-align: center;
+}
+.model-stage-column > .model-empty-guide { margin: 0; }
+.modeling-start { background: radial-gradient(var(--color-border) .8px, transparent 1px) center / 16px 16px var(--color-subtle); }
+.modeling-start-art {
+  width: 144px; aspect-ratio: 1; display: grid; place-items: center; border: 1px solid var(--color-border);
+  border-radius: 50%; background: var(--color-surface); color: var(--color-foreground);
+  box-shadow: 0 0 0 16px var(--color-subtle), 0 0 0 17px var(--color-border);
+  margin-bottom: 12px;
+}
+@container (min-width: 761px) {
+  .modeling-workspace .promo-production > .model-studio { grid-template-columns: minmax(0,1fr) clamp(310px,29%,400px); }
+  .modeling-workspace .promo-production .model-inspector { overflow: hidden; }
+  .modeling-workspace .model-inspector .model-inspector-scroll { flex: 1 1 auto; overflow: auto; }
+}
+@container (max-width: 760px) {
+  .modeling-workspace .promo-production > .model-studio { grid-template-columns: minmax(0,1fr); grid-template-rows: auto auto; height: auto; }
+  .modeling-workspace .model-stage-column, .modeling-workspace .model-inspector { grid-column: 1; }
+  .modeling-workspace [data-workspace="compose"] .model-stage-views { flex: 0 0 clamp(200px, 40vh, 390px); }
+  .modeling-workspace .model-inspector { border-inline: 0; border-top: 1px solid var(--color-border); }
+  .modeling-workspace .model-inspector-scroll { overflow: visible; }
+  .modeling-workspace .model-inspector > .model-approval { position: static; }
+}

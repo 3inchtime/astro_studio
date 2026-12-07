@@ -21,17 +21,6 @@ pub(crate) fn supports_advanced_options(model: &str) -> bool {
     image_model(model).is_some_and(|m| m.profile.advanced_options)
 }
 
-pub(crate) fn default_wire_resolution(model: &str) -> Option<String> {
-    let entry = image_model(model)?;
-    // Only these protocols supplied a resolution when older jobs omitted it.
-    matches!(
-        entry.profile.protocol,
-        ImageProtocol::XaiImages | ImageProtocol::SeedreamImages
-    )
-    .then(|| entry.profile.parameter_defaults.resolution.clone())
-    .flatten()
-}
-
 pub(crate) fn is_gemini_model(model: &str) -> bool {
     image_model(model).is_some_and(|m| {
         matches!(
@@ -87,13 +76,6 @@ pub(crate) fn sanitize_request_options_for_model(
         ImageProtocol::GeminiInteractions | ImageProtocol::GeminiGenerateContent
     ) {
         options.output_compression = DEFAULT_OUTPUT_COMPRESSION;
-    }
-    if matches!(
-        model.profile.protocol,
-        ImageProtocol::SeedreamImages | ImageProtocol::XaiImages
-    ) {
-        options.stream = false;
-        options.partial_images = 0;
     }
     options
 }
@@ -174,19 +156,14 @@ pub(crate) fn image_endpoint_url_for_model_settings(
     match kind {
         ImageEndpointKind::Generate => &settings.generation_url,
         ImageEndpointKind::Edit
-            if model.profile.protocol == ImageProtocol::SeedreamImages
-                || (model.profile.protocol == ImageProtocol::GeminiGenerateContent
-                    && settings.edit_url.trim().is_empty()) =>
+            if model.profile.protocol == ImageProtocol::GeminiGenerateContent
+                && settings.edit_url.trim().is_empty() =>
         {
             &settings.generation_url
         }
         ImageEndpointKind::Edit => &settings.edit_url,
     }
     .clone()
-}
-
-pub(crate) fn is_seedream_model(model: &str) -> bool {
-    image_model(model).is_some_and(|m| m.profile.protocol == ImageProtocol::SeedreamImages)
 }
 
 pub(crate) fn migrate_official_gemini_url(url: &str) -> String {
@@ -498,11 +475,6 @@ mod tests {
     #[test]
     fn latest_models_keep_distinct_routing_endpoints_and_validation() {
         use crate::image_engines::{provider_for_model, ImageProvider};
-        assert_eq!(provider_for_model(ENGINE_GROK), ImageProvider::Xai);
-        assert_eq!(
-            provider_for_model(ENGINE_SEEDREAM_PRO),
-            ImageProvider::Seedream
-        );
         assert_eq!(
             provider_for_model("future-unregistered-model"),
             ImageProvider::Unknown
@@ -511,12 +483,7 @@ mod tests {
             normalize_image_model("gemini-3-pro-image-preview"),
             ENGINE_NANO_BANANA_PRO
         );
-        for model in [
-            ENGINE_NANO_BANANA_21,
-            ENGINE_GROK,
-            ENGINE_SEEDREAM_PRO,
-            ENGINE_SEEDREAM_FLASH,
-        ] {
+        for model in [ENGINE_NANO_BANANA_21, ENGINE_NANO_BANANA] {
             let defaults = default_endpoint_settings_for_model(model);
             assert_eq!(
                 image_endpoint_url_for_model_settings(
@@ -548,10 +515,7 @@ mod tests {
             partial_images: 0,
             image_count: 1,
         };
-        assert!(validate_request_options(ENGINE_GROK, &options, 5).is_ok());
-        assert!(validate_request_options(ENGINE_GROK, &options, 6).is_err());
         options.quality = "max".into();
-        assert!(validate_request_options(ENGINE_GROK, &options, 1).is_err());
         options.aspect_ratio = None;
         options.resolution = None;
         assert!(validate_request_options(ENGINE_GPT_IMAGE_FLARE, &options, 1).is_ok());

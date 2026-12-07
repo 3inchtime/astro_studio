@@ -1,3 +1,4 @@
+import ProjectSwitcher from "../projects/ProjectSwitcher";
 import { motion } from "framer-motion";
 import studioLogo from "../../assets/logo.png";
 import CommandPalette, { type StudioCommand } from "./CommandPalette";
@@ -10,6 +11,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
@@ -162,11 +164,11 @@ export default function AppLayout() {
   );
   const layout = getRouteLayout(routeContext.kind);
   const isProjectListRoute = layout.sidebar.type === "projects";
-  const isProjectHomeRoute = routeContext.kind === "projectHome";
   const shouldHideSidebar = useMemo(
     () => shouldHideSidebarForContext(routeContext),
     [routeContext],
   );
+  const canvasProject = routeContext.kind === "canvas" ? new URLSearchParams(location.search).get("project") : null;
   const routeProjectId = routeContext.projectId;
   const contextPanelRef = useDialogFocus({ open: compact && sidebarOpen && !shouldHideSidebar, onClose: () => setSidebarOpen(false) });
 
@@ -194,44 +196,33 @@ export default function AppLayout() {
     routeProjectId,
   ]);
 
+  const lastChats = useRef(new Map<string, string>());
   useEffect(() => {
-    // /generate always uses the default project — keep pending launch context.
-    if (routeContext.kind === "generate") {
-      setActiveProjectId(null);
-      setActiveConversationId(pendingGenerateConversationId);
-      return;
-    }
-
     if (layout.clearProjectOnEnter) {
       setActiveProjectId(null);
-      setActiveConversationId(null);
-      return;
-    }
-
-    if (isProjectChatRoute && routeProjectId) {
+      setActiveConversationId(pendingGenerateConversationId);
+    } else if (canvasProject) {
+      setActiveProjectId(canvasProject);
+    } else if (routeProjectId) {
       setActiveProjectId(routeProjectId);
-      setActiveConversationId(routeContext.conversationId ?? null);
-      return;
-    }
-
-    if (layout.sidebar.useProjectFromPath && routeProjectId) {
-      setActiveProjectId(routeProjectId);
-      if (isProjectHomeRoute) {
-        setActiveConversationId(null);
+      setActiveConversationId(routeContext.conversationId);
+      if (isProjectChatRoute) {
+        if (routeContext.conversationId) lastChats.current.set(routeProjectId, routeContext.conversationId);
+        else lastChats.current.delete(routeProjectId);
       }
-      return;
     }
+  }, [routeContext, canvasProject, layout.clearProjectOnEnter, routeProjectId, isProjectChatRoute, pendingGenerateConversationId]);
 
-    setActiveProjectId(null);
-  }, [
-    routeContext.kind,
-    layout.clearProjectOnEnter,
-    layout.sidebar.useProjectFromPath,
-    routeProjectId,
-    isProjectChatRoute,
-    isProjectHomeRoute,
-    pendingGenerateConversationId,
-  ]);
+  const workspaceProject = routeProjectId ?? canvasProject ?? (layout.clearProjectOnEnter ? null : activeProjectId);
+  const generatePath = workspaceProject
+    ? ROUTES.projectChat(workspaceProject, isProjectChatRoute ? routeContext.conversationId : lastChats.current.get(workspaceProject))
+    : ROUTES.generate;
+  const workspaceNav = navItems.map(item => {
+    if (item.key === "generate") return { ...item, to: generatePath };
+    if (item.key === "canvas" && workspaceProject) return { ...item, to: ROUTES.canvas + "?" + new URLSearchParams({ project: workspaceProject }) };
+    return item;
+  });
+  const allProjectsView = ["gallery", "favorites", "trash", "projects"].includes(routeContext.kind);
 
   useEffect(() => {
     let cancelled = false;
@@ -335,9 +326,9 @@ export default function AppLayout() {
     // A recipe or explicit draft opens its own session; a late sidebar query
     // must not redirect it into the most recent conversation.
     const launch = location.state as { recipeGenerationId?: string; pendingPrompt?: string } | null;
-    if (launch?.recipeGenerationId || launch?.pendingPrompt) return;
+    if (routeProjectId || launch?.recipeGenerationId || launch?.pendingPrompt) return;
     setActiveConversationId((current) => current ?? id);
-  }, [location.state]);
+  }, [location.state, routeProjectId]);
 
   const clearActiveConversation = useCallback(() => {
     setActiveConversationId(null);
@@ -385,7 +376,7 @@ export default function AppLayout() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   const commands: StudioCommand[] = [
-    ...[...navItems, { key: "trash", to: ROUTES.trash, labelKey: "trash.title", icon: Trash2 },
+    ...[...workspaceNav, { key: "trash", to: ROUTES.trash, labelKey: "trash.title", icon: Trash2 },
       { key: "settings", to: ROUTES.settings, labelKey: "nav.settings", icon: Settings }].map(item => ({
       id: item.key, icon: item.icon, label: t(item.labelKey), run: () => navigate(item.to),
     })),
@@ -398,7 +389,7 @@ export default function AppLayout() {
         contextSidebarCollapsed: sidebarCollapsed,
         activeWorkspaceDrawer,
         setWorkspaceDrawer,
-        activeProjectId,
+        activeProjectId: workspaceProject,
         setActiveProjectId,
         activeConversationId,
         setActiveConversationId,
@@ -417,10 +408,13 @@ export default function AppLayout() {
           <SkipForward size={18} aria-hidden="true" />
         </a>
         <div className="studio-topbar">
-          <NavLink to={ROUTES.generate} title="Astro Studio" aria-label="Astro Studio" className="studio-brand focus-ring">
+          <NavLink to={generatePath} title="Astro Studio" aria-label="Astro Studio" className="studio-brand focus-ring">
             <img className="studio-brand-mark" src={studioLogo} width={36} height={36} alt="" />
             <span>Astro <strong>Studio</strong></span>
           </NavLink>
+          <ProjectSwitcher projectId={workspaceProject} onProject={selectProject}
+            onDirectory={() => navigate(ROUTES.projects)} onUnassigned={() => navigate(ROUTES.generate)} />
+          {allProjectsView && <span className="workspace-global-scope">{t("sidebar.allProjects")}</span>}
           <button type="button" className="studio-command-trigger focus-ring" aria-label={t("interface.commands")}
             title={t("interface.commands")} aria-haspopup="dialog" onClick={() => setPaletteOpen(true)}>
             <Search size={16} aria-hidden="true" /><kbd>{navigator.platform.toLowerCase().includes("mac") ? "⌘ K" : "Ctrl K"}</kbd>
@@ -428,8 +422,8 @@ export default function AppLayout() {
         </div>
         <header className="studio-nav-rail">
           <nav aria-label={t("studio.navigation", { defaultValue: "Main navigation" })} className="studio-destinations">
-            {navItems.map(({ key, to, icon: Icon, labelKey }) => (
-              <NavLink key={key} to={to} title={t(labelKey)} aria-label={t(labelKey)}
+            {workspaceNav.map(({ key, to, icon: Icon, labelKey }) => (
+              <NavLink key={key} to={to} end={key === "projects" && isProjectChatRoute} title={t(labelKey)} aria-label={t(labelKey)}
                 data-group-start={key === "projects" || undefined} className="studio-nav-item focus-ring">
                 {({ isActive }) => <>{isActive && <motion.span layoutId="studio-nav-selection" className="studio-rail-highlight" transition={{ duration: .18 }} />}<Icon size={20} aria-hidden="true" /></>}
               </NavLink>

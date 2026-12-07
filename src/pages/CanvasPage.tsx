@@ -1,3 +1,6 @@
+import { useInRouterContext, useLocation } from "react-router-dom";
+import { CanvasNodeControls, CanvasNodeEntry, type CanvasNodeContext } from "../features/canvas/CanvasNodeControls";
+import { readFrameTarget } from "../features/nodes/frameBridge";
 import { IconButton } from "../components/common/IconButton";
 import ConfirmDialog from "../components/common/ConfirmDialog";
 import { DEFAULT_TEXT_STYLE, normalizeTextStyle } from "../lib/canvas/text";
@@ -42,6 +45,21 @@ const dockPanels = [
 ];
 
 export default function CanvasPage() {
+  const routed = useInRouterContext();
+  return routed ? <RoutedCanvasPage/> : <CanvasEditor/>;
+}
+
+function RoutedCanvasPage() {
+  const { search } = useLocation();
+  const target = readFrameTarget(search);
+  if (!target) return <CanvasEditor/>;
+  const projectId = new URLSearchParams(search).get("project");
+  return <CanvasNodeEntry key={JSON.stringify(target)} target={target} projectId={projectId}>
+    {context => <CanvasEditor key={context.documentId} node={context}/>}
+  </CanvasNodeEntry>;
+}
+
+function CanvasEditor({ node }: { node?: CanvasNodeContext }) {
   const { t } = useTranslation();
   const [compactPanel, setCompactPanel] = useState<
     "documents" | "inspector" | null
@@ -52,7 +70,7 @@ export default function CanvasPage() {
     documents: window.matchMedia("(min-width: 1440px)").matches,
     inspector: window.matchMedia("(min-width: 1200px)").matches,
   }));
-  const [foldedDock, setFoldedDock] = useState({ documents: false, inspector: false });
+  const [foldedDock, setFoldedDock] = useState({ documents: Boolean(node), inspector: false });
   const { widths, setPanelWidth, onHandleDown } = useResizable(dockPanels, "astro-canvas-dock-widths");
   function resizeHandle(index: number, panel: "documents" | "inspector") {
     if (!dockLayout[panel] || foldedDock[panel]) return null;
@@ -122,7 +140,8 @@ export default function CanvasPage() {
       (previous === "documents" ? documentsToggleRef : inspectorToggleRef).current?.focus();
     }
   }, [compactPanel, dockLayout]);
-  const { activeProjectId } = useLayoutContext();
+  const layout = useLayoutContext();
+  const activeProjectId = node ? node.projectId : layout.activeProjectId;
   const [returnTabAvailable, setReturnTabAvailable] = useState(true);
   const [returnView] = useState(() => {
     const search = new URLSearchParams(window.location.search);
@@ -130,7 +149,7 @@ export default function CanvasPage() {
     return (tab === "generate" || tab === "layout" || tab === "model") ? {id:search.get("document"),tab} as const : null;
   });
   const returnDocument = returnView?.id ?? null;
-  const session = useCanvasDocumentSession(activeProjectId, returnDocument);
+  const session = useCanvasDocumentSession(activeProjectId, node?.documentId ?? returnDocument);
   const {
     selectedDocumentId,
     loadedDocumentId,
@@ -345,7 +364,7 @@ export default function CanvasPage() {
       const paths = await pickSourceImages();
       const images = await Promise.all(
         paths.map(async (path) => {
-          const asset = await importCanvasAsset(path);
+          const asset = isDesktopRuntime ? await importCanvasAsset(path) : { id: undefined, file_path: path };
           return { path: asset.file_path, assetId: asset.id, size: await readImageSize(asset.file_path) };
         }),
       );
@@ -684,7 +703,7 @@ export default function CanvasPage() {
     selectedObjectIds,
   ]);
 
-  if (promoOpen && selectedDocumentId && isEditorReady && !readOnlyPromo) {
+  if (!node && promoOpen && selectedDocumentId && isEditorReady && !readOnlyPromo) {
     return <Suspense fallback={<div role="status">{t("canvas.loading")}</div>}>
       <PromoWorkspace key={selectedDocumentId} initialTab={returnTabAvailable && selectedDocumentId === returnDocument ? returnView?.tab : "layout"} session={session} generation={generation} onClose={() => { setReturnTabAvailable(false); setWorkspaceChoice({ documentId: selectedDocumentId, design: false }); }} />
     </Suspense>;
@@ -700,8 +719,14 @@ export default function CanvasPage() {
         onCancel={cancelRetry}
         onConfirm={confirmRetry}
       />
+      {node && <CanvasNodeControls context={node} session={session} activeLayerId={activeLayerId}
+        update={updateContent} restore={saved => {
+          const latest = historyPresentRef.current;
+          updateContent({ ...latest, frame: saved, viewport: fitViewportToCanvasRect(saved, stageSize) });
+          setFrameEditing(true);
+        }}/>}
       <header className="canvas-document-bar">
-        <button
+        {!node && <button
           ref={documentsToggleRef}
           type="button"
           aria-label={t("studio.canvas.documents", { defaultValue: "Documents" })}
@@ -712,7 +737,7 @@ export default function CanvasPage() {
           className="focus-ring inline-flex size-9 shrink-0 items-center justify-center rounded-md text-muted hover:bg-subtle hover:text-foreground"
         >
           <PanelLeft size={17} />
-        </button>
+        </button>}
         <div className="canvas-document-identity flex min-w-0 flex-1 items-center gap-2">
           <ScanLine size={16} className="hidden shrink-0 text-muted sm:block" />
           <h1 className="canvas-document-name min-w-0 truncate" title={activeDocument?.name}>
@@ -725,7 +750,7 @@ export default function CanvasPage() {
             {hasSaveConflict ? t("canvas.saveConflict") : saveStatusLabel}
           </span>
           {hasSaveError && <IconButton icon={hasSaveConflict ? CopyPlus : RotateCw} label={t(hasSaveConflict ? "canvas.saveCopy" : "canvas.retrySave")} className="focus-ring rounded-md border border-border px-2 py-1 text-xs font-semibold text-primary" onClick={hasSaveConflict ? () => void handleSaveCopy() : handleRetrySave} />}
-          <IconButton icon={PanelsTopLeft} label={t("promoLayout.workspace")} size={15} className="studio-control-primary focus-ring inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium" onClick={() => setWorkspaceChoice({ documentId: selectedDocumentId, design: true })} />
+          {!node && <IconButton icon={PanelsTopLeft} label={t("promoLayout.workspace")} size={15} className="studio-control-primary focus-ring inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium" onClick={() => setWorkspaceChoice({ documentId: selectedDocumentId, design: true })} />}
         </>}
         <button
           ref={inspectorToggleRef}
@@ -762,7 +787,7 @@ export default function CanvasPage() {
             className="absolute inset-0 z-30 bg-background/40"
           />
         ) : null}
-        <div
+        {!node && <div
           ref={documentsPanelRef}
           tabIndex={-1}
           role={
@@ -790,7 +815,7 @@ export default function CanvasPage() {
             onCreateDocument={() => { void handleCreateDocument(); setCompactPanel(null); }}
             onClose={drawerOpen && compactPanel === "documents" ? () => setCompactPanel(null) : undefined}
           />
-        </div>
+        </div>}
         <section className="canvas-stage-panel min-h-0 min-w-0 bg-canvas">
           {selectedDocumentId ? (
             readOnlyPromo ? (
@@ -1016,11 +1041,11 @@ export default function CanvasPage() {
             <h2 className="text-sm font-semibold">{t("studio.canvas.inspector", { defaultValue: "Inspector" })}</h2>
             {drawerOpen && compactPanel === "inspector" && <IconButton icon={X} label={t("studio.canvas.closePanel")} size={16} className="focus-ring flex size-8 items-center justify-center rounded-md text-muted hover:bg-subtle" onClick={() => setCompactPanel(null)} />}
           </div>
-          <div role="tablist" aria-label={t("studio.canvas.inspector", { defaultValue: "Inspector" })} className="flex shrink-0 border-b border-border-subtle px-2 pt-2">
+          <div role="tablist" aria-label={t("studio.canvas.inspector", { defaultValue: "Inspector" })} className="canvas-inspector-actions">
             {(["properties", "layers", "generation"] as const).map((tab) => (
               <IconButton
                 icon={tab === "properties" ? SlidersHorizontal : tab === "layers" ? Layers : Sparkles}
-                label={t(tab === "properties" ? "canvas.propertiesTitle" : tab === "layers" ? "canvas.layersTitle" : "canvas.generationTitle")}
+                label={t(tab === "properties" ? "canvas.properties" : tab === "layers" ? "canvas.layersTitle" : "canvas.generationTitle")}
                 key={tab}
                 role="tab"
                 id={`canvas-tab-${tab}`}
@@ -1040,6 +1065,8 @@ export default function CanvasPage() {
                   setInspectorTab(tabs[next]);
                   document.getElementById(`canvas-tab-${tabs[next]}`)?.focus();
                 }}
+                showLabel
+                size={16}
                 className="canvas-inspector-tab"
               />
             ))}

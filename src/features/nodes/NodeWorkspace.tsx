@@ -1,5 +1,5 @@
 import type { Viewport } from "@xyflow/react";
-import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { lazy, Suspense, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { ROUTES } from "../../app/routes/contracts";
@@ -8,9 +8,12 @@ import { enqueueGeneration, hasTauriRuntime, importCanvasAsset, onGenerationJob,
 import { generationErrorMessage } from "../../lib/generationMessages";
 import { buildEditParams, buildGenerationParams } from "../../lib/generationRequests";
 import { defaultParameters } from "../generation/composerParameters";
-import { GraphError, initialGraph, loadGraph, resolveInputs, saveGraph, type WorkflowGraph, type WorkflowNode } from "./graph";
+import { GraphError, initialGraph, inputSignature, isGenerator, loadGraph, orderedImages, resolveInputs, saveGraph, type WorkflowGraph, type WorkflowNode } from "./graph";
 import { awaitingReceipt, graphChangeListeners, reconcileNodeJob, updateNodeJob, type GraphChange, type NodeJob } from "./nodeJobs";
+import { persistNodeImage } from "./browserImages";
 import NodeCanvas from "./NodeCanvas";
+
+const ModelLibrary = lazy(() => import("../../pages/ModelingPage").then(module => ({ default: module.ModelLibrary })));
 
 interface WorkspaceProps {
   viewportRef?: RefObject<Viewport | null>;
@@ -83,6 +86,11 @@ export default function NodeWorkspace({ viewportRef, scope, activeProjectId: pro
   const [graph, setGraph] = useState(initial.graph);
   const [invalidTargets, setInvalidTargets] = useState<ReadonlySet<string>>(() => new Set());
   const [storageFailed, setStorageFailed] = useState(initial.failed);
+  const [modelTarget, setModelTarget] = useState<{ scope: string; nodeId: string } | null>(null);
+  const modelDialog = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    if (modelTarget) modelDialog.current?.showModal();
+  }, [modelTarget]);
   const liveGraph = useRef(graph);
   const mounted = useRef(false);
   const picking = useRef(new Set<string>());
@@ -134,10 +142,21 @@ export default function NodeWorkspace({ viewportRef, scope, activeProjectId: pro
     if (picking.current.has(id)) return;
     picking.current.add(id);
     try {
-      const [path] = await pickSourceImages();
-      if (!mounted.current || !path || !liveGraph.current.nodes.some(n => n.id === id)) return;
-      const savedPath = hasTauriRuntime() ? (await importCanvasAsset(path)).file_path : path;
-      if (mounted.current) patchNode(id, { path: savedPath, error: undefined });
+      const paths = await pickSourceImages();
+      const node = liveGraph.current.nodes.find(item => item.id === id);
+      if (!mounted.current || !paths.length || !node) return;
+      const saved = await Promise.all(paths.map(async path =>
+        hasTauriRuntime() ? (await importCanvasAsset(path)).file_path : persistNodeImage(path)));
+      if (!mounted.current) return;
+      const graph = liveGraph.current;
+      const current = graph.nodes.find(item => item.id === id);
+      if (!current || current.clientRequestId) return;
+      const added = saved.map(path => ({ id: crypto.randomUUID(), path }));
+      patchNode(id, {
+        localImages: [...(current.localImages ?? []), ...added],
+        inputOrder: [...orderedImages(graph, current).map(input => input.id), ...added.map(input => "local:" + input.id)],
+        error: undefined,
+      });
     } catch (error) {
       if (mounted.current) patchNode(id, { error: generationErrorMessage(error) || t("nodes.errors.pickFailed") });
     } finally {
@@ -145,10 +164,32 @@ export default function NodeWorkspace({ viewportRef, scope, activeProjectId: pro
     }
   }
 
+  function editFrame(node: WorkflowNode) {
+    if (!changeGraph(liveGraph.current)) return;
+    if (node.kind === "model") {
+      setModelTarget({ scope, nodeId: node.id });
+      return;
+    }
+    const search = new URLSearchParams({ nodeScope: scope, nodeId: node.id });
+    if (node.documentId) search.set("document", node.documentId);
+    if (project) search.set("project", project);
+    navigate(ROUTES.canvas + "?" + search.toString());
+  }
+
+  function closeModel() {
+    try {
+      const saved = loadGraph(scope);
+      liveGraph.current = saved;
+      setGraph(saved);
+    } catch { onStorageFailure(); }
+    modelDialog.current?.close();
+    setModelTarget(null);
+  }
+
   async function run(id: string) {
     const current = liveGraph.current;
     const node = current.nodes.find(n => n.id === id);
-    if (node?.kind !== "generate" || node.clientRequestId || (!conversation && current.nodes.some(n => n.clientRequestId))) return;
+    if (!node || !isGenerator(node.kind) || node.clientRequestId || (!conversation && current.nodes.some(n => n.clientRequestId))) return;
     let inputs;
     try { inputs = resolveInputs(current, id); }
     catch (error) {
@@ -168,13 +209,17 @@ export default function NodeWorkspace({ viewportRef, scope, activeProjectId: pro
 
     const requestId = crypto.randomUUID();
     const request = {
-      ...defaultParameters(node.model), prompt: inputs.prompt, model: node.model, clientRequestId: requestId,
+      ...defaultParameters(node.model),
+      ...(node.aspectRatio && { aspectRatio: node.aspectRatio }),
+      ...(node.size && { size: node.size }),
+      ...(node.imageCount && { imageCount: node.imageCount }),
+      prompt: inputs.prompt, model: node.model, clientRequestId: requestId,
       projectId: project, conversationId: conversation,
       editSources: inputs.paths.map(path => ({ id: path, label: path, path })),
     };
     const params = inputs.paths.length ? buildEditParams(request) : buildGenerationParams(request);
     const job = { scope, project, conversation, nodeId: id, requestId };
-    if (!patchNode(id, { clientRequestId: requestId, jobId: undefined, error: undefined })) return;
+    if (!patchNode(id, { submittedInputs: inputSignature(node, inputs), clientRequestId: requestId, jobId: undefined, error: undefined })) return;
     awaitingReceipt.set(requestId, Date.now());
     try {
       const receipt = await enqueueGeneration(params);
@@ -206,10 +251,16 @@ export default function NodeWorkspace({ viewportRef, scope, activeProjectId: pro
     }
   }
   const pending = graph.nodes.filter(n => n.clientRequestId);
-  const busyIds = new Set((!conversation && pending.length ? graph.nodes.filter(n => n.kind === "generate") : pending).map(n => n.id));
+  const busyIds = new Set((!conversation && pending.length ? graph.nodes.filter(n => isGenerator(n.kind) || n.kind === "canvas" || n.kind === "model") : pending).map(n => n.id));
   return <div className="relative flex min-h-0 flex-1 flex-col">
     {storageFailed && <p role="alert" className="px-4 py-2 text-sm text-error">{t("nodes.errors.saveFailed")}</p>}
-    <NodeCanvas viewportRef={viewportRef} inputErrors={inputErrors} graph={graph} busyIds={busyIds} onChange={changeGraph} onRun={run} onPick={pick} onDetach={detach} />
+    <NodeCanvas viewportRef={viewportRef} inputErrors={inputErrors} graph={graph} busyIds={busyIds} onChange={changeGraph} onRun={run} onPick={pick} onEditFrame={editFrame} onDetach={detach} />
+    {modelTarget && <dialog ref={modelDialog} className="workflow-model-dialog" aria-label={t("nav.modeling")}
+      onCancel={event => { event.preventDefault(); closeModel(); }}>
+      <Suspense fallback={<button type="button" onClick={closeModel}>{t("nodes.close")}</button>}>
+        <ModelLibrary target={modelTarget} projectId={project} onClose={closeModel} dialog />
+      </Suspense>
+    </dialog>}
     {pending.map(n => <JobTracker key={n.clientRequestId} scope={scope} project={project} conversation={conversation}
       nodeId={n.id} requestId={n.clientRequestId!} jobId={n.jobId} onStorageFailure={onStorageFailure} />)}
   </div>;

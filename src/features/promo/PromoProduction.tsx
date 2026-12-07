@@ -1,6 +1,6 @@
 import { useVariantEditor } from "./useVariantEditor";
 import { IconButton } from "../../components/common/IconButton";
-import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Camera,
@@ -81,7 +81,6 @@ interface Props {
   tab: "model" | "generate";
   onOpenCamera: () => void;
   onCapturedSource?: () => void;
-  servicePicker?: ReactNode;
 }
 
 export function PromoProduction(props: Props) {
@@ -93,7 +92,7 @@ export function PromoProduction(props: Props) {
   if (props.tab === "model") return (
     <Suspense fallback={<div aria-busy="true" />}>
       <ModelDocumentEditor key={JSON.stringify([loadedDocumentId, variant.id])} session={props.session} documentId={loadedDocumentId}
-        variant={variant} servicePicker={props.servicePicker} onCapturedSource={props.onCapturedSource} />
+        variant={variant} onCapturedSource={props.onCapturedSource} />
     </Suspense>
   );
   return (

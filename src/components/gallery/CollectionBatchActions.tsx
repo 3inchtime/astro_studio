@@ -1,3 +1,4 @@
+import { trashDeletionError } from "../../lib/trashDeletionError";
 import { IconButton } from "../common/IconButton";
 import { ArchiveRestore, Check, FolderHeart, ListChecks, ListX, RotateCcw, Shredder, Trash2, X } from "lucide-react";
 import ExportSelectionAction from "./ExportSelectionAction";
@@ -31,7 +32,8 @@ export default function CollectionBatchActions({ rows, children, scope = "active
   const [loadingFolders, setLoadingFolders] = useState(false);
   const [folderError, setFolderError] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [failedCount, setFailedCount] = useState(0);
+  const [failures, setFailures] = useState(new Map<string, unknown>());
+  const failedCount = failures.size;
   const busyRef = useRef(false);
   const checkpoints = useRef(new Set<string>());
   const close = () => { if (!busyRef.current) setAction(null); };
@@ -50,7 +52,7 @@ export default function CollectionBatchActions({ rows, children, scope = "active
     checkpoints.current = new Set();
     setTargets(selectLoadedGenerations(rows, selectedIds));
     setFolderIds([]);
-    setFailedCount(0);
+    setFailures(new Map());
     setAction(kind);
   }
   async function confirm() {
@@ -66,11 +68,11 @@ export default function CollectionBatchActions({ rows, children, scope = "active
     const outcome = await runGenerationBatch(targets, action, operations[action], checkpoints.current);
     if (action === "favorite" && checkpoints.current.size > 0) emitFavoritesChanged();
     onSucceeded(outcome.succeeded, action);
-    setTargets((current) => current.filter((row) => outcome.failed.includes(row.generation.id)));
-    setFailedCount(outcome.failed.length);
+    setTargets((current) => current.filter((row) => outcome.failed.has(row.generation.id)));
+    setFailures(outcome.failed);
     busyRef.current = false;
     setBusy(false);
-    if (!outcome.failed.length) setAction(null);
+    if (!outcome.failed.size) setAction(null);
   }
 
   const labels: Record<Action, string> = {
@@ -133,7 +135,12 @@ export default function CollectionBatchActions({ rows, children, scope = "active
           {!loadingFolders && !folderError && folders.length === 0 && <p className="text-sm text-muted">{t("studio.collection.createFolderFirst", { defaultValue: "Create a folder in Favorites before adding images." })}</p>}
           {folders.map((folder) => <label key={folder.id} className="flex min-h-9 items-center gap-2 text-sm text-foreground"><input type="checkbox" disabled={busy || failedCount > 0} checked={folderIds.includes(folder.id)} onChange={(event) => setFolderIds((current) => event.target.checked ? [...current, folder.id] : current.filter((id) => id !== folder.id))} className="focus-ring h-4 w-4 accent-primary" />{folder.name}</label>)}
         </div>}
-        {failedCount > 0 && <p role="alert" className="mt-4 text-sm text-error">{t("studio.collection.batchFailed", { count: failedCount, defaultValue: "{{count}} generation record(s) failed. Successful changes are saved; retry the remaining records." })}</p>}
+        {failedCount > 0 && <div role="alert" className="mt-4 min-h-0 overflow-y-auto text-sm text-error"><p>{t("studio.collection.batchFailed", { count: failedCount, defaultValue: "{{count}} generation record(s) failed. Successful changes are saved; retry the remaining records." })}</p>
+          {action === "purge" && targets.map(row => <div key={row.generation.id} className="mt-2 whitespace-pre-line break-words">
+            {targets.length > 1 && <p className="truncate font-semibold">{row.generation.prompt || row.generation.id}</p>}
+            {trashDeletionError(failures.get(row.generation.id), t)}
+          </div>)}
+        </div>}
         {busy && <p role="status" className="mt-4 text-sm text-muted">{t("studio.collection.batchSaving", { defaultValue: "Saving changes…" })}</p>}
         <div className="mt-5 flex shrink-0 justify-end gap-2">
           <IconButton

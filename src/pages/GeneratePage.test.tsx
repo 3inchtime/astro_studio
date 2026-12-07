@@ -334,7 +334,7 @@ describe("GeneratePage", () => {
     expect(screen.getByDisplayValue("My new draft")).toBeInTheDocument();
     expect(screen.getByRole("button", {name: "Generate"})).toBeEnabled();
     fireEvent.click(screen.getByRole("button", {name: "promoLayout.workspace"}));
-    expect(navigate).toHaveBeenCalledWith("/canvas?promo=layout");
+    expect(navigate).toHaveBeenCalledWith("/canvas?promo=layout&project=project-1");
     expect(generateImage).not.toHaveBeenCalled();
     expect(editImage).not.toHaveBeenCalled();
   });
@@ -406,8 +406,8 @@ describe("GeneratePage", () => {
     useLocation.mockReturnValue({state:{recipeGenerationId:"saved",recipeMode:"edit"}});
     const view=render(<GeneratePage/>,{wrapper:TestWrapper});
     await screen.findByDisplayValue("Keep this draft");
-    fireEvent.click(screen.getByRole("button",{name:"Generate"}));
-    await waitFor(()=>expect(getModelProviderProfiles).toHaveBeenCalled());
+    await screen.findByRole("button",{name:"generate.configureProvider"});
+    expect(screen.queryByRole("button",{name:"Generate"})).not.toBeInTheDocument();
     expect(screen.getByDisplayValue("Keep this draft")).toBeInTheDocument();
     expect(editImage).not.toHaveBeenCalled();expect(generateImage).not.toHaveBeenCalled();
     fireEvent.click(await screen.findByRole("button",{name:"generate.configureProvider"}));
@@ -570,7 +570,7 @@ describe("GeneratePage", () => {
     useLocation.mockReturnValue({state:{recipeGenerationId:"saved",recipeMode:"edit"}});
     render(<GeneratePage/>,{wrapper:TestWrapper});
     await screen.findByDisplayValue("Keep deleted provider draft");
-    fireEvent.click(screen.getByRole("button",{name:"Generate"}));
+    fireEvent.click(await screen.findByRole("button",{name:"recipe.retrySettings"}));
     const picker=await screen.findByLabelText("recipe.providerLabel");
     expect(generateImage).not.toHaveBeenCalled();
     expect(screen.getByDisplayValue("Keep deleted provider draft")).toBeInTheDocument();
@@ -1784,7 +1784,7 @@ describe("GeneratePage", () => {
     expect(editImage.mock.calls[0][0]).not.toHaveProperty("inputFidelity");
   });
 
-  it("submits latest-model quality and native Grok resolution controls", async () => {
+  it("submits latest-model quality and Nano Banana resolution controls", async () => {
     generateImage
       .mockResolvedValueOnce({
         generation_id: "generation-flare",
@@ -1792,7 +1792,7 @@ describe("GeneratePage", () => {
         images: [],
       })
       .mockResolvedValueOnce({
-        generation_id: "generation-grok",
+        generation_id: "generation-banana",
         conversation_id: "conversation-1",
         images: [],
       });
@@ -1820,9 +1820,9 @@ describe("GeneratePage", () => {
       ),
     );
     fireEvent.change(screen.getByLabelText("Model"), {
-      target: { value: "grok-imagine-image-2.0" },
+      target: { value: "gemini-nano-banana-2.1" },
     });
-    expect(screen.getByLabelText("Quality")).toHaveValue("auto");
+    expect(screen.queryByLabelText("Quality")).toBeNull();
     fireEvent.change(screen.getByLabelText("Resolution"), {
       target: { value: "2K" },
     });
@@ -1837,8 +1837,7 @@ describe("GeneratePage", () => {
     await waitFor(() =>
       expect(generateImage).toHaveBeenCalledWith(
         expect.objectContaining({
-          model: "grok-imagine-image-2.0",
-          quality: "auto",
+          model: "gemini-nano-banana-2.1",
           resolution: "2K",
           aspectRatio: "16:9",
         }),
@@ -2185,8 +2184,9 @@ describe("GeneratePage", () => {
     fireEvent.click(configure);
     expect(sessionStorage.getItem("astro:provider-settings-draft:v1")).toBeNull();
     await act(async()=>resolve({id:"agent-session-1",status:"accepted",accepted_prompt:"Accepted draft"}));
-    await waitFor(()=>expect(configure).toBeEnabled());
-    fireEvent.click(configure);
+    const restoredAction = await screen.findByRole("button", {name:"generate.configureProvider"});
+    await waitFor(()=>expect(restoredAction).toBeEnabled());
+    fireEvent.click(restoredAction);
     const saved = JSON.parse(sessionStorage.getItem("astro:provider-settings-draft:v1")!);
     expect(saved.promptAgentSessionId).toBeNull();
     expect(saved.request.prompt).toBe("Accepted draft");
