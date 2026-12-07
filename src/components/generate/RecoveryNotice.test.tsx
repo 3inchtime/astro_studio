@@ -1,8 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import RecoveryNotice from "./RecoveryNotice";
+import { deleteGeneration } from "../../lib/api";
+vi.mock("../../lib/api", () => ({ deleteGeneration: vi.fn() }));
 import {
   getGenerationRecoverySummary,
   recoverGeneration,
@@ -40,6 +42,30 @@ function renderNotice() {
 }
 describe("RecoveryNotice", () => {
   beforeEach(() => vi.clearAllMocks());
+  it("moves only the confirmed unfinished record to trash and refreshes the list", async () => {
+    const entries = ["Interrupted one", "Interrupted two"].map((prompt, index) => ({
+      generation_id: String(index), conversation_id: "c", prompt,
+      status: "interrupted", can_recover: false, result_unknown: true,
+    }));
+    let remaining = entries;
+    vi.mocked(getGenerationRecoverySummary).mockImplementation(async () => ({ ...empty, entries: remaining }));
+    vi.mocked(deleteGeneration).mockImplementation(async id => {
+      remaining = remaining.filter(entry => entry.generation_id !== id);
+    });
+    renderNotice();
+    fireEvent.click(await screen.findByRole("button", { name: /Review unfinished results/ }));
+    const row = screen.getAllByRole("listitem")[1];
+    const remove = within(row).getByRole("button", { name: "Move to trash" });
+    fireEvent.click(remove);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Cancel" }));
+    expect(deleteGeneration).not.toHaveBeenCalled();
+    fireEvent.click(remove);
+    fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Move to trash" }));
+    await waitFor(() => expect(screen.queryByText("Interrupted two")).not.toBeInTheDocument());
+    expect(screen.getByText("Interrupted one")).toBeInTheDocument();
+    expect(deleteGeneration).toHaveBeenCalledExactlyOnceWith("1");
+    expect(recoverGeneration).not.toHaveBeenCalled();
+  });
   it("does not show historical error counts without actionable entries", async () => {
     vi.mocked(getGenerationRecoverySummary).mockResolvedValue({
       ...empty,

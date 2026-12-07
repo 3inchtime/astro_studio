@@ -1,4 +1,3 @@
-/* Hallmark · Astro Studio · shape: app screen · source and candidate proof */
 /* Keep the versioned output next to the source and its generation settings. */
 :root {
   --mask-check-light: #ddd;
@@ -339,7 +338,7 @@
 
 .production-mode { justify-self:start; gap:2px; padding:2px; border:1px solid var(--color-border); border-radius:999px; background:var(--color-surface); }
 .production-mode button { min-width:36px; min-height:36px; padding:0; border-radius:50%; border-color:transparent; }
-.production-mode button[aria-pressed="true"] { color:var(--studio-on-signal); background:var(--color-signal); border-color:transparent; }
+.production-mode button[aria-pressed="true"] { color:var(--color-on-signal); background:var(--color-signal); border-color:transparent; }
 .production-output-readable { display:block; max-width:100%; padding-block-start:3px; line-height:1.4; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 
 .production-output-caption { display:flex; flex-wrap:wrap; align-items:baseline; gap:2px 8px; justify-content:space-between; } .production-output-caption .production-output-readable { padding:0; }
@@ -349,3 +348,32 @@
 .production-submit-footer { border-block-start:1px solid var(--color-border-subtle); padding-block-start:10px; }
 .production-submit-footer .production-primary { margin-inline-start:auto; }
 @container (min-width:651px) { .production-panel .production-input { display:flex; min-height:0; flex-direction:column; gap:0; overflow:hidden; } .production-configuration-scroll { flex:1 1 auto; min-height:0; overflow:auto; padding-block:10px 14px; padding-inline:2px; scrollbar-gutter:stable; overscroll-behavior:contain; } .production-submit-footer { flex:none; } }
+
+.production-compare { border: 1px solid var(--color-border); border-radius: 14px; }
+.production-input-reveal { position: absolute; inset: 0; background: var(--color-surface); }
+.production-input-reveal img { width: 100%; height: 100%; object-fit: cover; }
+.production-compare-range {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0;
+  opacity: 0; direction: ltr; cursor: ew-resize;
+}
+.production-compare:has(.production-compare-range:focus-visible) {
+  outline: 2px solid var(--color-primary); outline-offset: 3px;
+}
+.production-divider {
+  position: absolute; top: 0; bottom: 0; width: 2px; pointer-events: none;
+  background: var(--color-signal); box-shadow: 0 0 0 1px var(--color-on-signal);
+}
+.production-divider svg {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  box-sizing: content-box; padding: 4px; border-radius: 50%;
+  background: var(--color-signal); color: var(--color-on-signal);
+}
+.production-candidate { width: fit-content; max-width: 100%; }
+.production-compare-key { display: flex; width: 100%; justify-content: space-between; color: var(--color-muted); font-size: var(--text-xs); }
+.production-source-picker { min-height: 14rem; align-content: center; justify-items: center; border: 1px dashed var(--color-control-border); text-align: center; }
+.production-source-picker .production-actions { justify-content: center; }
+.production-input, .production-results { margin-top: var(--editor-space); }
+.production-request { border: 1px solid var(--color-border); border-radius: 14px; padding: 16px; }
+.production-request + .production-request { border-top: 1px solid var(--color-border); }
+.production-panel .production-primary:not(:disabled),
+.production-panel .production-primary:not(:disabled):hover { color: var(--color-on-signal); background: var(--color-signal); }

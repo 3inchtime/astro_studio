@@ -1,15 +1,17 @@
-import { GalleryHorizontalEnd, Rows3 } from "lucide-react";
+import { GalleryHorizontalEnd, LayoutGrid, Rows3 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { GalleryViewMode } from "../../lib/galleryViewMode";
 import { cn } from "../../lib/utils";
 
 interface ViewModeToggleProps {
   value: GalleryViewMode;
+  filmstrip?: boolean;
   onChange: (mode: GalleryViewMode) => void;
 }
 
 export default function ViewModeToggle({
   value,
+  filmstrip,
   onChange,
 }: ViewModeToggleProps) {
   const { t } = useTranslation();
@@ -22,7 +24,7 @@ export default function ViewModeToggle({
     {
       value: "masonry",
       label: t("gallery.viewModeMasonry"),
-      icon: GalleryHorizontalEnd,
+      icon: LayoutGrid,
     },
     {
       value: "list",
@@ -30,6 +32,8 @@ export default function ViewModeToggle({
       icon: Rows3,
     },
   ];
+
+  if (filmstrip) options.push({ value: "filmstrip", label: t("collectionDesign.filmstrip"), icon: GalleryHorizontalEnd });
 
   return (
     <div

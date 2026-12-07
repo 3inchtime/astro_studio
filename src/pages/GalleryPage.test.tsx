@@ -462,6 +462,19 @@ describe("GalleryPage", () => {
     expect(screen.queryByRole("button", { name: "Open preview generation-old" })).not.toBeInTheDocument();
   });
 
+  it("collapses selected records without exposing the group cover to batch operations", async () => {
+    searchGenerations.mockResolvedValueOnce({ generations: [buildResult("1"), buildResult("2")], total: 2, page: 1, page_size: 20 });
+    render(<GalleryPage />);
+    await screen.findByRole("button", { name: "Open preview generation-1" });
+    fireEvent.click(screen.getByRole("button", { name: "studio.collection.select" }));
+    fireEvent.click(screen.getByRole("button", { name: "studio.collection.selectVisible" }));
+    fireEvent.click(screen.getByRole("button", { name: "collectionDesign.group" }));
+    expect(screen.queryByRole("button", { name: "Open preview generation-2" })).not.toBeInTheDocument();
+    expect(screen.getByTestId("grid")).toHaveAttribute("data-selected", "");
+    expect(screen.getByRole("button", { name: "studio.collection.select" })).toBeDisabled();
+    expect(deleteGeneration).not.toHaveBeenCalled();
+  });
+
   it("opens the shared lightbox from a gallery image with all result images", async () => {
     searchGenerations.mockResolvedValueOnce({
       generations: [buildResult()],

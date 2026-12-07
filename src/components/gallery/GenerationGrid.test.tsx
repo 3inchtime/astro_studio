@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import GenerationGrid from "./GenerationGrid";
 import type { GenerationResult } from "../../types";
@@ -72,6 +72,20 @@ describe("GenerationGrid", () => {
     expect(screen.queryByText(result.generation.prompt)).not.toBeInTheDocument();
   });
 
+  it("flips the image to real parameters and back while keeping the control focused", () => {
+    render(<GenerationGrid results={[buildResult("wide", 1536, 1024)]} onSelect={vi.fn()} />);
+    const flip = screen.getByRole("button", { name: "collectionDesign.flip" });
+    flip.focus();
+    fireEvent.click(flip);
+    expect(screen.getByText("gallery.format")).toBeVisible();
+    expect(screen.getByText("PNG")).toBeVisible();
+    const front = screen.getByRole("button", { name: "collectionDesign.front" });
+    expect(front).toHaveFocus();
+    fireEvent.click(front);
+    expect(screen.queryByText("gallery.format")).not.toBeInTheDocument();
+    expect(flip).toHaveFocus();
+  });
+
   it("fills the available width with explicit masonry columns", () => {
     const { container } = render(<GenerationGrid results={Array.from({ length: 6 }, (_, i) => buildResult(String(i), 1024, 1024))} onSelect={vi.fn()} />);
     const grid = container.firstElementChild;
@@ -102,20 +116,60 @@ describe("GenerationGrid", () => {
     );
   });
 
-  it("keeps masonry previews out of hover transforms so images stay painted in columns", () => {
-    const { container } = render(
-      <GenerationGrid
-        results={[buildResult("wide", 1536, 1024)]}
-        onSelect={vi.fn()}
-      />,
-    );
+  it("dismisses a pending hover preview when the preference is disabled", () => {
+    vi.useFakeTimers();
+    try {
+      render(<GenerationGrid results={[buildResult("wide", 1536, 1024)]} onSelect={vi.fn()} />);
+      const caption = screen.getByText("Prompt wide").closest("label")!;
+      fireEvent.pointerEnter(caption, { pointerType: "mouse" });
+      act(() => vi.advanceTimersByTime(410));
+      expect(document.querySelector(".proof-hover-preview img")).toHaveAttribute("src", "/tmp/wide.png");
+      act(() => {
+        localStorage.setItem("astro-hover-preview", "false");
+        window.dispatchEvent(new Event("astro-interface-change"));
+      });
+      expect(document.querySelector(".proof-hover-preview")).toBeNull();
+      fireEvent.pointerLeave(caption);
+      fireEvent.pointerEnter(caption, { pointerType: "mouse" });
+      act(() => vi.advanceTimersByTime(410));
+      expect(document.querySelector(".proof-hover-preview")).toBeNull();
+    } finally {
+      localStorage.removeItem("astro-hover-preview");
+      vi.useRealTimers();
+    }
+  });
 
-    const card = container.firstElementChild?.firstElementChild;
+  it("scrolls the filmstrip on a drag while preserving short clicks for preview", () => {
+    const preview = vi.fn();
+    const { container } = render(<GenerationGrid results={[buildResult("wide", 1536, 1024)]} viewMode="filmstrip" onSelect={vi.fn()} onPreview={preview} />);
     const image = screen.getByAltText("Prompt wide");
+    const pointer = { pointerType: "mouse", pointerId: 2, button: 0, clientY: 20 };
+    fireEvent.pointerDown(image, { ...pointer, clientX: 95 });
+    fireEvent.pointerMove(image, { ...pointer, clientX: 45 });
+    fireEvent.pointerUp(image, { ...pointer, clientX: 45 });
+    fireEvent.click(image, { detail: 1 });
+    expect(preview).not.toHaveBeenCalled();
+    expect(container.firstElementChild!.scrollLeft).toBe(50);
+    fireEvent.pointerDown(image, { ...pointer, clientX: 95 });
+    fireEvent.pointerUp(image, { ...pointer, clientX: 92 });
+    fireEvent.click(image, { detail: 1 });
+    expect(preview).toHaveBeenCalledOnce();
+  });
 
-    expect(card?.className).not.toContain("hover:-translate-y");
-    expect(image.className).not.toContain("group-hover:scale");
-    expect(image.className).not.toContain("transition-transform");
+  it("limits marquee selection to visible cards when dragged outside a horizontal strip", () => {
+    const select = vi.fn();
+    const { container } = render(<GenerationGrid results={[buildResult("hidden", 100, 100), buildResult("visible", 100, 100)]}
+      viewMode="filmstrip" selectionMode onMarquee={select} onToggleSelection={vi.fn()} onSelect={vi.fn()} />);
+    const grid = container.firstElementChild as HTMLElement;
+    const rows = grid.querySelectorAll("article");
+    vi.spyOn(grid, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 0, 200, 100));
+    vi.spyOn(rows[0], "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 90, 100));
+    vi.spyOn(rows[1], "getBoundingClientRect").mockReturnValue(new DOMRect(110, 0, 100, 100));
+    const start = screen.getByAltText("Prompt visible");
+    const pointer = { pointerType: "mouse", pointerId: 4, button: 0 };
+    fireEvent.pointerDown(start, { ...pointer, clientX: 160, clientY: 20 });
+    fireEvent.pointerMove(start, { ...pointer, clientX: 10, clientY: 80 });
+    expect(select).toHaveBeenLastCalledWith(new Set(["generation-visible"]));
   });
 
   it("opens the preview from the image area and opens details from a dedicated button", () => {

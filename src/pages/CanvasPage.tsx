@@ -1,9 +1,9 @@
 import { IconButton } from "../components/common/IconButton";
 import ConfirmDialog from "../components/common/ConfirmDialog";
 import { DEFAULT_TEXT_STYLE, normalizeTextStyle } from "../lib/canvas/text";
-import RecoveryNotice from "../components/generate/RecoveryNotice";
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { CopyPlus,Layers,Link2,LoaderCircle,RotateCw,SlidersHorizontal,Sparkles, FilePlus2, ScanLine, PanelsTopLeft, MousePointer2, PanelLeft, PanelRight, X } from "lucide-react";
+import { useResizable } from "../hooks/useResizable";
 import { useDialogFocus } from "../hooks/useDialogFocus";
 import { useTranslation } from "react-i18next";
 import { importCanvasAsset, pickSourceImages, toAssetUrl } from "../lib/api";
@@ -36,6 +36,11 @@ import { reconcileCanvasEdit } from "../features/promo/layout/layoutEditing";
 
 const PromoWorkspace = lazy(() => import("../features/promo/PromoWorkspace"));
 
+const dockPanels = [
+  { min: 180, default: 220, max: 340, direction: 1 as const },
+  { min: 264, default: 300, max: 440, direction: -1 as const },
+];
+
 export default function CanvasPage() {
   const { t } = useTranslation();
   const [compactPanel, setCompactPanel] = useState<
@@ -48,6 +53,35 @@ export default function CanvasPage() {
     inspector: window.matchMedia("(min-width: 1200px)").matches,
   }));
   const [foldedDock, setFoldedDock] = useState({ documents: false, inspector: false });
+  const { widths, setPanelWidth, onHandleDown } = useResizable(dockPanels, "astro-canvas-dock-widths");
+  function resizeHandle(index: number, panel: "documents" | "inspector") {
+    if (!dockLayout[panel] || foldedDock[panel]) return null;
+    const { min, max, direction } = dockPanels[index];
+    return <div
+      className="canvas-dock-handle"
+      role="separator"
+      aria-label={t(`studio.canvas.${panel}`)}
+      aria-controls={`canvas-${panel}`}
+      aria-orientation="vertical"
+      aria-valuemin={min}
+      aria-valuemax={max}
+      aria-valuenow={widths[index]}
+      tabIndex={0}
+      onPointerDown={onHandleDown(index)}
+      onKeyDown={(event) => {
+        const next = {
+          ArrowLeft: widths[index] - 16 * direction,
+          ArrowRight: widths[index] + 16 * direction,
+          Home: min,
+          End: max,
+        }[event.key];
+        if (next === undefined) return;
+        event.preventDefault();
+        event.stopPropagation();
+        setPanelWidth(index, next);
+      }}
+    />;
+  }
   function togglePanel(panel: "documents" | "inspector") {
     if (dockLayout[panel]) {
       setFoldedDock((current) => ({ ...current, [panel]: !current[panel] }));
@@ -657,7 +691,6 @@ export default function CanvasPage() {
   }
   return (
     <div className="canvas-studio flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-background">
-      <RecoveryNotice />
       <ConfirmDialog
         open={showRetryReview}
         title={t("generate.unknownRetryTitle")}
@@ -712,7 +745,12 @@ export default function CanvasPage() {
         aria-label={t("canvas.workspaceLabel")}
         data-documents-folded={dockLayout.documents && foldedDock.documents || undefined}
         data-inspector-folded={dockLayout.inspector && foldedDock.inspector || undefined}
-        className="canvas-layout relative grid min-h-0 min-w-0 flex-1 grid-cols-[minmax(0,1fr)] bg-background min-[1200px]:grid-cols-[minmax(0,1fr)_300px] min-[1440px]:grid-cols-[220px_minmax(0,1fr)_300px]"
+        style={{ gridTemplateColumns: [
+          dockLayout.documents && !foldedDock.documents && `${widths[0]}px`,
+          "minmax(0, 1fr)",
+          dockLayout.inspector && !foldedDock.inspector && `${widths[1]}px`,
+        ].filter(Boolean).join(" ") }}
+        className="canvas-layout relative grid min-h-0 min-w-0 flex-1 bg-background"
       >
         {drawerOpen ? (
           <button
@@ -741,6 +779,7 @@ export default function CanvasPage() {
           id="canvas-documents"
           className={`${compactPanel === "documents" ? "block" : "hidden"} absolute inset-y-0 left-0 z-40 w-[220px] max-w-full bg-surface shadow-float min-[1440px]:static min-[1440px]:block min-[1440px]:min-h-0 min-[1440px]:shadow-none`}
         >
+          {resizeHandle(0, "documents")}
           <CanvasAssetSidebar
             documents={documents}
             selectedDocumentId={selectedDocumentId}
@@ -925,7 +964,7 @@ export default function CanvasPage() {
                 data-testid="canvas-empty-state-card"
                 className="canvas-empty-proof w-[min(360px,calc(100%-48px))] max-w-full"
               >
-                <ScanLine className="mb-5 text-primary" size={34} strokeWidth={1.3} aria-hidden="true" />
+                <div className="canvas-empty-art" aria-hidden="true"><ScanLine size={38} strokeWidth={1.2} /></div>
                 <h2 className="text-[24px] font-semibold tracking-tight text-foreground">
                   {t("canvas.emptyStateTitle")}
                 </h2>
@@ -972,6 +1011,7 @@ export default function CanvasPage() {
           aria-label={t("canvas.inspectorLabel")}
           className={`${compactPanel === "inspector" ? "flex" : "hidden"} absolute inset-y-0 right-0 z-40 w-[300px] max-w-full min-h-0 flex-col border-l border-border-subtle bg-surface shadow-float min-[1200px]:static min-[1200px]:flex min-[1200px]:shadow-none`}
         >
+          {resizeHandle(1, "inspector")}
           <div className="flex min-h-12 shrink-0 items-center justify-between px-4 pt-2">
             <h2 className="text-sm font-semibold">{t("studio.canvas.inspector", { defaultValue: "Inspector" })}</h2>
             {drawerOpen && compactPanel === "inspector" && <IconButton icon={X} label={t("studio.canvas.closePanel")} size={16} className="focus-ring flex size-8 items-center justify-center rounded-md text-muted hover:bg-subtle" onClick={() => setCompactPanel(null)} />}

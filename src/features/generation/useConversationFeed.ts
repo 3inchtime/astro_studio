@@ -29,9 +29,8 @@ export function useConversationFeed(conversationId: string | null, refreshConver
     let active = true;
     const jobs = onGenerationJob((job) => {
       if (!active || job.conversation_id !== conversationId || !conversationId) return;
-      if (job.status === "running") return;
       void reload().catch(() => {});
-      refreshSidebar.current();
+      if (job.status !== "running") refreshSidebar.current();
     });
     // Recovery of a pre-queue saved response emits only this event, without a job ID.
     const legacyCompletions = onGenerationComplete((event) => {

@@ -136,6 +136,7 @@ pub(crate) fn generation_results_with_images(
                 generation,
                 images,
                 active_job_id: None,
+                active_job_stage: None,
             }
         })
         .collect())

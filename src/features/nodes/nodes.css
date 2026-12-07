@@ -1,4 +1,3 @@
-/* Hallmark · shape: app screen · theme: ink and persimmon · redesign: full · signature: horizontal patch bar above a connected image workflow */
 /* Critique: the insert palette and viewport scale have separate, stable homes. */
 .workflow-stage {
   display: flex;
@@ -334,8 +333,43 @@
 .workflow-deck .workflow-command-bar .workflow-toolbar { background:var(--color-surface); border:1px solid var(--color-border); border-radius:999px; padding:2px; }
 .workflow-command-bar .workflow-toolbar button,.workflow-deck .workflow-undo { width:36px; min-width:36px; min-height:36px; padding:0; border-radius:50%; justify-content:center; }
 .workflow-command-bar .workflow-toolbar svg { width:16px; height:16px; color:var(--color-foreground); }
-.workflow-card-generate .workflow-card-icon { color:var(--studio-on-signal); background:var(--color-signal); border-radius:50%; }
+.workflow-card-generate .workflow-card-icon { color:var(--color-on-signal); background:var(--color-signal); border-radius:50%; }
 .workflow-stage .react-flow__node.selected .workflow-card { outline-color:var(--color-accent); }
 .workflow-stage .react-flow__node.selected .workflow-card-header { background:color-mix(in srgb,var(--color-signal) 19%,var(--color-surface)); }
 .workflow-card-body textarea,.workflow-model select { border-radius:10px; }
 .workflow-command-bar .workflow-zoom span { font-size:var(--text-xs); }
+
+.workflow-drag-handle { margin-left: auto; flex: none; color: var(--color-muted); }
+.workflow-card-header .workflow-remove { margin-left: 0; }
+.workflow-card-header { border-radius: var(--radius-card) var(--radius-card) 0 0; }
+.workflow-card-generate .workflow-run:not(:disabled) { color: var(--color-on-signal); background: var(--color-signal); }
+.workflow-stage .react-flow {
+  --xy-edge-stroke: var(--color-muted);
+  --xy-edge-stroke-selected: var(--color-primary);
+}
+.workflow-port::after { border-color: var(--color-foreground); }
+.workflow-port.source::after, .workflow-port.is-pending::after { background: var(--color-signal); }
+.workflow-stage .react-flow__node.selected .workflow-card {
+  outline: 2px solid var(--color-primary); outline-offset: 2px;
+}
+.workflow-ports { font-size: var(--text-xs); color: var(--color-muted); }
+.workflow-zoom span { font-family: var(--font-mono); }
+.workflow-card-body :is(textarea, select) { background: var(--color-subtle); }
+.workflow-image-box { aspect-ratio: 1.65; }
+@container (min-width: 680px) {
+  .workflow-deck {
+    display: grid; grid-template-columns: 56px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto;
+    background: var(--color-background);
+  }
+  .workflow-deck .workflow-command-bar { display: contents; }
+  .workflow-command-bar .workflow-palette {
+    align-self: start; grid-column: 1; grid-row: 1; margin: 12px 4px; justify-self: center;
+    box-shadow: var(--shadow-card);
+  }
+  .workflow-palette > div { flex-direction: column; }
+  .workflow-viewport { grid-column: 2; grid-row: 1; border-left: 1px solid var(--color-border); }
+  .workflow-view-tools {
+    grid-column: 1 / -1; grid-row: 2; justify-content: flex-end; width: 100%;
+    border-top: 1px solid var(--color-border); padding: 4px 12px; background: var(--color-surface);
+  }
+}

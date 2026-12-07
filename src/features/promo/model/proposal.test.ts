@@ -248,3 +248,69 @@ it("accepts a provider's numeric axis encoded as a single digit for local previe
   );
   expect(result.change).toEqual({ field: "dimensions", axis: 1, value: 240 });
 });
+
+it.each([false, true])("generates editable geometry from a natural-language brief with optional perspective photo (%s)", async (photo) => {
+  const subject = createSubject();
+  if (photo) subject.references.push(createReference("unassigned", { assetId: "car", path: "car.png" }, 832, 760));
+  vi.mocked(proposePromo).mockResolvedValueOnce({ parts: [createPart("box", "Body")] });
+  const parts = await modeling.proposeParts(subject, "doc", "Yellow sports car", true, "description");
+  expect(parts[0].name).toBe("Body");
+  expect(proposePromo).toHaveBeenLastCalledWith("model", "Yellow sports car", expect.objectContaining({
+    task: "model_from_description",
+    views: photo ? [expect.objectContaining({ direction: "unassigned", projection: "perspective", mmPerPixel: null })] : [],
+  }), photo ? ["asset:reference:" + subject.references[0].id] : []);
+});
+
+it("requests an optional first-photo pose and reuses the prepared reference path", async () => {
+  const subject = createSubject();
+  const photo = createReference("unassigned", {assetId:"pot",path:"pot.png"}, 800, 600);
+  subject.references.push(photo, createReference("front", { assetId: "plan", path: "front.png" }, 480, 360));
+  const estimate = {azimuth:35, elevation:12, bounds:[0.1,0.2,0.9,0.8]};
+  vi.mocked(proposePromo).mockResolvedValueOnce({parts:[createPart("box","stand")],referenceCamera:estimate});
+  const received = vi.fn();
+  await modeling.proposeParts(subject,"doc","Plant pot",true,"description",undefined,received);
+  expect(received).toHaveBeenCalledWith(estimate, "asset:reference:" + photo.id);
+  expect(proposePromo).toHaveBeenLastCalledWith("model","Plant pot",expect.objectContaining({
+    responseSchema: expect.objectContaining({referenceCamera:expect.anything()}),
+  }), expect.any(Array));
+});
+
+it("does not submit a late proposal after the document changed during photo preparation", async () => {
+  const controller = new AbortController();
+  const before = vi.mocked(proposePromo).mock.calls.length;
+  vi.mocked(savePromoImage).mockImplementationOnce(async () => {
+    controller.abort();
+    return {assetId:"prepared", path:"prepared.png", width:100, height:100};
+  });
+  await expect(modeling.proposeParts(chairViews(), "doc", "Review", true, "description",
+    undefined, undefined, controller.signal)).rejects.toMatchObject({name:"AbortError"});
+  expect(proposePromo).toHaveBeenCalledTimes(before);
+});
+
+it("returns the rejected part ID to the provider and validates its replacement before adoption", async () => {
+  const subject = createSubject();
+  const original = structuredClone(subject.draft);
+  const part = createPart("box", "component");
+  const bad = { ...part, dimensions: [-1, 1, 1] };
+  vi.mocked(proposePromo)
+    .mockResolvedValueOnce({ parts: [bad] })
+    .mockResolvedValueOnce({ parts: [part] });
+  const parts = await modeling.proposeParts(subject, "doc", "assembly", true, "description");
+  expect(proposePromo).toHaveBeenLastCalledWith("model", "assembly", expect.objectContaining({
+    validationFeedback: expect.objectContaining({error:"invalidSize",target:{id:part.id,kind:"box"}}),
+  }), []);
+  expect(parts[0].dimensions).toEqual(part.dimensions);
+  expect(subject.draft).toEqual(original);
+});
+
+it("retains valid model-authored siblings when the provider retries one invalid part", async () => {
+  const subject=createSubject();
+  const good=createPart("cylinder","A"), bad=createPart("box","B");
+  vi.mocked(proposePromo)
+    .mockResolvedValueOnce({parts:[good,{...bad, dimensions:[0,1,1]}]})
+    .mockResolvedValueOnce({parts:[bad]});
+  const parts=await modeling.proposeParts(subject,"doc","assembly",true,"description");
+  expect(parts.map(p=>p.id)).toEqual([good.id,bad.id]);
+  expect(parts[0].dimensions).toEqual(good.dimensions);
+  expect(proposePromo.mock.lastCall?.[2]).toMatchObject({validationFeedback:{target:{id:bad.id},previous:{id:bad.id}}});
+});

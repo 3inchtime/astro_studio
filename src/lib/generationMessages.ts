@@ -146,6 +146,7 @@ export function generationsToMessages(
     const preview = terminal ? undefined : previews.get(gr.generation.id);
     messages.push({
       ...(gr.active_job_id ? { activeJobId: gr.active_job_id } : {}),
+      ...(gr.active_job_stage && !terminal ? { jobStage: gr.active_job_stage } : {}),
       ...(preview ? { partialPreview: preview } : {}),
       id: `assistant-${gr.generation.id}`,
       role: "assistant",

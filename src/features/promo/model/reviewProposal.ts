@@ -102,6 +102,7 @@ export async function proposeReviewCorrection(
       ? { ...raw, axis: Number(raw.axis) as 0 | 1 | 2 }
       : raw;
   // The desktop command returns provider JSON. Reuse the same numeric and field checks as manual edits.
+  if (change.field==="floorCount" || change.field==="floorHeight" || change.field==="outerRadius" || change.field==="rectangularPlan" || change.field === "finishPreset") throw new Error("invalidPart"); // Reference corrections request numeric adjustments.
   applyPartChange(part, change);
   const fixed =
     change.field === "dimensions"

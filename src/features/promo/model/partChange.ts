@@ -1,6 +1,10 @@
 import { proposePromo } from "../commands";
 import { validateTube, type ModelPart, type ModelDraft } from "./types";
+import { applySurfaceFinish, finishes } from "./surfaceFinish";
+import {changeCourtyard,type CampusChange} from "./courtyard";
 export type PartChange =
+  | CampusChange
+  | {field:"finishPreset"; value:keyof typeof finishes}
   | { field: "repeat"; value: number }
   | { field: "diameter"; value: number }
   | {
@@ -12,6 +16,11 @@ export function applyPartChange(
   part: ModelPart,
   change: PartChange,
 ): ModelPart {
+  if (change && (change.field==="floorHeight" || change.field==="outerRadius" || change.field==="floorCount" || change.field==="rectangularPlan")) return changeCourtyard(part,change as CampusChange);
+  if (change?.field === "finishPreset") {
+    if (!Object.prototype.hasOwnProperty.call(finishes, change.value)) throw new Error("invalidPart");
+    return applySurfaceFinish(part,change.value);
+  }
   if (!change || !Number.isFinite(change.value) || Math.abs(change.value) > 1e7)
     throw new Error("invalidSize");
   const result = structuredClone(part);
@@ -50,6 +59,9 @@ export function simplePartChange(
   p: ModelPart,
   unit: ModelDraft["unit"],
 ): PartChange | undefined {
+  const finish = text.trim().match(/^(?:(?:将|把)?(?:外立面|立面|表面|材质|材質))?(?:换成|改成|改为|改為|換成|使用)?(铜板|銅板|石灰石|透明玻璃|copper|limestone|clear glass)[。.!]?$/i)?.[1].toLowerCase();
+  if (finish) return {field:"finishPreset", value:/铜|銅|copper/.test(finish) ? "copper" : /石灰石|limestone/.test(finish) ? "limestone" : "clearGlass"};
+  if(p.kind==="courtyard" && /层高|層高|半径|半徑|radius|storey|story|层数|層數|长方形|矩形|rectang/i.test(text)) return;
   const numbers = [...text.matchAll(/-?(?:\d+\.?\d*|\.\d+)/g)];
   if (numbers.length !== 1) return;
   let value = Number(numbers[0][0]);
@@ -122,14 +134,16 @@ export async function interpretPartChange(
   const local = simplePartChange(text, part, draft.unit);
   if (local) return local;
   return proposePromo<PartChange>("model", text, {
-    task: "Return one absolute numeric parameter change for the selected part only. Dimensions are XYZ; tube dimensions are centerline spans and diameter is independently editable in draft units. Rotation is degrees. The repeated bay spacing may be read from context.",
+    courtyardTools: part.courtyard ? "floorHeight: absolute floor-to-floor height; outerRadius: absolute outer slab radius, keep wing depth; floorCount: absolute number of storeys preserving floor height (add one = previous + 1); rectangularPlan: value=outer X length, depth=outer Z span. All distances in draft units." : undefined,
+    task: "Return one finishPreset (clearGlass, copper or limestone) for a requested material replacement, or one absolute numeric parameter change for the selected part only. Dimensions are XYZ; tube dimensions are centerline spans and diameter is independently editable in draft units. Rotation is degrees. The repeated bay spacing may be read from context.",
     responseSchema: {
       field:
-        part.kind === "tube"
-          ? "position|dimensions|rotation|step|repeat|diameter"
-          : "position|dimensions|rotation|step|repeat",
+        part.kind === "courtyard" ? "floorHeight|floorCount|outerRadius|rectangularPlan|finishPreset|dimensions|position|rotation" : part.kind === "tube"
+          ? "finishPreset|position|dimensions|rotation|step|repeat|diameter"
+          : "finishPreset|position|dimensions|rotation|step|repeat",
+      depth: "only for rectangularPlan, outer Z span",
       axis: "0, 1 or 2; omit for repeat and diameter",
-      value: "number",
+      value: "number, or preset key for finishPreset",
     },
     unit: draft.unit,
     selected: part,

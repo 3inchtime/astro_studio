@@ -1,5 +1,6 @@
-import { ChevronDown, ChevronUp, ClipboardList, RotateCcw, Save } from "lucide-react";
+import { ChevronDown, ChevronUp, ClipboardList, RotateCcw, Save, Trash2 } from "lucide-react";
 import { IconButton } from "../common/IconButton";
+import GenerationDeleteDialog from "../gallery/GenerationDeleteDialog";
 import { useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
@@ -18,12 +19,12 @@ export default function RecoveryNotice() {
   const detailsId = useId();
   const client = useQueryClient();
   const [expanded, setExpanded] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const active = useRef(false);
   const summary = useQuery({
     queryKey: ["generation-recovery"],
     queryFn: getGenerationRecoverySummary,
-    staleTime: 15_000,
     refetchInterval: 30_000,
   });
   const recovery = useMutation({
@@ -56,22 +57,15 @@ export default function RecoveryNotice() {
     recovery.mutate(id);
   }
   return (
-    <section
-      aria-label={t("recovery.title")}
-      className="shrink-0 border-b border-border-subtle bg-surface px-5 py-2"
-    >
+    <section aria-label={t("recovery.title")} className="border-y border-border-subtle py-2">
       {entries.length > 0 && (
-        <div className="flex items-center gap-2 text-xs font-medium">
+        <button type="button" className="focus-ring flex min-h-10 w-full items-center gap-2 rounded-lg text-start text-sm font-medium"
+          aria-expanded={expanded} aria-controls={expanded ? detailsId : undefined}
+          onClick={() => setExpanded(value => !value)}>
           <RotateCcw size={15} aria-hidden className="text-muted" />
           <span className="flex-1">{t("recovery.title")} · {entries.length}</span>
-          <IconButton
-            icon={expanded ? ChevronUp : ChevronDown}
-            label={t("recovery.title") + " · " + entries.length}
-            aria-expanded={expanded}
-            aria-controls={detailsId}
-            onClick={() => setExpanded((value) => !value)}
-          />
-        </div>
+          {expanded ? <ChevronUp size={16} aria-hidden /> : <ChevronDown size={16} aria-hidden />}
+        </button>
       )}
       {expanded && entries.length > 0 && (
         <ul
@@ -124,6 +118,9 @@ export default function RecoveryNotice() {
                 >
                   <ClipboardList size={17} aria-hidden="true" />
                 </Link>
+                <IconButton icon={Trash2} label={t("studio.collection.bulkDelete")}
+                  className={buttonClass} disabled={recovery.isPending}
+                  onClick={() => setDeleteTarget(entry.generation_id)} />
               </div>
             </li>
           ))}
@@ -133,6 +130,16 @@ export default function RecoveryNotice() {
         <p role="status" className="py-2 text-xs leading-relaxed text-muted">
           {statusNotice}
         </p>
+      )}
+      {deleteTarget && (
+        <GenerationDeleteDialog generationId={deleteTarget} description={t("recovery.trashHint")}
+          onClose={() => setDeleteTarget(null)}
+          onDeleted={() => {
+            setNotice(null);
+            void client.invalidateQueries({ queryKey: ["generation-recovery"] });
+            void client.invalidateQueries({ queryKey: ["generations"] });
+            void client.invalidateQueries({ queryKey: ["conversations"] });
+          }} />
       )}
     </section>
   );

@@ -63,7 +63,7 @@ impl Role {
                 .iter()
                 .find(|c| c.id == id)
                 .ok_or_else(|| error("designLlmUnavailable"))?;
-            if (matches!(self, Self::Modeling) || has_images) && config.capability != "multimodal" {
+            if has_images && config.capability != "multimodal" {
                 return Err(error("designLlmVision"));
             }
             return Ok(config);
@@ -112,8 +112,8 @@ mod tests {
         store(&db, vec![writer.clone(), vision]).unwrap();
         assert_eq!(Role::Layout.selection(&db).unwrap(), None);
         Role::Layout.save(&db, Some("writer")).unwrap();
+        Role::Modeling.save(&db, Some("writer")).unwrap();
         Role::Modeling.save(&db, Some("vision")).unwrap();
-        assert!(Role::Modeling.save(&db, Some("writer")).is_err());
         drop(db);
         let db = Database::open(&path).unwrap();
         assert_eq!(
@@ -171,7 +171,10 @@ mod tests {
                 "geometry"
             );
             assert!(role.resolve(&configs, Some("missing"), has_images).is_err());
-            assert!(role.resolve(&configs, Some("writer"), has_images).is_err());
+            assert_eq!(
+                role.resolve(&configs, Some("writer"), has_images).is_err(),
+                has_images
+            );
         }
         assert_eq!(
             Role::Modeling.resolve(&configs, None, true).unwrap().id,

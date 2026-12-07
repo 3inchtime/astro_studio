@@ -1,6 +1,7 @@
 import i18n from "../../i18n";
 import { generationErrorMessage } from "../../lib/generationMessages";
-import { invoke } from "@tauri-apps/api/core";
+import { Channel, invoke } from "@tauri-apps/api/core";
+import { pendingDesignLlmSelection } from "../llm/commands";
 import { hasTauriRuntime } from "../../lib/desktop";
 import { importCanvasAsset } from "../canvas/commands";
 import { pickSourceImages } from "../assets/commands";
@@ -67,21 +68,30 @@ function proposalError(error: unknown): Error {
   return new Error(prefix + i18n.t(key));
 }
 
-export function proposePromo<T>(
+export async function proposePromo<T>(
   kind: "layout" | "patch" | "model",
   instruction: string,
   context: Record<string, unknown>,
   imagePaths: string[] = [],
+  onOutput?: (delta: string) => void,
+  renderPngs?: string[],
 ): Promise<T> {
   if (!hasTauriRuntime())
     return Promise.reject(
       new Error("AI proposals require a configured desktop provider."),
     );
+  try {
+    await pendingDesignLlmSelection(kind === "model" ? "modeling" : "layout");
+  } catch {
+    throw new Error(i18n.t("settings.llm.saveError"));
+  }
   return invoke<T>("propose_promo", {
     kind,
     instruction,
     context,
     imagePaths,
+    ...(renderPngs?.length && { renderPngs }),
+    ...(onOutput && { output: new Channel<string>(onOutput) }),
   }).catch((error: unknown) => {
     throw proposalError(error);
   });

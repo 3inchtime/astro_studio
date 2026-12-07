@@ -1,5 +1,6 @@
+import { useVariantEditor } from "./useVariantEditor";
 import { IconButton } from "../../components/common/IconButton";
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from "react";
+import { lazy, Suspense, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Camera,
@@ -13,6 +14,7 @@ import {
   RotateCw,
   Scan,
   ScanEye,
+  ChevronsLeftRight,
   Settings,
   Sparkles,
   Square,
@@ -32,7 +34,6 @@ import {
 } from "../../lib/modelCatalog";
 import type { useCanvasGeneration } from "../canvas/useCanvasGeneration";
 import type {
-  CanvasDocumentContent,
   CanvasGenerationRequest,
   ImageModel,
   ImageSize,
@@ -50,7 +51,6 @@ import {
   reuseCandidate,
 } from "./generation";
 import { MaskEditor } from "./MaskEditor";
-import type { CapturedView } from "./model/types";
 import { useProductionCopy } from "./productionCopy";
 import type {
   ProductionDraft,
@@ -73,7 +73,7 @@ function providerSettingsHref(
   return "/settings?" + query;
 }
 
-const ModelStudio = lazy(() => import("./model/ModelStudio"));
+const ModelDocumentEditor = lazy(() => import("./model/ModelDocumentEditor"));
 
 interface Props {
   session: ReturnType<typeof useCanvasDocumentSession>;
@@ -81,7 +81,7 @@ interface Props {
   tab: "model" | "generate";
   onOpenCamera: () => void;
   onCapturedSource?: () => void;
-  settingsLink?: ReactNode;
+  servicePicker?: ReactNode;
 }
 
 export function PromoProduction(props: Props) {
@@ -90,6 +90,12 @@ export function PromoProduction(props: Props) {
     (v) => v.id === content.promo?.activeVariantId,
   );
   if (!loadedDocumentId || !variant) return null;
+  if (props.tab === "model") return (
+    <Suspense fallback={<div aria-busy="true" />}>
+      <ModelDocumentEditor key={JSON.stringify([loadedDocumentId, variant.id])} session={props.session} documentId={loadedDocumentId}
+        variant={variant} servicePicker={props.servicePicker} onCapturedSource={props.onCapturedSource} />
+    </Suspense>
+  );
   return (
     <ProductionPanel
       key={JSON.stringify([loadedDocumentId, variant.id, props.tab])}
@@ -107,12 +113,11 @@ function ProductionPanel({
   documentId,
   variant,
   onOpenCamera,
-  onCapturedSource,
-  settingsLink,
 }: Props & { documentId: string; variant: PromoVariant }) {
   const { t } = useTranslation();
   const c = useProductionCopy();
-  const { content, historyPresentRef } = session;
+  const { content } = session;
+  const { current, patchedVariant, applyVariant } = useVariantEditor(session, documentId, variant, c);
   const draft: ProductionDraft = variant.productionDraft ?? {
     mode: "concept",
     brief: "",
@@ -167,13 +172,9 @@ function ProductionPanel({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [maskOpen, setMaskOpen] = useState(false);
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => { mounted.current = false; };
-  }, []);
-
   const [compare, setCompare] = useState<string>();
+  const [reveal, setReveal] = useState(50);
+  const compareButton = useRef<HTMLButtonElement | null>(null);
   const slot = findSlot(content, variant.slotId);
   const automatic = targetGenerationSize(caps, slot ?? content.frame);
   const outputValue = draft.output ?? automatic.aspectRatio ?? automatic.size;
@@ -211,46 +212,6 @@ function ProductionPanel({
     content.promo?.model?.activeRevision &&
     variant.modelRevision !== content.promo.model.activeRevision;
 
-  function current() {
-    const doc = historyPresentRef.current;
-    if (
-      !mounted.current || !session.isDocumentReady(documentId) ||
-      doc.promo?.activeVariantId !== variant.id
-    )
-      throw new Error(c.mismatch);
-    return doc;
-  }
-
-  function patchedVariant(
-    doc: CanvasDocumentContent,
-    patch: Partial<PromoVariant>,
-  ) {
-    const promo = doc.promo!;
-    if (
-      promo.layout.lockedIds.includes(variant.slotId) ||
-      doc.layers.some(
-        (l) => l.locked && l.objects.some((o) => o.id === variant.slotId),
-      )
-    )
-      throw new Error(c.locked);
-    return {
-      ...doc,
-      promo: {
-        ...promo,
-        variants: promo.variants.map((v) =>
-          v.id === variant.id ? { ...v, ...patch } : v,
-        ),
-      },
-    };
-  }
-  function applyVariant(
-    doc: CanvasDocumentContent,
-    patch: Partial<PromoVariant>,
-  ) {
-    if (!session.updateContent(patchedVariant(doc, patch), undefined, documentId))
-      throw new Error(c.mismatch);
-  }
-
   async function chooseSourcePhoto() {
     const photo = await pickPromoImage();
     if (!photo) return;
@@ -258,36 +219,6 @@ function ProductionPanel({
     if (doc.promo!.variants.find((v) => v.id === variant.id)?.source)
       throw new Error(c.mismatch);
     applyVariant(doc, { source: photo });
-  }
-
-  async function capture(shot: CapturedView) {
-    const before = current();
-    const previous = before.promo!.variants.find((v) => v.id === variant.id);
-    const originalSlot = findSlot(before, variant.slotId);
-    const [rgb, foreground] = await Promise.all([
-      savePromoImage(documentId, shot.rgbPng),
-      savePromoImage(documentId, shot.rgbaPng),
-    ]);
-    const doc = current();
-    const active = doc.promo!.variants.find((v) => v.id === variant.id);
-    if (
-      !active ||
-      active.source?.id !== previous?.source?.id ||
-      active.cameraRevision !== previous?.cameraRevision ||
-      active.foreground?.id !== previous?.foreground?.id ||
-      doc.promo!.model?.activeRevision !==
-        before.promo!.model?.activeRevision ||
-      findSlot(doc, variant.slotId)?.width !== originalSlot?.width ||
-      findSlot(doc, variant.slotId)?.height !== originalSlot?.height
-    )
-      throw new Error(c.mismatch);
-    applyVariant(doc, {
-      source: rgb,
-      foreground,
-      cameraRevision: shot.camera.id,
-      modelRevision: shot.modelRevision,
-    });
-    onCapturedSource?.();
   }
 
   async function run(work: () => Promise<void>) {
@@ -442,35 +373,7 @@ function ProductionPanel({
     });
   }
 
-  if (tab === "model")
-    return (
-      <Suspense fallback={<p role="status">{c.processing}</p>}>
-        <ModelStudio
-          documentId={documentId}
-          subject={content.promo?.model}
-          width={Math.max(1, Math.round(slot?.width ?? content.frame.width))}
-          height={Math.max(1, Math.round(slot?.height ?? content.frame.height))}
-          onChange={(next, options) => {
-            const doc = current();
-            session.updateContent(
-              { ...doc, promo: { ...doc.promo!, model: next } },
-              options,
-              documentId,
-            );
-          }}
-          onCapture={capture}
-          startInCamera={!!onCapturedSource}
-          settingsLink={settingsLink}
-        />
-      </Suspense>
-    );
-
-  const ready =
-    !!source &&
-    !!slot &&
-    !staleModel &&
-    !locked &&
-    (mode === "concept" || !!variant.foreground);
+  const ready = !!source && !!slot && !staleModel && !locked && (mode === "concept" || !!variant.foreground);
   return (
     <section className="production-panel">
       <div className="production-results">
@@ -634,31 +537,46 @@ function ProductionPanel({
                         ),
                       }}
                     >
-                      <img
-                        src={toAssetUrl(
-                          showSource
-                            ? (target.inputImage ?? target.source).path
-                            : candidate.image.path,
-                        )}
-                        style={
-                          showSource && !target.inputImage ? rawCrop : undefined
-                        }
-                        alt={showSource ? c.original : c.result}
-                      />
-                      {!showSource &&
-                        target.mode === "preserve" &&
-                        target.foreground && (
+                      <img src={toAssetUrl(candidate.image.path)} alt={c.result} />
+                      {target.mode === "preserve" && target.foreground && (
+                        <img
+                          className="production-foreground"
+                          src={toAssetUrl((target.inputForeground ?? target.foreground).path)}
+                          style={target.inputForeground ? undefined : rawCrop}
+                          alt={c.foreground}
+                        />
+                      )}
+                      {showSource && <>
+                        <div className="production-input-reveal" style={{ clipPath: `inset(0 ${100 - reveal}% 0 0)` }}>
                           <img
-                            className="production-foreground"
-                            src={toAssetUrl(
-                              (target.inputForeground ?? target.foreground)
-                                .path,
-                            )}
-                            style={target.inputForeground ? undefined : rawCrop}
-                            alt={c.foreground}
+                            src={toAssetUrl((target.inputImage ?? target.source).path)}
+                            alt={c.original}
+                            style={target.inputImage ? undefined : rawCrop}
                           />
-                        )}
+                        </div>
+                        <span className="production-divider" style={{ left: `${reveal}%` }} aria-hidden="true">
+                          <ChevronsLeftRight size={20} />
+                        </span>
+                        <input
+                          className="production-compare-range"
+                          type="range"
+                          autoFocus
+                          onKeyDown={event => {
+                            if (event.key !== "Escape") return;
+                            event.stopPropagation();
+                            setCompare(undefined);
+                            compareButton.current?.focus();
+                          }}
+                          aria-label={c.review}
+                          aria-valuetext={`${c.original} ${reveal}%, ${c.result} ${100 - reveal}%`}
+                          min={0}
+                          max={100}
+                          value={reveal}
+                          onChange={event => setReveal(Number(event.target.value))}
+                        />
+                      </>}
                     </div>
+                    {showSource && <div className="production-compare-key"><span>{c.original}</span><span>{c.result}</span></div>}
                     {features && features.length > 0 && (
                       <fieldset className="production-features">
                         <legend>{c.features}</legend>
@@ -675,7 +593,11 @@ function ProductionPanel({
                         icon={ScanEye}
                         label={c.review}
                         aria-pressed={showSource}
-                        onClick={() => setCompare(showSource ? undefined : key)}
+                        onClick={event => {
+                          compareButton.current = event.currentTarget;
+                          setReveal(50);
+                          setCompare(showSource ? undefined : key);
+                        }}
                       />
                       <IconButton
                         icon={applied ? CheckCheck : Check}

@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="description"
+      content="试用 Astro Studio 的白色与柠檬黄绿产品视觉工作台。"
+    />
+    <link rel="icon" href="data:," />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Orbit 01 · Astro Studio 设计预览</title>
+    <link rel="stylesheet" href="studio.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <img class="mark" src="../../../src/assets/logo.png" width="36" height="36" alt="" />
+        <span>Astro <strong>Studio</strong></span>
+      </div>
+      <span class="topline"></span
+      ><span class="crumb"
+        >项目空间 <i data-icon="ChevronRight"></i> <b>Orbit 01</b></span
+      >
+      <div class="topactions">
+        <button id="commands" aria-label="搜索命令" title="搜索命令">
+          <i data-icon="Search"></i><kbd>⌘ K</kbd>
+        </button>
+      </div>
+    </header>
+    <div class="shell">
+      <aside class="rail">
+        <nav aria-label="工作区">
+          <span class="rail-indicator"></span>
+          <button data-view="studio" aria-label="工作台" aria-pressed="true">
+            <i data-icon="PanelsTopLeft"></i>
+          </button>
+          <button data-view="library" aria-label="素材库" aria-pressed="false">
+            <i data-icon="GalleryVerticalEnd"></i>
+          </button>
+          <button
+            data-view="favorites"
+            aria-label="已收藏"
+            aria-pressed="false"
+          >
+            <i data-icon="Bookmark"></i>
+          </button>
+        </nav>
+        <div class="rail-utilities" role="group" aria-label="全局操作">
+          <button id="quick-theme" aria-label="切换主题">
+            <i data-icon="MoonStar"></i>
+          </button>
+          <button data-view="settings" aria-label="设置" aria-pressed="false">
+            <i data-icon="Settings"></i>
+          </button>
+        </div>
+      </aside>
+      <main>
+        <div class="pagehead">
+          <div>
+            <h1 id="view-title">创作工作台</h1>
+          </div>
+          <button
+            class="outline"
+            id="arrange"
+            aria-label="整理工作区"
+            title="整理工作区"
+          >
+            <i data-icon="LayoutGrid"></i
+            ><span class="sr-only">整理工作区</span>
+          </button>
+        </div>
+        <section id="preferences" hidden aria-label="设置">
+          <div class="preference-sheet">
+            <fieldset class="themes">
+              <legend>外观</legend>
+              <div class="theme-choices">
+                <label
+                  ><input type="radio" name="theme" value="light" /><span
+                    class="theme-sample sample-day"
+                    ><i data-icon="Sun"></i></span
+                  ><span class="choice-name">浅色<i data-icon="Check"></i></span
+                ></label>
+                <label
+                  ><input type="radio" name="theme" value="dark" /><span
+                    class="theme-sample sample-night"
+                    ><i data-icon="MoonStar"></i></span
+                  ><span class="choice-name">深色<i data-icon="Check"></i></span
+                ></label>
+                <label
+                  ><input type="radio" name="theme" value="system" /><span
+                    class="theme-sample sample-system"
+                    ><i data-icon="Monitor"></i></span
+                  ><span class="choice-name"
+                    >跟随系统<i data-icon="Check"></i></span
+                ></label>
+              </div>
+            </fieldset>
+            <fieldset class="accent-picker">
+              <legend>主题色</legend>
+              <div class="swatch-row">
+                <label data-accent="lime" title="柠檬黄绿"
+                  ><input
+                    type="radio"
+                    name="accent"
+                    value="lime"
+                    aria-label="柠檬黄绿" /><span class="swatch"
+                    ><i data-icon="Check"></i></span
+                ></label>
+                <label data-accent="teal" title="潮汐青"
+                  ><input
+                    type="radio"
+                    name="accent"
+                    value="teal"
+                    aria-label="潮汐青" /><span class="swatch"
+                    ><i data-icon="Check"></i></span
+                ></label>
+                <label data-accent="blue" title="雾蓝"
+                  ><input
+                    type="radio"
+                    name="accent"
+                    value="blue"
+                    aria-label="雾蓝" /><span class="swatch"
+                    ><i data-icon="Check"></i></span
+                ></label>
+                <label data-accent="purple" title="鸢尾紫"
+                  ><input
+                    type="radio"
+                    name="accent"
+                    value="purple"
+                    aria-label="鸢尾紫" /><span class="swatch"
+                    ><i data-icon="Check"></i></span
+                ></label>
+                <label data-accent="fuchsia" title="电光玫红"
+                  ><input
+                    type="radio"
+                    name="accent"
+                    value="fuchsia"
+                    aria-label="电光玫红" /><span class="swatch"
+                    ><i data-icon="Check"></i></span
+                ></label>
+                <label data-accent="amber" title="琥珀金"
+                  ><input
+                    type="radio"
+                    name="accent"
+                    value="amber"
+                    aria-label="琥珀金" /><span class="swatch"
+                    ><i data-icon="Check"></i></span
+                ></label>
+              </div>
+              <span id="accent-name">柠檬黄绿</span>
+            </fieldset>
+            <div class="pref-row">
+              <label for="motion"><i data-icon="Orbit"></i>减少动态效果</label
+              ><input
+                class="toggle"
+                type="checkbox"
+                role="switch"
+                id="motion"
+              />
+            </div>
+            <div class="pref-row">
+              <label for="hover"><i data-icon="ScanEye"></i>悬停预览</label
+              ><input class="toggle" type="checkbox" role="switch" id="hover" />
+            </div>
+          </div>
+          <figure class="settings-proof">
+            <figcaption>
+              <span>实时预览</span
+              ><button
+                class="square"
+                id="return-studio"
+                aria-label="返回工作台"
+                title="返回工作台"
+              >
+                <i data-icon="ArrowUpRight"></i>
+              </button>
+            </figcaption>
+            <div class="proof-product">
+              <span class="proof-path"></span
+              ><img src="assets/silver.webp" alt="银铬耳机" />
+            </div>
+            <div class="proof-caption">
+              <b>Orbit 01</b>
+            </div>
+          </figure>
+        </section>
+        <section id="desk" aria-label="创作模块">
+          <article class="poster module" id="poster" data-module="poster">
+            <button class="grip" aria-label="拖动主视觉模块" draggable="true">
+              <i data-icon="GripVertical"></i>
+            </button>
+            <div class="poster-grid"></div>
+            <div class="orbit orbit-a"></div>
+            <div class="orbit orbit-b"></div>
+            <div class="poster-copy">
+              <h2>Orbit<span> 01</span></h2>
+              <p>轨道声场 / 头戴式耳机</p>
+            </div>
+            <img
+              class="hero-art"
+              src="assets/silver.webp"
+              alt="倾斜悬浮的银色金属头戴式耳机"
+            />
+            <div class="poster-foot">
+              <button class="poster-open" id="open-hero">
+                <i data-icon="Scan"></i>展开预览</button
+              ><small>正面视图</small>
+            </div>
+          </article>
+          <div
+            id="divider"
+            role="separator"
+            aria-label="调整控制台宽度"
+            aria-valuemin="270"
+            aria-valuemax="450"
+            aria-valuenow="318"
+            aria-orientation="vertical"
+            tabindex="0"
+          ></div>
+          <article class="console module" id="console" data-module="console">
+            <button class="grip" aria-label="拖动控制台模块" draggable="true">
+              <i data-icon="GripVertical"></i>
+            </button>
+            <div class="module-head">
+              <span><i data-icon="SlidersHorizontal"></i>生成控制台</span
+              ><small>本地演示</small>
+            </div>
+            <label class="field-label" for="prompt">提示词</label
+            ><textarea id="prompt" rows="3">
+银铬头戴式耳机，悬浮构图，柔光棚拍，突出金属高光与耳垫纹理。</textarea
+            >
+            <div class="progress-info" role="status">
+              <span id="phase">准备就绪</span><span id="percent">0%</span>
+            </div>
+            <div class="track"><i></i></div>
+            <button id="generate" class="magnet">
+              <span>生成预览</span><b><i data-icon="ArrowUpRight"></i></b>
+            </button>
+          </article>
+        </section>
+        <section class="assets">
+          <div class="asset-head">
+            <div class="asset-title">
+              <h2 id="assets-title">项目素材</h2>
+              <span id="count">04</span>
+            </div>
+            <div class="asset-actions">
+              <button id="select" class="plain" title="多选" aria-label="多选">
+                <i data-icon="ScanLine"></i
+                ><span class="sr-only">多选</span></button
+              ><button
+                id="group"
+                class="outline"
+                aria-label="一键聚合"
+                title="一键聚合"
+              >
+                <i data-icon="Layers"></i></button
+              ><button
+                id="tools"
+                class="square"
+                title="展开素材工具"
+                aria-label="展开素材工具"
+                aria-expanded="false"
+              >
+                <i data-icon="Plus"></i>
+              </button>
+            </div>
+          </div>
+          <div id="toolbar" hidden>
+            <button data-tool="sort">
+              <i data-icon="ArrowDownAZ"></i>按名称排序</button
+            ><button data-tool="compare">
+              <i data-icon="Columns2"></i>图片对比</button
+            ><button data-tool="reset">
+              <i data-icon="RotateCcw"></i>还原样稿
+            </button>
+          </div>
+          <div id="gallery"></div>
+          <p class="sr-only" id="hint">
+            <i data-icon="MousePointer2"></i>点击素材查看大图，右键打开操作菜单
+          </p>
+        </section>
+      </main>
+    </div>
+    <div id="popover" role="group" hidden></div>
+    <div id="hover-preview" hidden></div>
+    <div class="marquee" hidden></div>
+    <dialog id="viewer">
+      <div class="viewer-head">
+        <div>
+          <small>Orbit 01</small>
+          <h2 id="viewer-title"></h2>
+        </div>
+        <button class="square" data-close="viewer" aria-label="关闭预览">
+          <i data-icon="X"></i>
+        </button>
+      </div>
+      <div class="viewstage">
+        <img id="view-img" src="assets/silver.webp" alt="银铬主视觉" />
+        <div id="compare-layer" hidden>
+          <img src="assets/citron.webp" alt="对照图" />
+        </div>
+        <div id="split-line" hidden><b>↔</b></div>
+        <input
+          id="split"
+          hidden
+          type="range"
+          min="0"
+          max="100"
+          value="50"
+          aria-label="两张图片的分界"
+        />
+      </div>
+      <div class="viewer-foot">
+        <button id="compare" class="outline">
+          <i data-icon="Columns2"></i>图片对比</button
+        ><span id="view-info"></span
+        ><button id="save" class="outline">
+          <i data-icon="Bookmark"></i>收藏
+        </button>
+      </div>
+    </dialog>
+    <dialog id="palette">
+      <div class="searchline">
+        <i data-icon="Search"></i
+        ><input
+          id="search"
+          placeholder="搜索操作…"
+          aria-label="搜索操作"
+        /><button data-close="palette" class="key">Esc</button>
+      </div>
+      <div id="matches"></div>
+    </dialog>
+    <dialog id="guide">
+      <div class="viewer-head">
+        <h2>交互指南</h2>
+        <button class="square" data-close="guide" aria-label="关闭指南">
+          <i data-icon="X"></i>
+        </button>
+      </div>
+      <ul>
+        <li>点「整理工作区」，拖动手柄交换两个模块。拖动分隔线调整宽度。</li>
+        <li>素材可拖动排序。点翻面按钮查看参数，右键可改名或收藏。</li>
+        <li>
+          点「多选」，再点选或从素材间隙框选。点「一键聚合」创建素材组，点击组可展开。
+        </li>
+        <li>展开素材后可拖动分界线比较银铬与对照图。</li>
+        <li>按 ⌘ / Ctrl + K 打开命令面板，Esc 关闭浮层。</li>
+      </ul>
+    </dialog>
+    <div id="toast" role="status"></div>
+    <noscript>请启用 JavaScript 试用工作台的交互。</noscript>
+    <script src="icons.js"></script>
+    <script src="preferences.js"></script>
+    <script src="studio.js"></script>
+  </body>
+</html>

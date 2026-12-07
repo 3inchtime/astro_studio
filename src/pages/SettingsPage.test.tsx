@@ -298,7 +298,7 @@ describe("SettingsPage logs", () => {
     expect(screen.queryByRole("button", { name: "update.check" })).not.toBeInTheDocument();
   });
 
-  it("limits settings to two appearance modes and persists the chosen mode", async () => {
+  it("offers system appearance and persists appearance independently of accent", async () => {
     localStorage.clear();
 
     renderSettingsPage();
@@ -308,13 +308,17 @@ describe("SettingsPage logs", () => {
     ).toBeInTheDocument();
 
     const choices = within(screen.getByRole("group", { name: "settings.theme" }));
-    expect(choices.getAllByRole("button")).toHaveLength(2);
+    expect(choices.getAllByRole("button")).toHaveLength(3);
+    const accents = screen.getAllByRole("radio").filter(input => input.getAttribute("name") === "studio-accent");
+    expect(accents).toHaveLength(6);
+    fireEvent.click(accents[2]);
     expect(choices.getByRole("button", { name: "Select Day mode" })).toHaveAttribute("aria-pressed", "true");
     fireEvent.click(choices.getByRole("button", { name: "Select Night mode" }));
 
     await waitFor(() => {
       expect(document.documentElement).toHaveAttribute("data-theme", "pure-black");
       expect(localStorage.getItem("astro-theme")).toBe("pure-black");
+      expect(document.documentElement).toHaveAttribute("data-accent", "blue");
     });
   });
 

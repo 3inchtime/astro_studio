@@ -11,7 +11,6 @@ import { applyAgentSuggestions, defaultParameters, parametersFromRequest, reconc
 import { useConversationFeed } from "./useConversationFeed";
 import { resolveVisualSourcePaths, promptVisionErrorKey } from "../../lib/promptVision";
 import RecipeReviewDialog, { needsSourceRemoval } from "../../components/generate/RecipeReviewDialog";
-import RecoveryNotice from "../../components/generate/RecoveryNotice";
 import {
   getGenerationRecipe,
   getGenerationRecipeForRequest,
@@ -891,7 +890,6 @@ export default function GenerationSession({ scope, activeProjectId, activeConver
         </Suspense>
       ) : (
         <>
-          <RecoveryNotice />
           <ConfirmDialog open={pendingUnknownRetry !== null} title={t("generate.unknownRetryTitle")} description={t("generate.unknownRetryDescription")} confirmLabel={t("generate.confirmUnknownRetry")} cancelLabel={t("favorites.cancel")} onCancel={() => setPendingUnknownRetry(null)} onConfirm={() => { const request = pendingUnknownRetry; setPendingUnknownRetry(null); if (request) void submitGenerationRequest(request); }} />
           <div
             ref={scrollRef}
@@ -899,6 +897,7 @@ export default function GenerationSession({ scope, activeProjectId, activeConver
             className="flex-1 min-h-0 overflow-y-auto"
           >
             <GenerationFeed
+              source={editSources[0]}
               output={{ model: imageModel, size, aspectRatio, format: outputFormat, count: imageCount }}
               onFocusPrompt={() => textareaRef.current?.focus()}
               messages={messages}

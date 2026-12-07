@@ -3,6 +3,7 @@ import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import {
   Aperture,
   GitBranchPlus,
+  GripVertical,
   Image as ImageIcon,
   ImagePlus,
   LoaderCircle,
@@ -76,6 +77,7 @@ export default function WorkflowCard({ data }: NodeProps<CardNode>) {
     <header className="workflow-card-header">
       <span className="workflow-card-icon"><Icon size={18} aria-hidden="true" /></span>
       <strong>{title}</strong>
+      <GripVertical className="workflow-drag-handle" size={16} aria-hidden />
       <button type="button" className="nodrag workflow-icon-button workflow-remove"
         aria-label={t("nodes.remove")} title={t("nodes.remove")} disabled={!data.removable}
         onClick={() => data.remove(node.id)}><Trash2 size={15} /></button>

@@ -1,5 +1,9 @@
 import { useCollectionPages } from "../features/collections/useCollectionPages";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Layers, ScanLine } from "lucide-react";
+import { IconButton } from "../components/common/IconButton";
+import { useGalleryArrangement } from "../components/gallery/useGalleryArrangement";
+import { focusRecord } from "../components/gallery/useGalleryGestures";
 import { AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import { buildEditSource, savePendingEditSources } from "../lib/editSources";
@@ -44,7 +48,12 @@ export default function GalleryPage() {
   } = useUIStore();
   const { results, total, page, pageSize, loading: isLoading, loadError, loadPage, removeResult } = useCollectionPages();
   const displayedResults = useMemo(() => results.filter((row) => row.images.length > 0), [results]);
-  const selection = useCollectionSelection(displayedResults.map((row) => row.generation.id));
+  const arrangement = useGalleryArrangement(displayedResults);
+  const { reset: resetArrangement } = arrangement;
+  const selectable = useMemo(() => arrangement.visible.filter(row => !arrangement.stacks.has(row.generation.id)), [arrangement.visible, arrangement.stacks]);
+  const selection = useCollectionSelection(selectable.map(row => row.generation.id));
+  const [compareSelection, setCompareSelection] = useState(false);
+  const scrollArea = useRef<HTMLDivElement>(null);
   const [selectionMode, setSelectionMode] = useState(false);
   const selecting = selectionMode || selection.selectedIds.size > 0;
   function clearSelection() {
@@ -95,9 +104,9 @@ export default function GalleryPage() {
     ) => {
       if (mode === "replace") appliedSearch.current = { query: nextQuery, filters: nextFilters };
       const loaded = await loadPage({ kind: "gallery", query: nextQuery, filters: compactFilters(nextFilters) }, pageToLoad, mode);
-      if (loaded && mode === "replace") setSelected(null);
+      if (loaded && mode === "replace") { setSelected(null); resetArrangement(); }
     },
-    [loadPage],
+    [loadPage, resetArrangement],
   );
 
   useEffect(() => {
@@ -138,6 +147,7 @@ export default function GalleryPage() {
 
   const openResultLightbox = useCallback(
     (result: GenerationResult, index: number, source?: PreviewSource) => {
+      setCompareSelection(false);
       openLightbox(generationResultToLightboxImages(result), index, source);
     },
     [openLightbox],
@@ -154,6 +164,7 @@ export default function GalleryPage() {
   const hasMore = results.length < total;
   const loadMoreRef = useInfiniteScroll({
     enabled: !loadError && !lightbox,
+    rootMargin: viewMode === "filmstrip" ? "0px 240px" : "240px 0px",
     hasMore,
     isLoading,
     onLoadMore: () => {
@@ -175,18 +186,31 @@ export default function GalleryPage() {
           actions={<>
             <CollectionSelectionButton
               active={selecting}
-              disabled={!displayedResults.length && !selecting}
+              disabled={!selectable.length && !selecting}
               onClick={() => selecting ? clearSelection() : setSelectionMode(true)}
             />
-            <ViewModeToggle value={viewMode} onChange={setViewMode} />
+            <ViewModeToggle filmstrip value={viewMode} onChange={setViewMode} />
           </>}
         />
 
-        <CollectionBatchActions selectionMode={selectionMode} rows={displayedResults} selectedIds={selection.selectedIds} onSelectLoaded={selection.selectLoaded} onClear={clearSelection} onSucceeded={(ids, kind) => {
+        <CollectionBatchActions selectionMode={selectionMode} rows={selectable} selectedIds={selection.selectedIds} onSelectLoaded={selection.selectLoaded} onClear={clearSelection} onSucceeded={(ids, kind) => {
           selection.remove(ids);
           if (kind === "delete") ids.forEach(handleDeleted);
-        }} />
-        <div className="proof-scroll">
+        }}>
+          {selection.selectedIds.size >= 2 && <IconButton icon={Layers} className="studio-control" label={t("collectionDesign.group")}
+            onClick={() => {
+              const id = arrangement.group(selection.selectedIds);
+              clearSelection();
+              if (id && scrollArea.current) focusRecord(scrollArea.current, id, "button");
+            }} />}
+          {selection.selectedIds.size === 2 && <IconButton icon={ScanLine} className="studio-control" label={t("collectionDesign.compareCovers")}
+            onClick={() => {
+              const images = selectable.filter(row => selection.selectedIds.has(row.generation.id)).map(row => generationResultToLightboxImages(row)[0]);
+              setCompareSelection(true);
+              openLightbox(images, 0);
+            }} />}
+        </CollectionBatchActions>
+        <div ref={scrollArea} className="proof-scroll">
           <CollectionStatus loading={isLoading} error={loadError} onRetry={() => void handleSearch()} />
           {displayedResults.length === 0 ? (!isLoading && !loadError && (
             <EmptyCollectionState
@@ -196,7 +220,12 @@ export default function GalleryPage() {
             />
           )) : (
             <GenerationGrid
-              results={displayedResults}
+              results={arrangement.visible}
+              stacks={arrangement.stacks}
+              onExpand={arrangement.expand}
+              onMarquee={selection.replace}
+              onMove={arrangement.move}
+              filmstripEnd={<div ref={loadMoreRef} aria-hidden className="h-px w-px shrink-0" />}
               inspectedId={selected?.generation.id}
               selectedIds={selection.selectedIds}
               selectionMode={selecting}
@@ -208,7 +237,7 @@ export default function GalleryPage() {
               onManageFolders={openFolderSelector}
             />
           )}
-          <div ref={loadMoreRef} aria-hidden="true" className="h-1" />
+          {(viewMode !== "filmstrip" || !displayedResults.length) && <div ref={loadMoreRef} aria-hidden="true" className="h-1" />}
         </div>
       </div>
 
@@ -230,6 +259,7 @@ export default function GalleryPage() {
       <AnimatePresence>
         {lightbox && (
           <Lightbox
+            initialComparison={compareSelection}
             source={lightbox.source}
             images={lightbox.images}
             initialIndex={lightbox.index}

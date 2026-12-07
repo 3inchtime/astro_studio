@@ -53,6 +53,7 @@ try {
   const snapshot = (label) => page.screenshot({ path: join(output, label + ".png") });
   async function importAndCalibrate(query = "") {
     await page.goto(server.resolvedUrls.local[0] + "scripts/promo-smoke/chair.html" + query);
+    await click("Advanced editing");
     await click("Add");
     await click("Confirm view directions");
     await page.getByRole("spinbutton", { name: "Known length (mm)" }).fill("390");

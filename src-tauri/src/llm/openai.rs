@@ -8,6 +8,7 @@ use std::time::Duration;
 pub struct OpenAiLlmClient {
     client: reqwest::Client,
     config: LlmConfig,
+    effort: super::effort::Effort,
 }
 
 impl OpenAiLlmClient {
@@ -19,7 +20,54 @@ impl OpenAiLlmClient {
         Ok(Self {
             client,
             config: config.clone(),
+            effort: Default::default(),
         })
+    }
+
+    fn request(&self, url: &str) -> reqwest::RequestBuilder {
+        self.client
+            .post(url)
+            .header("Authorization", format!("Bearer {}", self.config.api_key))
+            .header("Content-Type", "application/json")
+    }
+
+    fn payload(
+        &self,
+        system_prompt: &str,
+        user_message: &str,
+        images: &[super::ImageData],
+    ) -> (String, serde_json::Value) {
+        let url = format!(
+            "{}/chat/completions",
+            self.config.base_url.trim_end_matches('/')
+        );
+
+        let mut content = vec![serde_json::json!({"type": "text", "text": user_message})];
+        for img in images {
+            let b64 = base64::engine::general_purpose::STANDARD.encode(&img.data);
+            content.push(serde_json::json!({
+                "type": "image_url",
+                "image_url": {
+                    "url": format!("data:{};base64,{}", img.media_type, b64)
+                }
+            }));
+        }
+
+        let content = if images.is_empty() {
+            serde_json::Value::String(user_message.to_owned())
+        } else {
+            content.into()
+        };
+        let mut body = serde_json::json!({
+            "model": self.config.model,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": content}
+            ]
+        });
+
+        self.effort.apply(&mut body, false);
+        (url, body)
     }
 
     /// Send an HTTP request with one retry on 5xx server errors and network errors.
@@ -62,10 +110,7 @@ impl OpenAiLlmClient {
         body: &serde_json::Value,
     ) -> Result<(u16, String), AppError> {
         let response = self
-            .client
-            .post(url)
-            .header("Authorization", format!("Bearer {}", self.config.api_key))
-            .header("Content-Type", "application/json")
+            .request(url)
             .json(body)
             .send()
             .await
@@ -80,33 +125,23 @@ impl OpenAiLlmClient {
 
 #[async_trait]
 impl LlmClient for OpenAiLlmClient {
+    fn set_effort(&mut self, effort: super::effort::Effort) {
+        self.effort = effort;
+    }
     async fn chat(&self, system_prompt: &str, user_message: &str) -> Result<String, AppError> {
-        let url = format!(
-            "{}/chat/completions",
-            self.config.base_url.trim_end_matches('/')
-        );
+        self.chat_with_images(system_prompt, user_message, &[])
+            .await
+    }
 
-        let body = serde_json::json!({
-            "model": self.config.model,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": user_message}
-            ]
-        });
-
-        let (status, body_text) = self.send_request(&url, &body).await?;
-
-        if status >= 400 {
-            return Err(api_error(&url, status));
-        }
-
-        let parsed: serde_json::Value =
-            serde_json::from_str(&body_text).map_err(|_| api_error(&url, status))?;
-
-        parsed["choices"][0]["message"]["content"]
-            .as_str()
-            .map(|s| s.to_string())
-            .ok_or_else(|| api_error(&url, status))
+    async fn chat_with_output(
+        &self,
+        system: &str,
+        message: &str,
+        images: &[super::ImageData],
+        emit: super::stream::Output<'_>,
+    ) -> Result<String, AppError> {
+        let (url, body) = self.payload(system, message, images);
+        super::stream::request(self.request(&url), &url, body, emit).await
     }
 
     async fn chat_with_images(
@@ -115,30 +150,7 @@ impl LlmClient for OpenAiLlmClient {
         user_message: &str,
         images: &[super::ImageData],
     ) -> Result<String, AppError> {
-        let url = format!(
-            "{}/chat/completions",
-            self.config.base_url.trim_end_matches('/')
-        );
-
-        let mut content = vec![serde_json::json!({"type": "text", "text": user_message})];
-        for img in images {
-            let b64 = base64::engine::general_purpose::STANDARD.encode(&img.data);
-            content.push(serde_json::json!({
-                "type": "image_url",
-                "image_url": {
-                    "url": format!("data:{};base64,{}", img.media_type, b64)
-                }
-            }));
-        }
-
-        let body = serde_json::json!({
-            "model": self.config.model,
-            "messages": [
-                {"role": "system", "content": system_prompt},
-                {"role": "user", "content": content}
-            ]
-        });
-
+        let (url, body) = self.payload(system_prompt, user_message, images);
         let (status, body_text) = self.send_request(&url, &body).await?;
 
         if status >= 400 {

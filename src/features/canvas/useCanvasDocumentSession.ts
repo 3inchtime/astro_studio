@@ -11,7 +11,7 @@ import { reconcileSelectedObjectIds } from "../../lib/canvas/selection";
 import { useCanvasDocumentsQuery } from "../../lib/queries/canvasDocuments";
 import type { CanvasDocumentContent, CanvasMissingAsset } from "../../types";
 
-export function useCanvasDocumentSession(activeProjectId: string | null, initialDocumentId?: string | null) {
+export function useCanvasDocumentSession(activeProjectId: string | null, initialDocumentId?: string | null, modelingOnly = false) {
   const { t } = useTranslation();
   const [selectedDocumentId, setSelectedDocumentId] = useState<string | null>(
     null,
@@ -60,8 +60,8 @@ export function useCanvasDocumentSession(activeProjectId: string | null, initial
     targetDocumentId: string | null;
     promise: Promise<boolean>;
   } | null>(null);
-  const { data: documents = [], refetch } =
-    useCanvasDocumentsQuery(activeProjectId);
+  const { data: documents = [], refetch, isPending: listPending, isError: listFailed } =
+    useCanvasDocumentsQuery(activeProjectId, modelingOnly);
 
   selectedDocumentIdRef.current = selectedDocumentId;
   loadedDocumentIdRef.current = loadedDocumentId;
@@ -574,8 +574,10 @@ export function useCanvasDocumentSession(activeProjectId: string | null, initial
     setLoadAttempt((current) => current + 1);
   }
 
-  async function handleCreateDocument() {
-    const created = await createCanvasDocument(activeProjectId, null);
+  async function handleCreateDocument(modelName?: string) {
+    const created = modelName
+      ? await createCanvasDocument(activeProjectId, modelName, true)
+      : await createCanvasDocument(activeProjectId, null);
     await refetch();
     return await transitionToDocument(created.id) ? created.id : null;
   }
@@ -605,6 +607,7 @@ export function useCanvasDocumentSession(activeProjectId: string | null, initial
   }
 
   return {
+    listPending, listFailed, reloadDocuments: refetch,
     selectedDocumentId,
     loadedDocumentId,
     documents,

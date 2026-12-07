@@ -232,6 +232,8 @@ pub struct GeneratedImage {
 pub struct GenerationResult {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_job_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_job_stage: Option<String>,
     pub generation: Generation,
     pub images: Vec<GeneratedImage>,
 }

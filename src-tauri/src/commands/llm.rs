@@ -8,6 +8,19 @@ use crate::{
 use tauri::State;
 
 #[tauri::command(async)]
+pub(crate) fn reveal_llm_api_key(
+    db: State<'_, Database>,
+    config_id: String,
+) -> Result<String, AppError> {
+    let _operation = crate::storage::write_operation::<AppError>()?;
+    config::read_llm_configs(&db)?
+        .into_iter()
+        .find(|c| c.id == config_id)
+        .map(|c| c.api_key)
+        .ok_or(AppError::CredentialUnavailable)
+}
+
+#[tauri::command(async)]
 pub(crate) fn get_llm_configs(db: State<'_, Database>) -> Result<Vec<LlmConfigDto>, AppError> {
     let _library_operation = crate::storage::write_operation::<AppError>()?;
     config::get_llm_configs(db.inner())
@@ -74,27 +87,69 @@ pub(crate) async fn extract_prompt_from_image(
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn propose_promo(
-    app: tauri::AppHandle,
+    webview: tauri::Webview,
     db: State<'_, Database>,
     selected_images: State<'_, crate::source_images::SelectedImageRegistry>,
     kind: crate::llm::promo::Kind,
     instruction: String,
     context: serde_json::Value,
     image_paths: Option<Vec<String>>,
+    output: Option<tauri::ipc::JavaScriptChannelId>,
+    render_pngs: Option<Vec<String>>,
 ) -> Result<serde_json::Value, AppError> {
+    use tauri::Manager;
+    let output = output.map(|id| id.channel_on::<_, String>(webview.clone()));
     let paths = image_paths.unwrap_or_default();
-    crate::llm::promo::validate_input(&instruction, &context, &paths)?;
-    let (config, images) = {
+    let render_pngs = render_pngs.unwrap_or_default();
+    let image_count = paths.len() + render_pngs.len();
+    crate::llm::promo::validate_input(&instruction, &context, image_count)?;
+    let (config, mut images, effort) = {
         let _operation = crate::storage::write_operation::<AppError>()?;
-        let config = design::Role::for_proposal(&kind).request_config(&db, !paths.is_empty())?;
-        let images =
-            crate::llm::images::load_registered_images(&app, &db, &selected_images, &paths)?;
-        (config, images)
+        let config = design::Role::for_proposal(&kind).request_config(&db, image_count > 0)?;
+        let images = crate::llm::images::load_registered_images(
+            webview.app_handle(),
+            &db,
+            &selected_images,
+            &paths,
+        )?;
+        let effort = if matches!(kind, crate::llm::promo::Kind::Model) {
+            crate::llm::effort::for_config(&db, &config)?
+        } else {
+            Default::default()
+        };
+        (config, images, effort)
     };
-    let client =
-        crate::llm::create_client_with_timeout(&config, kind.timeout_secs(!images.is_empty()))?;
-    crate::llm::promo::propose(client.as_ref(), kind, &instruction, &context, &images).await
+    // A refinement candidate may be rejected. Keep its temporary pixels out of the asset library.
+    for png in render_pngs {
+        images.push(crate::llm::ImageData {
+            data: crate::canvas_assets::decode_poster_png(&png)?,
+            media_type: "image/png".into(),
+        });
+    }
+    let mut client = crate::llm::create_client_with_timeout(
+        &config,
+        kind.timeout_secs(&context, !images.is_empty()),
+    )?;
+    client.set_effort(effort);
+    let emit = |text: &str| {
+        if let Some(channel) = &output {
+            let _ = channel.send(text.to_owned());
+        }
+    };
+    let callback = output
+        .as_ref()
+        .map(|_| &emit as crate::llm::stream::Output<'_>);
+    crate::llm::promo::propose(
+        client.as_ref(),
+        kind,
+        &instruction,
+        &context,
+        &images,
+        callback,
+    )
+    .await
 }
 
 #[tauri::command]
@@ -126,4 +181,15 @@ pub(crate) async fn list_available_llm_models(
         request.prepare(&db)?
     };
     crate::llm::discovery::fetch(url, anthropic, key).await
+}
+
+#[tauri::command]
+pub(crate) fn modeling_effort_preference(
+    db: State<'_, Database>,
+    config_id: String,
+    model: String,
+    change: Option<crate::llm::effort::Effort>,
+) -> Result<crate::llm::effort::Effort, AppError> {
+    let _operation = crate::storage::write_operation::<AppError>()?;
+    crate::llm::effort::preference(&db, &config_id, &model, change)
 }

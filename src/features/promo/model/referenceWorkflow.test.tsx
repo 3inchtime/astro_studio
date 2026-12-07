@@ -19,10 +19,19 @@ vi.mock("../../assets/commands", () => ({
   pickSourceImages: picker,
   pickNamedSourceImages: picker,
 }));
+const refine = vi.hoisted(() => vi.fn());
+vi.mock("./referenceCameraEstimate", () => ({ resolvePhotoCamera: vi.fn() }));
+const disposeRenderer = vi.hoisted(() => vi.fn());
+vi.mock("./visualRefinement", () => ({ runVisualRefinement: refine }));
+vi.mock("./refinementRenderer", () => ({
+  createRefinementRenderer: () => ({ capture: vi.fn(), dispose: disposeRenderer }),
+}));
+const preparedReference = vi.hoisted(() => vi.fn());
 const proposal = vi.hoisted(() => vi.fn());
 vi.mock("./proposal", async (original) => ({
   ...(await original<typeof import("./proposal")>()),
   proposeParts: proposal,
+  prepareModelReference: preparedReference,
 }));
 vi.mock("./SceneView", () => ({
   SceneView: ({
@@ -102,6 +111,7 @@ it("uses the original file names, leaves ambiguous views unassigned, and require
       );
     }
     render(<Studio />);
+    fireEvent.click(screen.getByRole("button", { name: "Advanced editing" }));
     const fit = screen.getByRole("button", { name: "Build from silhouettes" });
     expect(fit).toBeDisabled();
     const confirm = screen.getByRole("button", {
@@ -149,10 +159,7 @@ it("round-trips model instructions in the document and isolates them from anothe
   }
   const text = "Keep the backrest curve";
   function instructions() {
-    fireEvent.click(
-      screen.getByLabelText("Model instructions", { selector: "summary" }),
-    );
-    return screen.getByRole("textbox", { name: "Model instructions" });
+    return screen.getByRole("textbox", { name: "Describe the model" });
   }
   const first = mount("one");
   const entry = instructions();
@@ -227,6 +234,7 @@ function mountSubject(initial: PromoSubject, changed = vi.fn()) {
     );
   }
   render(<Studio />);
+  fireEvent.click(screen.getByRole("button", { name: "Advanced editing" }));
   return changed;
 }
 it("preserves geometry, other views, manual evidence and revisions when a measured view changes direction", async () => {
@@ -270,4 +278,86 @@ it("requires applying or discarding the current fit and AI part previews before 
   expect(confirm).toBeDisabled();
   fireEvent.click(screen.getByRole("button", { name: "Discard preview" }));
   expect(confirm).toBeEnabled();
+});
+
+it("applies the LLM draft directly from an angled car photo and retains it after a failed revision", async () => {
+  await i18n.changeLanguage("en");
+  const initial = createSubject();
+  initial.features = ["Yellow sports car"];
+  initial.references = [createReference("unassigned", { assetId: "car", path: "car.png", name: "car.png" }, 832, 760)];
+  const body = createPart("extrude", "Wedge body");
+  body.profile = [[0, 0], [1, 0], [0.7, 1]];
+  const roof = { ...body, dimensions: [1, .8, 1] };
+  proposal.mockImplementationOnce(async (...args) => {
+    args[6]?.(undefined, "/prepared/car.png");
+    return [body];
+  });
+  preparedReference.mockResolvedValueOnce("/prepared/car.png");
+  refine.mockImplementationOnce(async ({ subject }) => ({
+    draft: { ...subject.draft, parts: [roof] }, rounds: 1, accepted: 1, stop: "matched",
+  })).mockRejectedValueOnce(new Error("service offline"));
+  const changed = vi.fn();
+  function Studio() {
+    const [subject, setSubject] = useState(initial);
+    return <ModelStudio documentId="car-doc" subject={subject} width={500} height={350}
+      onChange={next => { setSubject(next); changed(next); }} onCapture={() => {}} />;
+  }
+  render(<Studio />);
+  const brief = screen.getByRole("textbox", { name: "Describe the model" });
+  expect(brief).toHaveValue("Yellow sports car");
+  expect(screen.queryByRole("combobox", { name: /Starting geometry/ })).toBeNull();
+  const generate = screen.getByRole("button", { name: "Generate model" });
+  fireEvent.click(generate);
+  await screen.findByRole("button", { name: "Confirm model" });
+  expect(proposal).toHaveBeenLastCalledWith(initial, "car-doc", "Yellow sports car", true, "description", expect.any(Function), expect.any(Function), expect.any(AbortSignal));
+  expect(refine).toHaveBeenCalledWith(expect.objectContaining({ referencePaths: ["/prepared/car.png"] }));
+  expect(disposeRenderer).toHaveBeenCalledOnce();
+  expect(changed.mock.lastCall?.[0].draft.parts).toEqual([roof]);
+  fireEvent.change(brief, { target: { value: "Make the hood lower" } });
+  fireEvent.click(generate);
+  expect(await screen.findByRole("alert")).toHaveTextContent("service offline");
+  expect(changed.mock.lastCall?.[0].draft.parts).toEqual([roof]);
+  expect(brief).toHaveValue("Make the hood lower");
+});
+
+it("keeps the latest visually accepted draft when the user ends an in-flight review", async () => {
+  await i18n.changeLanguage("en");
+  const subject = createSubject();
+  subject.references = [createReference("unassigned", {assetId: "car", path: "car.png"}, 832, 760)];
+  const first = createPart("box", "Body");
+  proposal.mockImplementationOnce(async (...args) => {
+    args[6](undefined, "/prepared/car.png");
+    return [first];
+  });
+  refine.mockImplementationOnce(async ({ subject: proposed, signal, onProgress }) => {
+    const best = { ...proposed.draft, parts: [{ ...first, color: "#ffcc00" }] };
+    onProgress({ stage: "kept", round: 1, draft: best });
+    await new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), {once:true}));
+  });
+  const changed = vi.fn();
+  render(<ModelStudio documentId="car" subject={subject} width={500} height={350}
+    onChange={changed} onCapture={() => {}} />);
+  fireEvent.click(screen.getByRole("button", {name:"Generate model"}));
+  fireEvent.click(await screen.findByRole("button", {name:"Finish with current draft"}));
+  await screen.findByText(/Visual review stopped/);
+  expect(changed).toHaveBeenCalledTimes(1);
+  expect(changed.mock.calls[0][0].draft.parts[0].color).toBe("#ffcc00");
+});
+
+
+it("reviews a saved draft with its photo without replacing the geometry or adding an undo entry on rollback", async () => {
+  await i18n.changeLanguage("en");
+  const subject = createSubject();
+  subject.draft.parts[0].name = "Body shell";
+  subject.references = [createReference("unassigned", { assetId: "car", path: "car.png" }, 832, 760)];
+  const changed = vi.fn();
+  preparedReference.mockResolvedValueOnce("/prepared/existing.png");
+  refine.mockResolvedValueOnce({draft: subject.draft, accepted: 0, stop: "rollback", unresolvedContacts: 3});
+  render(<ModelStudio documentId="doc" subject={subject} width={400} height={300} onChange={changed} onCapture={() => {}} />);
+  const callsBefore = proposal.mock.calls.length;
+  fireEvent.click(screen.getByRole("button", {name: "Review current model"}));
+  await screen.findByText(/Contacts outside tolerance: 3/);
+  expect(proposal.mock.calls.length).toBe(callsBefore);
+  expect(refine).toHaveBeenCalledWith(expect.objectContaining({subject: expect.objectContaining({draft: subject.draft}), referencePaths: ["/prepared/existing.png"]}));
+  expect(changed).not.toHaveBeenCalled();
 });

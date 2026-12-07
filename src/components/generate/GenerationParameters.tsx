@@ -16,6 +16,7 @@ import type {
   ImageSize,
 } from "../../types";
 import type { GenerationComposerProps } from "./GenerationComposer";
+import ParameterModules from "./ParameterModules";
 import ImageAdvancedControls from "./ImageAdvancedControls";
 
 const outputFormatOptions: ImageOutputFormat[] = [
@@ -128,6 +129,210 @@ export default function GenerationParameters({
         volcengine: "Volcengine",
       } as Record<string, string>
     )[modelCatalogEntry.provider] ?? modelCatalogEntry.provider);
+  const modelModule = (
+    <>
+      <SelectField
+        label={t("generate.modelLabel")}
+        value={imageModel}
+        onChange={(value) => onModelChange(value as ImageModel)}
+        options={IMAGE_MODEL_CATALOG.map((entry) => ({
+          value: entry.id,
+          label: t(entry.i18nKey),
+        }))}
+      />
+      <dl className="proof-provider">
+        <dt>{t("studio.imageProvider", { defaultValue: "Image provider" })}</dt>
+        <dd>{providerLabel}</dd>
+      </dl>
+    </>
+  );
+  const outputModule = (
+    <>
+      <div
+        data-testid="generation-parameter-row"
+        className="grid w-full min-w-0 grid-cols-2 items-end gap-4"
+      >
+        <h3 className="col-span-2 pe-8 text-xs font-semibold text-foreground">
+          {t("studio.parameters.output", { defaultValue: "Output" })}
+        </h3>
+        {parameterCapabilities.sizes.length > 1 &&
+          !parameterCapabilities.aspectRatios && (
+            <SelectField
+              label={t("generate.sizeLabel")}
+              value={
+                parameterCapabilities.sizes.includes(size) ? size : "custom"
+              }
+              onChange={(value) =>
+                value !== "custom" && onSizeChange?.(value as ImageSize)
+              }
+              options={[
+                ...parameterCapabilities.sizes.map((value) => ({
+                  value,
+                  label: value,
+                })),
+                ...(!parameterCapabilities.sizes.includes(size)
+                  ? [{ value: "custom", label: size }]
+                  : []),
+              ]}
+            />
+          )}
+        {parameterCapabilities.aspectRatios && (
+          <SelectField
+            label={t("generate.aspectRatioLabel")}
+            value={aspectRatio ?? "1:1"}
+            onChange={(value) => onAspectRatioChange?.(value)}
+            options={parameterCapabilities.aspectRatios.map((value) => ({
+              value,
+              label: value,
+            }))}
+          />
+        )}
+        {parameterCapabilities.resolutions && (
+          <SelectField
+            label={t("generate.resolutionLabel")}
+            value={resolution ?? parameterCapabilities.resolutions[0]}
+            onChange={(value) => onResolutionChange?.(value)}
+            options={parameterCapabilities.resolutions.map((value) => ({
+              value,
+              label: value,
+            }))}
+          />
+        )}
+        {showImageCount && (
+          <SelectField
+            label={t("generate.countLabel")}
+            value={String(imageCount)}
+            onChange={(value) => onImageCountChange(Number(value))}
+            options={imageCountOptions
+              .filter((value) =>
+                parameterCapabilities.imageCounts.includes(value),
+              )
+              .map((value) => ({
+                value: String(value),
+                label: t("generate.countValue", { count: value }),
+                disabled: outputFormat === "svg" && value !== 1,
+              }))}
+          />
+        )}
+      </div>
+      {hasAdvancedSettings && (
+        <details className="group mt-5 border-t border-border-subtle pt-2">
+          <summary
+            aria-label={t("studio.advancedSettings", { defaultValue: "Advanced settings" })}
+            title={t("studio.advancedSettings", { defaultValue: "Advanced settings" })}
+            className="proof-advanced-toggle focus-ring flex cursor-pointer list-none items-center gap-2 rounded-lg [&::-webkit-details-marker]:hidden"
+          >
+            <SlidersHorizontal size={16} aria-hidden="true" />
+            {t("studio.advancedSettings", { defaultValue: "Advanced settings" })}
+          </summary>
+          <div className="mt-3 grid grid-cols-1 gap-3">
+            {showQuality && (
+              <SelectField
+                label={t("generate.qualityLabel")}
+                value={quality}
+                onChange={(value) => onQualityChange(value as ImageQuality)}
+                options={parameterCapabilities.qualities.map((value) => ({
+                  value,
+                  label: t(`generate.quality.${value}`),
+                }))}
+              />
+            )}
+            {showBackground && (
+              <SelectField
+                label={t("generate.backgroundLabel")}
+                value={background}
+                onChange={(value) =>
+                  onBackgroundChange(value as ImageBackground)
+                }
+                options={backgroundOptions
+                  .filter((value) =>
+                    parameterCapabilities.backgrounds.includes(value),
+                  )
+                  .map((value) => ({
+                    value,
+                    label: t(`generate.background.${value}`),
+                    disabled:
+                      !["png", "webp", "svg"].includes(outputFormat) &&
+                      value === "transparent",
+                  }))}
+              />
+            )}
+            {showOutputFormat && (
+              <SelectField
+                label={t("generate.formatLabel")}
+                value={outputFormat}
+                onChange={(value) =>
+                  onOutputFormatChange(value as ImageOutputFormat)
+                }
+                options={outputFormatOptions
+                  .filter(
+                    (value) =>
+                      parameterCapabilities.outputFormats.includes(value) &&
+                      !(hasEditSources && value === "svg"),
+                  )
+                  .map((value) => ({
+                    value,
+                    label: t(`generate.format.${value}`),
+                    disabled:
+                      background === "transparent" &&
+                      !["png", "webp", "svg"].includes(value),
+                  }))}
+              />
+            )}
+            {showModeration && (
+              <SelectField
+                label={t("generate.moderationLabel")}
+                value={moderation}
+                onChange={(value) =>
+                  onModerationChange(value as ImageModeration)
+                }
+                options={moderationOptions
+                  .filter((value) =>
+                    parameterCapabilities.moderationLevels.includes(value),
+                  )
+                  .map((value) => ({
+                    value,
+                    label: t(`generate.moderation.${value}`),
+                  }))}
+              />
+            )}
+            {showInputFidelity && (
+              <SelectField
+                label={t("generate.inputFidelityLabel")}
+                value={inputFidelity}
+                onChange={(value) =>
+                  onInputFidelityChange(value as ImageInputFidelity)
+                }
+                options={inputFidelityOptions
+                  .filter((value) =>
+                    parameterCapabilities.inputFidelityOptions.includes(
+                      value,
+                    ),
+                  )
+                  .map((value) => ({
+                    value,
+                    label: t(`generate.inputFidelity.${value}`),
+                  }))}
+              />
+            )}
+          </div>
+          {supportsAdvancedImageOptions(imageModel) && onAdvancedOptionsChange && (
+            <ImageAdvancedControls
+              embedded
+              value={advancedOptions}
+              onChange={onAdvancedOptionsChange}
+              format={outputFormat}
+              editing={hasEditSources}
+              size={size}
+              onSizeChange={onSizeChange}
+              compression={outputCompression}
+              onCompressionChange={onOutputCompressionChange}
+            />
+          )}
+        </details>
+      )}
+    </>
+  );
   return (
     <div className="proof-parameters min-w-0 bg-surface p-4">
       <div
@@ -136,204 +341,7 @@ export default function GenerationParameters({
         aria-label={t("generate.parametersLabel")}
         className="mx-auto w-full"
       >
-        <div
-          data-testid="generation-parameter-row"
-          className="grid w-full min-w-0 grid-cols-2 items-end gap-4"
-        >
-          <div className="col-span-2">
-            <SelectField
-              label={t("generate.modelLabel")}
-              value={imageModel}
-              onChange={(value) => onModelChange(value as ImageModel)}
-              options={IMAGE_MODEL_CATALOG.map((entry) => ({
-                value: entry.id,
-                label: t(entry.i18nKey),
-              }))}
-            />
-            <dl className="proof-provider">
-              <dt>{t("studio.imageProvider", { defaultValue: "Image provider" })}</dt>
-              <dd>{providerLabel}</dd>
-            </dl>
-          </div>
-          <h3 className="col-span-2 mt-2 border-t border-border-subtle pt-4 text-xs font-semibold text-foreground">
-            {t("studio.parameters.output", { defaultValue: "Output" })}
-          </h3>
-          {parameterCapabilities.sizes.length > 1 &&
-            !parameterCapabilities.aspectRatios && (
-              <SelectField
-                label={t("generate.sizeLabel")}
-                value={
-                  parameterCapabilities.sizes.includes(size) ? size : "custom"
-                }
-                onChange={(value) =>
-                  value !== "custom" && onSizeChange?.(value as ImageSize)
-                }
-                options={[
-                  ...parameterCapabilities.sizes.map((value) => ({
-                    value,
-                    label: value,
-                  })),
-                  ...(!parameterCapabilities.sizes.includes(size)
-                    ? [{ value: "custom", label: size }]
-                    : []),
-                ]}
-              />
-            )}
-          {parameterCapabilities.aspectRatios && (
-            <SelectField
-              label={t("generate.aspectRatioLabel")}
-              value={aspectRatio ?? "1:1"}
-              onChange={(value) => onAspectRatioChange?.(value)}
-              options={parameterCapabilities.aspectRatios.map((value) => ({
-                value,
-                label: value,
-              }))}
-            />
-          )}
-          {parameterCapabilities.resolutions && (
-            <SelectField
-              label={t("generate.resolutionLabel")}
-              value={resolution ?? parameterCapabilities.resolutions[0]}
-              onChange={(value) => onResolutionChange?.(value)}
-              options={parameterCapabilities.resolutions.map((value) => ({
-                value,
-                label: value,
-              }))}
-            />
-          )}
-          {showImageCount && (
-            <SelectField
-              label={t("generate.countLabel")}
-              value={String(imageCount)}
-              onChange={(value) => onImageCountChange(Number(value))}
-              options={imageCountOptions
-                .filter((value) =>
-                  parameterCapabilities.imageCounts.includes(value),
-                )
-                .map((value) => ({
-                  value: String(value),
-                  label: t("generate.countValue", { count: value }),
-                  disabled: outputFormat === "svg" && value !== 1,
-                }))}
-            />
-          )}
-        </div>
-        {hasAdvancedSettings && (
-          <details className="group mt-5 border-t border-border-subtle pt-2">
-            <summary
-              aria-label={t("studio.advancedSettings", { defaultValue: "Advanced settings" })}
-              title={t("studio.advancedSettings", { defaultValue: "Advanced settings" })}
-              className="proof-advanced-toggle focus-ring flex cursor-pointer list-none items-center gap-2 rounded-lg [&::-webkit-details-marker]:hidden"
-            >
-              <SlidersHorizontal size={16} aria-hidden="true" />
-              {t("studio.advancedSettings", { defaultValue: "Advanced settings" })}
-            </summary>
-            <div className="mt-3 grid grid-cols-1 gap-3">
-              {showQuality && (
-                <SelectField
-                  label={t("generate.qualityLabel")}
-                  value={quality}
-                  onChange={(value) => onQualityChange(value as ImageQuality)}
-                  options={parameterCapabilities.qualities.map((value) => ({
-                    value,
-                    label: t(`generate.quality.${value}`),
-                  }))}
-                />
-              )}
-              {showBackground && (
-                <SelectField
-                  label={t("generate.backgroundLabel")}
-                  value={background}
-                  onChange={(value) =>
-                    onBackgroundChange(value as ImageBackground)
-                  }
-                  options={backgroundOptions
-                    .filter((value) =>
-                      parameterCapabilities.backgrounds.includes(value),
-                    )
-                    .map((value) => ({
-                      value,
-                      label: t(`generate.background.${value}`),
-                      disabled:
-                        !["png", "webp", "svg"].includes(outputFormat) &&
-                        value === "transparent",
-                    }))}
-                />
-              )}
-              {showOutputFormat && (
-                <SelectField
-                  label={t("generate.formatLabel")}
-                  value={outputFormat}
-                  onChange={(value) =>
-                    onOutputFormatChange(value as ImageOutputFormat)
-                  }
-                  options={outputFormatOptions
-                    .filter(
-                      (value) =>
-                        parameterCapabilities.outputFormats.includes(value) &&
-                        !(hasEditSources && value === "svg"),
-                    )
-                    .map((value) => ({
-                      value,
-                      label: t(`generate.format.${value}`),
-                      disabled:
-                        background === "transparent" &&
-                        !["png", "webp", "svg"].includes(value),
-                    }))}
-                />
-              )}
-              {showModeration && (
-                <SelectField
-                  label={t("generate.moderationLabel")}
-                  value={moderation}
-                  onChange={(value) =>
-                    onModerationChange(value as ImageModeration)
-                  }
-                  options={moderationOptions
-                    .filter((value) =>
-                      parameterCapabilities.moderationLevels.includes(value),
-                    )
-                    .map((value) => ({
-                      value,
-                      label: t(`generate.moderation.${value}`),
-                    }))}
-                />
-              )}
-              {showInputFidelity && (
-                <SelectField
-                  label={t("generate.inputFidelityLabel")}
-                  value={inputFidelity}
-                  onChange={(value) =>
-                    onInputFidelityChange(value as ImageInputFidelity)
-                  }
-                  options={inputFidelityOptions
-                    .filter((value) =>
-                      parameterCapabilities.inputFidelityOptions.includes(
-                        value,
-                      ),
-                    )
-                    .map((value) => ({
-                      value,
-                      label: t(`generate.inputFidelity.${value}`),
-                    }))}
-                />
-              )}
-            </div>
-            {supportsAdvancedImageOptions(imageModel) && onAdvancedOptionsChange && (
-              <ImageAdvancedControls
-                embedded
-                value={advancedOptions}
-                onChange={onAdvancedOptionsChange}
-                format={outputFormat}
-                editing={hasEditSources}
-                size={size}
-                onSizeChange={onSizeChange}
-                compression={outputCompression}
-                onCompressionChange={onOutputCompressionChange}
-              />
-            )}
-          </details>
-        )}
+        <ParameterModules model={modelModule} output={outputModule} />
         {validationError && (
           <p role="alert" className="px-2 pt-2 text-xs text-error">
             {t(`generate.advanced.${validationError}`)}

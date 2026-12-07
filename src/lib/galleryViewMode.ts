@@ -1,9 +1,9 @@
-export type GalleryViewMode = "masonry" | "list";
+export type GalleryViewMode = "masonry" | "list" | "filmstrip";
 
 export const DEFAULT_GALLERY_VIEW_MODE: GalleryViewMode = "masonry";
 
 export function isGalleryViewMode(value: unknown): value is GalleryViewMode {
-  return value === "masonry" || value === "list";
+  return value === "masonry" || value === "list" || value === "filmstrip";
 }
 
 export function readStoredGalleryViewMode(

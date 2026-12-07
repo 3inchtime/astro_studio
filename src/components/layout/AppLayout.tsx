@@ -1,3 +1,6 @@
+import { motion } from "framer-motion";
+import studioLogo from "../../assets/logo.png";
+import CommandPalette, { type StudioCommand } from "./CommandPalette";
 import ControlTooltip from "../common/ControlTooltip";
 import BackupOperationStatus from "../settings/BackupOperationStatus";
 import ExportStatus from "../gallery/ExportStatus";
@@ -11,6 +14,7 @@ import {
 } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
+  Box,
   Folders,
   Bookmark,
   Images,
@@ -20,7 +24,8 @@ import {
   Sun,
   Settings,
   SkipForward,
-  Aperture,
+  Search,
+  type LucideIcon,
   WandSparkles,
   Trash2,
   PanelLeftClose,
@@ -81,10 +86,11 @@ export function useLayoutContext() {
 }
 
 type MainNavKey = (typeof MAIN_NAV_ROUTES)[number]["key"];
-const iconByKey: Record<MainNavKey, typeof Aperture> = {
+const iconByKey: Record<MainNavKey, LucideIcon> = {
   generate: WandSparkles,
   extract: ScanText,
   canvas: PanelsTopLeft,
+  modeling: Box,
   projects: Folders,
   gallery: Images,
   favorites: Bookmark,
@@ -102,15 +108,16 @@ const PANEL_CONFIGS = [
 export default function AppLayout() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { theme, setTheme } = useTheme();
+  const { dark, setTheme } = useTheme();
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const { t } = useTranslation();
   useEffect(() => {
-    setDesktopTheme(getThemeCatalogEntry(theme).appearance).catch((error) => {
+    setDesktopTheme(dark ? "dark" : "light").catch((error) => {
       console.warn("Could not apply the desktop window theme", error);
     });
-  }, [theme]);
+  }, [dark]);
 
-  const nextTheme = theme === "pure-light" ? "pure-black" : "pure-light";
+  const nextTheme = dark ? "pure-light" : "pure-black";
   const nextThemeName = getThemeName(getThemeCatalogEntry(nextTheme), t);
   const switchThemeLabel = t("theme.switchTo", { name: nextThemeName });
   const ThemeIcon = nextTheme === "pure-black" ? Moon : Sun;
@@ -367,6 +374,23 @@ export default function AppLayout() {
       });
   }, [activeProjectId, navigate, refreshConversations]);
 
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.isComposing || event.key.toLowerCase() !== "k") return;
+      if (document.querySelector('[aria-modal="true"], dialog[open]') || event.repeat) return;
+      event.preventDefault();
+      setPaletteOpen(true);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  const commands: StudioCommand[] = [
+    ...[...navItems, { key: "trash", to: ROUTES.trash, labelKey: "trash.title", icon: Trash2 },
+      { key: "settings", to: ROUTES.settings, labelKey: "nav.settings", icon: Settings }].map(item => ({
+      id: item.key, icon: item.icon, label: t(item.labelKey), run: () => navigate(item.to),
+    })),
+    { id: "theme", label: switchThemeLabel, icon: ThemeIcon, run: () => setTheme(nextTheme) },
+  ];
   return (
     <LayoutContext.Provider
       value={{
@@ -383,7 +407,7 @@ export default function AppLayout() {
         checkForUpdates,
       }}
     >
-      <div className="studio-app-shell relative flex h-dvh overflow-hidden bg-background">
+      <div className="studio-app-shell relative h-dvh overflow-hidden bg-background">
         <a
           href="#main-content"
           aria-label={t("studio.skipContent", { defaultValue: "Skip to content" })}
@@ -392,21 +416,26 @@ export default function AppLayout() {
         >
           <SkipForward size={18} aria-hidden="true" />
         </a>
+        <div className="studio-topbar">
+          <NavLink to={ROUTES.generate} title="Astro Studio" aria-label="Astro Studio" className="studio-brand focus-ring">
+            <img className="studio-brand-mark" src={studioLogo} width={36} height={36} alt="" />
+            <span>Astro <strong>Studio</strong></span>
+          </NavLink>
+          <button type="button" className="studio-command-trigger focus-ring" aria-label={t("interface.commands")}
+            title={t("interface.commands")} aria-haspopup="dialog" onClick={() => setPaletteOpen(true)}>
+            <Search size={16} aria-hidden="true" /><kbd>{navigator.platform.toLowerCase().includes("mac") ? "⌘ K" : "Ctrl K"}</kbd>
+          </button>
+        </div>
         <header className="studio-nav-rail">
-          <div className="studio-brand-row">
-            <NavLink to={ROUTES.generate} title="Astro Studio" aria-label="Astro Studio" className="studio-brand focus-ring">
-              <span className="studio-brand-mark"><Aperture size={20} aria-hidden="true" /></span>
-            </NavLink>
-          </div>
           <nav aria-label={t("studio.navigation", { defaultValue: "Main navigation" })} className="studio-destinations">
             {navItems.map(({ key, to, icon: Icon, labelKey }) => (
               <NavLink key={key} to={to} title={t(labelKey)} aria-label={t(labelKey)}
                 data-group-start={key === "projects" || undefined} className="studio-nav-item focus-ring">
-                <Icon size={18} aria-hidden="true" />
+                {({ isActive }) => <>{isActive && <motion.span layoutId="studio-nav-selection" className="studio-rail-highlight" transition={{ duration: .18 }} />}<Icon size={20} aria-hidden="true" /></>}
               </NavLink>
             ))}
             <NavLink to={ROUTES.trash} title={t("trash.title")} aria-label={t("trash.title")} className="studio-nav-item focus-ring">
-              <Trash2 size={18} aria-hidden="true" />
+              {({ isActive }) => <>{isActive && <motion.span layoutId="studio-nav-selection" className="studio-rail-highlight" transition={{ duration: .18 }} />}<Trash2 size={20} aria-hidden="true" /></>}
             </NavLink>
           </nav>
           <div className="studio-preferences">
@@ -440,7 +469,7 @@ export default function AppLayout() {
             </aside>
             {!sidebarCollapsed && <div className="studio-context-resizer z-10 w-1 shrink-0 cursor-col-resize hover:bg-primary/20 focus-visible:bg-primary/20" role="separator" aria-orientation="vertical"
               aria-label={t("studio.resizeSidebar", { defaultValue: "Resize sidebar" })} tabIndex={0} aria-valuemin={180} aria-valuemax={400} aria-valuenow={widths[0]}
-              onMouseDown={onHandleDown(0)} onKeyDown={(event) => {
+              onPointerDown={onHandleDown(0)} onKeyDown={(event) => {
                 if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); setPanelWidth(0, widths[0] + (event.key === "ArrowRight" ? 20 : -20)); }
                 if (event.key === "Home" || event.key === "End") { event.preventDefault(); setPanelWidth(0, event.key === "Home" ? 180 : 400); }
               }} />}
@@ -462,6 +491,8 @@ export default function AppLayout() {
           </div>
         </main>
         </div>
+
+        {paletteOpen && <CommandPalette commands={commands} onClose={() => setPaletteOpen(false)} />}
 
         <UpdateDialog
           open={updateDialogOpen}

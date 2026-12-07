@@ -1,11 +1,20 @@
+import { validSculptureRegistration, type SculptureRegistration } from "./sculptureRegistration";
+import { surfaceTriangleCount, type Hull } from "./surfaceHull";
+import { newLoft, validateLoft, type Loft } from "./loft";
 import { validateHoles, type ProfileHole } from "./perforations";
 // Coordinates use a right-handed Y-up frame. All six view directions share the subject origin.
 export type Vec2 = readonly [number, number];
 export type Vec3 = [number, number, number];
 export type Axis = "x" | "y" | "z";
 export type Direction = "front" | "right" | "left" | "rear" | "top" | "plan";
-export type Shape = "box" | "cylinder" | "extrude" | "lathe" | "hull" | "tube";
-export type Primitive = "chair" | "tubeChair" | "building" | "bottle" | "block";
+import {surfaceTriangles,type Surface} from "./freeform";
+import {validateCourtyard,type Courtyard} from "./courtyard";
+export const modelingTools = ["box","cylinder","extrude","lathe","tube","loft","surface"] as const;
+export type Shape = typeof modelingTools[number] | "hull" | "pyramid" | "courtyard" | "sailVault";
+export function isModelingTool(kind: unknown): kind is typeof modelingTools[number] {
+  return modelingTools.some(tool => tool === kind);
+}
+export type Primitive = "chair" | "tubeChair" | "building" | "bottle" | "block" | "louvrePyramid" | "applePark" | "operaHouse";
 
 export interface ReferenceView {
   id: string;
@@ -40,6 +49,7 @@ export interface ModelPart {
   name: string;
   kind: Shape;
   parentId?: string;
+  connectsTo?: string[];
   dimensions: Vec3;
   position: Vec3;
   rotation: Vec3; // degrees
@@ -48,10 +58,14 @@ export interface ModelPart {
   color: string;
   roughness?: number;
   metalness?: number;
+  opacity?: number;
   // Multiply each centered local path coordinate by its axis span before sweeping.
   // Diameter is in draft units and is independent of all three spans.
   tube?: { path: Vec3[]; diameter: number };
-  hull?: { resolution: number; bits: string };
+  surface?: Surface;
+  courtyard?: Courtyard;
+  loft?: Loft;
+  hull?: Hull;
   holes?: ProfileHole[];
   profile: Vec2[]; // normalized XY outline or radius/height pairs
   evidence: Evidence;
@@ -64,12 +78,16 @@ export interface ModelPart {
       | "repeat"
       | "step"
       | "profile"
+      | "surface"
+      | "courtyard"
+      | "loft"
       | "diameter"
       | "tubePath"
       | "holes"
       | "color"
       | "roughness"
-      | "metalness",
+      | "metalness"
+      | "opacity",
       Evidence
     >
   >;
@@ -102,6 +120,7 @@ export interface ArmrestReviewRecord {
   method: "measured" | "ai";
 }
 export interface ModelDraft {
+  sculpture?: SculptureRegistration;
   armrestReview?: ArmrestReviewRecord;
   parts: ModelPart[];
   source?: { modelAssetId: string; path: string; name: string };
@@ -185,6 +204,7 @@ export function createPart(kind: Shape, name: string): ModelPart {
     repeat: 1,
     step: [1, 0, 0],
     color: "#d8cec0",
+    ...(kind === "loft" ? { loft: newLoft() } : {}),
     ...(kind === "tube"
       ? {
           tube: {
@@ -229,6 +249,15 @@ export function createSubject(): PromoSubject {
       grounded: true,
       unit: "relative",
     },
+  };
+}
+export function restoreModelRevision(subject: PromoSubject, revision: ModelRevision): PromoSubject {
+  return {
+    ...subject,
+    draft: structuredClone(revision.draft),
+    features: [...revision.features],
+    references: structuredClone(revision.references),
+    activeRevision: revision.id,
   };
 }
 export function confirmDraft(subject: PromoSubject): PromoSubject {
@@ -319,9 +348,10 @@ export function validateParts(
   const byId = new Map(parts.map((p) => [p.id, p]));
   if (byId.size !== parts.length) throw new Error("invalidPart");
   let total = 0;
-  let tubeTriangles = 0;
-  let renderedTubeTriangles = 0;
+  let sweptTriangles = 0;
+  let renderedSweptTriangles = 0;
   let renderedHoles = 0;
+  let contacts = 0;
   for (const p of parts) {
     if (
       !p ||
@@ -329,7 +359,7 @@ export function validateParts(
       !p.id ||
       typeof p.name !== "string" ||
       !p.name.trim() ||
-      !["box", "cylinder", "extrude", "lathe", "hull", "tube"].includes(p.kind)
+      !["box", "cylinder", "extrude", "lathe", "hull", "tube", "loft", "pyramid","courtyard","sailVault","surface"].includes(p.kind)
     )
       throw new Error("invalidPart");
     if (
@@ -349,7 +379,7 @@ export function validateParts(
       throw new Error("complexity");
     if (
       !/^#[0-9a-f]{6}$/i.test(p.color) ||
-      [p.roughness, p.metalness].some(
+      [p.roughness, p.metalness, p.opacity].some(
         (n) =>
           n !== undefined &&
           (typeof n !== "number" || !Number.isFinite(n) || n < 0 || n > 1),
@@ -367,12 +397,18 @@ export function validateParts(
       throw new Error("invalidPart");
     if (
       p.kind === "hull" &&
+      p.hull?.surfaceVersion === undefined &&
       (!p.hull ||
         p.hull.resolution !== 24 ||
         p.hull.bits.length !== 2304 ||
         !/^[a-zA-Z0-9+/]+$/.test(p.hull.bits))
     )
       throw new Error("invalidPart");
+    if (p.kind === "hull" && p.hull?.surfaceVersion !== undefined) {
+      const triangles = surfaceTriangleCount(p.hull);
+      sweptTriangles += triangles;
+      renderedSweptTriangles += triangles * p.repeat;
+    }
     if (p.holes !== undefined) {
       if (p.kind !== "extrude") throw new Error("invalidPart");
       if (
@@ -382,16 +418,39 @@ export function validateParts(
         throw new Error("complexity");
       validateHoles(p.holes, p.profile);
     }
+    if (p.loft !== undefined && p.kind !== "loft") throw new Error("invalidPart");
+    if (p.kind === "loft") {
+      const triangles = validateLoft(p.loft);
+      sweptTriangles += triangles;
+      renderedSweptTriangles += triangles * p.repeat;
+    }
+    if (p.kind === "courtyard") {
+      validateCourtyard(p.courtyard,p.dimensions);
+      const triangles = 384*(8*p.courtyard!.floors+10);
+      sweptTriangles+=triangles; renderedSweptTriangles+=triangles*p.repeat;
+    } else if(p.courtyard !== undefined) throw new Error("invalidPart");
+    if(p.kind==="surface"){const count=surfaceTriangles(p.surface);sweptTriangles+=count;renderedSweptTriangles+=count*p.repeat;}else if(p.surface!==undefined)throw new Error("invalidPart");
+    if(p.kind==="sailVault"){sweptTriangles+=5100;renderedSweptTriangles+=5100*p.repeat;}
+    if (p.kind === "pyramid") {
+      sweptTriangles += 268;
+      renderedSweptTriangles += 268 * p.repeat;
+    }
     if (p.kind === "tube") {
       validateTube(p.tube, p.dimensions);
       const steps = tubeSweepSteps(p.tube!.path.length);
       const sides = 2 * TUBE_SIDES * steps;
       const endCaps = 2 * (TUBE_SIDES - 2);
       // Repetitions share vertex buffers but require a separate draw per mesh.
-      tubeTriangles += sides + endCaps;
-      renderedTubeTriangles += (sides + endCaps) * p.repeat;
-      if (tubeTriangles > 400_000 || renderedTubeTriangles > 4_000_000)
-        throw new Error("complexity");
+      sweptTriangles += sides + endCaps;
+      renderedSweptTriangles += (sides + endCaps) * p.repeat;
+    }
+    if (sweptTriangles > 400_000 || renderedSweptTriangles > 4_000_000)
+      throw new Error("complexity");
+    if (p.connectsTo !== undefined) {
+      if (!Array.isArray(p.connectsTo) || new Set(p.connectsTo).size !== p.connectsTo.length ||
+          p.connectsTo.some(id => id === p.id || !byId.has(id))) throw new Error("invalidPart");
+      contacts += p.repeat * p.connectsTo.length;
+      if (contacts > 128) throw new Error("complexity");
     }
     checkEvidence(p.evidence, references);
     if (typeof p.parameterEvidence !== "object" || !p.parameterEvidence)
@@ -492,6 +551,7 @@ function validDraft(draft: ModelDraft, refs: ReferenceView[]) {
       !hasId(draft.source.name))
   )
     return false;
+  if (draft.sculpture !== undefined && !validSculptureRegistration(draft.sculpture)) return false;
   if (draft.armrestReview !== undefined) {
     const r = draft.armrestReview;
     if (

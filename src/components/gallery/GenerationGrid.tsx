@@ -1,5 +1,10 @@
-import { Check, FileImage, Info, RotateCcw } from "lucide-react";
+import { Check, FileImage, GripVertical, Info, RotateCcw } from "lucide-react";
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { useInterfacePreferences } from "../../hooks/useInterfacePreferences";
+import GalleryProofCard from "./GalleryProofCard";
+import GalleryStack from "./GalleryStack";
+import { focusRecord, useGalleryGestures } from "./useGalleryGestures";
 import { distributeMasonry } from "./masonryLayout";
 import { useTranslation } from "react-i18next";
 import { toAssetUrl } from "../../lib/api";
@@ -11,6 +16,11 @@ import FavoriteButton from "../favorites/FavoriteButton";
 
 interface GenerationGridProps {
   results: GenerationResult[];
+  stacks?: Map<string, GenerationResult[]>;
+  onExpand?: (id: string) => void;
+  onMove?: (id: string, target: string) => void;
+  onMarquee?: (ids: Set<string>) => void;
+  filmstripEnd?: React.ReactNode;
   onRestore?: (id: string) => void;
   restoreBusy?: boolean;
   inspectedId?: string;
@@ -31,6 +41,7 @@ interface GenerationGridProps {
 
 export default function GenerationGrid({
   results,
+  stacks, onMove, onExpand, onMarquee, filmstripEnd,
   onRestore,
   restoreBusy,
   inspectedId,
@@ -45,9 +56,14 @@ export default function GenerationGrid({
   onManageFolders,
 }: GenerationGridProps) {
   const { t } = useTranslation();
+  const { hoverPreview } = useInterfacePreferences();
   const gridId = useId();
   const gridRef = useRef<HTMLDivElement>(null);
   const [gridWidth, setGridWidth] = useState(0);
+  const filmstrip = viewMode === "filmstrip";
+  const { handlers, marquee, dropTarget } = useGalleryGestures({
+    filmstrip, selecting: selectionMode, selected: selectedIds, onSelect: onMarquee, onMove,
+  });
   useLayoutEffect(() => {
     const element = gridRef.current;
     if (!element) return;
@@ -65,6 +81,35 @@ export default function GenerationGrid({
     () => distributeMasonry(results, columnCount, (gridWidth - (columnCount - 1) * gap) / columnCount),
     [results, columnCount, gridWidth],
   );
+  function stackCard(id: string) {
+    const rows = stacks?.get(id);
+    if (!rows || !onExpand) return null;
+    return <GalleryStack key={id} rows={rows} onExpand={() => {
+      onExpand(id);
+      if (gridRef.current) focusRecord(gridRef.current, id, "[data-image-action]");
+    }} />;
+  }
+
+  function moveHandle(id: string) {
+    if (!onMove) return null;
+    return <button type="button" className="proof-move focus-ring" data-move-handle={id}
+      title={t("collectionDesign.reorder")} aria-label={t("collectionDesign.reorder")}
+      onKeyDown={event => {
+        const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[event.key];
+        if (!step) return;
+        event.preventDefault();
+        const target = results[results.findIndex(row => row.generation.id === id) + step];
+        if (target) {
+          onMove(id, target.generation.id);
+          if (gridRef.current) focusRecord(gridRef.current, id, "[data-move-handle]");
+        }
+      }}><GripVertical size={16} aria-hidden /></button>;
+  }
+
+  const selectionRect = marquee && createPortal(<div aria-hidden className="proof-marquee" style={{
+    left: marquee.left, top: marquee.top, width: marquee.width, height: marquee.height,
+  }} />, document.body);
+
   function imageAction(result: GenerationResult) {
     const selecting = Boolean(selectionMode && onToggleSelection);
     const label = selecting
@@ -76,7 +121,10 @@ export default function GenerationGrid({
       "aria-label": label,
       onClick: (event: React.MouseEvent<HTMLButtonElement>) => {
         if (selecting) onToggleSelection?.(result.generation.id);
-        else if (onPreview) onPreview(result, 0, capturePreviewSource(event.currentTarget, result.images[0].id));
+        else if (onPreview) {
+          event.currentTarget.focus({ preventScroll: true });
+          onPreview(result, 0, capturePreviewSource(event.currentTarget, result.images[0].id));
+        }
         else onSelect(result);
       },
     };
@@ -92,7 +140,7 @@ export default function GenerationGrid({
         onChange={() => onToggleSelection(result.generation.id)}
         aria-label={t("studio.collection.selectRecord", { defaultValue: "Select generation: {{prompt}}", prompt: result.generation.prompt })}
         className="peer absolute inset-0 h-8 w-8 cursor-pointer opacity-0" />
-      <span aria-hidden="true" className="pointer-events-none flex h-5 w-5 items-center justify-center rounded-md border border-control-border bg-surface text-primary-foreground shadow-sm peer-checked:border-primary peer-checked:bg-primary peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary">
+      <span aria-hidden="true" className="pointer-events-none flex h-5 w-5 items-center justify-center rounded-md border border-control-border bg-surface text-on-signal shadow-sm peer-checked:border-accent peer-checked:bg-signal peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent">
         {selectedIds?.has(result.generation.id) && <Check size={13} strokeWidth={3} />}
       </span>
     </label>
@@ -107,8 +155,11 @@ export default function GenerationGrid({
 
   if (viewMode === "list") {
     return (
-      <div className="proof-list space-y-2">
+      <div ref={gridRef} {...handlers} className="proof-list space-y-2">
+        {selectionRect}
         {results.map((result) => {
+          const stack = stackCard(result.generation.id);
+          if (stack) return stack;
           const img = result.images[0];
           if (!img && showTrashedRecords) {
             return (
@@ -138,15 +189,18 @@ export default function GenerationGrid({
           return (
             <article
               key={img.id}
+              data-record-id={result.generation.id}
+              data-drop-target={dropTarget === result.generation.id || undefined}
               data-inspected={inspectedId === result.generation.id || undefined}
               className={cn(
-                selectedIds?.has(result.generation.id) && "ring-2 ring-primary",
+                selectedIds?.has(result.generation.id) && "ring-2 ring-accent",
                 "proof-list-row group grid grid-cols-[104px_minmax(0,1fr)_auto] gap-3 rounded-[8px] p-2.5 hover:studio-card-hover",
               )}
             >
               <div className="relative h-[104px]">
                 <button
                   type="button"
+                  data-image-action
                   {...imageAction(result)}
                   className="focus-ring block h-full w-full overflow-hidden rounded-[8px] bg-subtle text-left"
                 >
@@ -155,6 +209,7 @@ export default function GenerationGrid({
                     src={toAssetUrl(img.thumbnail_path || img.file_path)}
                     alt={result.generation.prompt}
                     className="h-full w-full object-cover"
+                    draggable={false}
                     decoding="async"
                     loading="lazy"
                   />
@@ -186,6 +241,7 @@ export default function GenerationGrid({
 
               <div className="flex shrink-0 items-start gap-1">
                 {restoreControl(result)}
+                {moveHandle(result.generation.id)}
                 {selectionControl(result)}
                 {favoriteMode !== "hidden" && (
                   <div
@@ -222,100 +278,31 @@ export default function GenerationGrid({
     );
   }
 
-  return (
-    <div ref={gridRef} className="grid items-start gap-4" style={{ gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))` }}>
-      {columns.map((column, columnIndex) => (
-        <div key={columnIndex} data-gallery-column={columnIndex} className="min-w-0 space-y-4">
-          {column.map((result) => {
-            const img = result.images[0];
-            if (!img) return null;
-            const aspectRatio =
-              img.width > 0 && img.height > 0
-                ? `${img.width} / ${img.height}`
-                : "1 / 1";
+  function renderCard(result: GenerationResult) {
+    const id = result.generation.id;
+    const stack = stackCard(id);
+    if (stack) return stack;
+    if (!result.images[0]) return null;
+    return <GalleryProofCard key={id} row={result} detailId={`${gridId}-detail-${id}`}
+      inspected={inspectedId === id} selected={selectedIds?.has(id) ?? false} selecting={selectionMode}
+      hoveredPreview={hoverPreview} onInspect={() => onSelect(result)} imageAction={imageAction(result)}
+      selectionControl={selectionControl(result, true)} moveHandle={moveHandle(id)} favoriteMode={favoriteMode}
+      onManageFolders={onManageFolders} dropTarget={dropTarget === id} />;
+  }
 
-            return (
-              <article
-                key={img.id}
-                data-inspected={inspectedId === result.generation.id || undefined}
-                className={cn(
-                  selectedIds?.has(result.generation.id) && "ring-2 ring-primary",
-                  "proof-print group",
-                )}
-              >
-                <div className="relative overflow-hidden">
-                  <button
-                    type="button"
-                    {...imageAction(result)}
-                    className="proof-image focus-ring block h-full w-full cursor-pointer overflow-hidden text-left"
-                    style={{ aspectRatio }}
-                  >
-                    <img
-                      data-preview-image-id={img.id}
-                      src={toAssetUrl(img.thumbnail_path || img.file_path)}
-                      alt={result.generation.prompt}
-                      className="h-full w-full object-cover"
-                      decoding="async"
-                      loading="lazy"
-                    />
-                  </button>
-                  {result.images.length > 1 && (
-                    <div className="pointer-events-none absolute left-2 top-2 rounded-[6px] bg-black/60 px-1.5 py-0.5 text-xs font-medium text-white backdrop-blur-sm">
-                      {result.images.length}
-                    </div>
-                  )}
-                  {selectionControl(result, true)}
-                  <div className="absolute right-2 top-2 flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
-                    {favoriteMode !== "hidden" && (
-                      <div
-                        onClick={(e) => e.stopPropagation()}
-                        className={cn(
-                          "focus-ring flex h-8 w-8 items-center justify-center rounded-[8px] bg-black/65 text-white backdrop-blur-sm transition-colors hover:bg-black/75 hover:text-white",
-                          favoriteMode === "manage"
-                            ? "opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100"
-                            : "",
-                        )}
-                      >
-                        <FavoriteButton
-                          imageId={img.id}
-                          size={14}
-                          className="text-white hover:bg-transparent hover:text-white"
-                          onClick={favoriteMode === "manage" ? () => onManageFolders?.(img.id) : undefined}
-                        />
-                      </div>
-                    )}
-                    <button
-                      type="button"
-                      id={`${gridId}-detail-${result.generation.id}`}
-                      aria-current={inspectedId === result.generation.id || undefined}
-                      aria-label={t("gallery.detail")}
-                      title={t("gallery.detail")}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        onSelect(result);
-                      }}
-                      className="focus-ring flex h-8 w-8 cursor-pointer items-center justify-center rounded-[8px] bg-black/65 text-white backdrop-blur-sm transition-colors hover:bg-black/75 hover:text-white"
-                    >
-                      <Info size={14} />
-                    </button>
-                  </div>
-                </div>
-                <label htmlFor={`${gridId}-detail-${result.generation.id}`} className="proof-print-caption">
-                  <span className="block truncate text-sm font-medium">{result.generation.prompt}</span>
-                  <span className="proof-print-meta">
-                    <span className="truncate">{result.generation.engine}</span>
-                    <span>
-                      {img.width > 0 && img.height > 0
-                        ? `${img.width} × ${img.height}`
-                        : result.generation.size}
-                    </span>
-                  </span>
-                </label>
-              </article>
-            );
-          })}
-        </div>
+  if (filmstrip) return (
+    <div ref={gridRef} {...handlers} className="proof-filmstrip">
+      {results.map(renderCard)}
+      {filmstripEnd}
+      {selectionRect}
+    </div>
+  );
+  return (
+    <div ref={gridRef} {...handlers} className="grid items-start gap-4" style={{ gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))` }}>
+      {columns.map((column, columnIndex) => (
+        <div key={columnIndex} data-gallery-column={columnIndex} className="min-w-0 space-y-4">{column.map(renderCard)}</div>
       ))}
+      {selectionRect}
     </div>
   );
 }

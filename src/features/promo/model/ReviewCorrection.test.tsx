@@ -70,6 +70,7 @@ function mount(s: PromoSubject, changed = vi.fn()) {
     );
   }
   render(<Test />);
+  fireEvent.click(screen.getByRole("button", { name: "Advanced editing" }));
   return changed;
 }
 it("renders, discards and applies one manual numeric edit without a network request", async () => {

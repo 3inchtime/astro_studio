@@ -50,3 +50,45 @@
 
 .proof-strip-item > span { border-radius: .25rem; }
 @media (max-height: 540px) { .proof-strip-item { flex-basis: 2.2rem; } .proof-panes { margin-block: .3rem; } }
+
+.proof-panes.is-overlay {
+  position: relative;
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  overflow: hidden;
+  isolation: isolate;
+  gap: 0;
+}
+.proof-panes.is-overlay > .proof-pinned,
+.proof-panes.is-overlay > .proof-viewport {
+  grid-area: 1 / 1;
+  padding: 0;
+  border: 0;
+  background: var(--color-canvas);
+}
+.proof-panes.is-overlay > :nth-child(2) .proof-pane-index { left: auto; right: 6px; }
+.proof-panes.is-overlay > .proof-divider-line {
+  position: absolute;
+  inset-block: 0;
+  z-index: 1;
+  display: grid;
+  width: 30px;
+  transform: translateX(-50%);
+  place-items: center;
+  border: 0;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.proof-divider-line::before {
+  position: absolute;
+  inset-block: 0;
+  width: 2px;
+  content: "";
+  background: var(--color-signal);
+  box-shadow: 0 0 2px var(--color-foreground);
+}
+.proof-divider-line span { position: relative; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--color-signal); color: var(--studio-on-signal); }
+.proof-divider-range { position: absolute; bottom: .8rem; left: 15%; width: 70%; accent-color: var(--studio-accent); }
+.proof-divider-range:not(:focus-visible) { pointer-events: none; opacity: 0; }
+.proof-panes.is-overlay:focus-within .proof-divider-line span { outline: 2px solid var(--color-foreground); outline-offset: 2px; }
+.proof-compare-toggle[aria-pressed="true"], .proof-edit { background: var(--color-signal); color: var(--studio-on-signal); }

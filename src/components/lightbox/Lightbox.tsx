@@ -7,10 +7,11 @@ import {
   useLayoutEffect,
   useRef,
 } from "react";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   X,
   Columns2,
+  ScanLine,
   Image as ImageIcon,
   ChevronLeft,
   ChevronRight,
@@ -33,11 +34,14 @@ import FolderSelector from "../favorites/FolderSelector";
 import type { PreviewSource } from "../../lib/store";
 import type { MessageImage } from "../../types";
 import "./lightbox.css";
+import ComparisonDivider from "./ComparisonDivider";
+import { useInterfacePreferences } from "../../hooks/useInterfacePreferences";
 
 interface LightboxProps {
   images: MessageImage[];
   source?: PreviewSource;
   initialIndex: number;
+  initialComparison?: boolean;
   onClose: () => void;
   onEditImage?: (image: MessageImage) => void;
   onDelete?: (generationId: string) => void;
@@ -50,15 +54,19 @@ export default function Lightbox({
   images,
   source,
   initialIndex,
+  initialComparison = false,
   onClose,
   onEditImage,
   onDelete,
 }: LightboxProps) {
   const { t } = useTranslation();
-  const [selectedIndex, setIndex] = useState(initialIndex);
+  const startsComparing = initialComparison && images.length > 1;
+  const [selectedIndex, setIndex] = useState(startsComparing ? (initialIndex + 1) % images.length : initialIndex);
   const index = Math.max(0, Math.min(selectedIndex, images.length - 1));
-  const reducedMotion = useReducedMotion();
-  const [pinnedImageId, setPinnedImageId] = useState<string | null>(null);
+  const { reduceMotion: reducedMotion } = useInterfacePreferences();
+  const [overlay, setOverlay] = useState(true);
+  const [divider, setDivider] = useState(50);
+  const [pinnedImageId, setPinnedImageId] = useState<string | null>(startsComparing ? images[initialIndex]?.imageId ?? null : null);
   const [readyPath, setReadyPath] = useState<string | null>(null);
   const [viewport, setViewport] = useState<DOMRect | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -183,6 +191,7 @@ export default function Lightbox({
     if (pinned) {
       setPinnedImageId(null);
     } else if (currentImage && images.length > 1) {
+      setDivider(50);
       setPinnedImageId(currentImage.imageId);
       setIndex((index + 1) % images.length);
     }
@@ -330,6 +339,8 @@ export default function Lightbox({
           icon={Columns2}
           label={t("studio.compareImages")}
         />}
+        {pinned && <IconButton className="proof-compare-toggle" onClick={() => setOverlay(value => !value)}
+          icon={overlay ? Columns2 : ScanLine} label={t(overlay ? "collectionDesign.sideBySide" : "collectionDesign.overlay")} />}
         <button
           type="button"
           onClick={onClose}
@@ -342,7 +353,7 @@ export default function Lightbox({
       </motion.div>
 
       {/* Both panes share magnification and pan for detail comparison. */}
-      <div className={`proof-panes ${pinned ? "is-comparing" : ""}`}>
+      <div className={`proof-panes ${pinned ? "is-comparing" : ""} ${pinned && overlay ? "is-overlay" : ""}`}>
       {pinned && <div className="proof-pinned">
         <img key={pinned.path} src={toAssetUrl(pinned.path)} alt={t("lightbox.preview") + " " + (pinnedIndex + 1)}
           draggable={false} onDoubleClick={toggleZoom}
@@ -358,7 +369,7 @@ export default function Lightbox({
       <div
         ref={containerRef}
         data-testid="image-preview-viewport"
-        className="relative flex flex-1 items-center justify-center overflow-hidden px-5 pb-2"
+        className="proof-viewport relative flex flex-1 items-center justify-center overflow-hidden px-5 pb-2"
         onWheel={handleWheel}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
@@ -366,17 +377,18 @@ export default function Lightbox({
         onMouseLeave={handleMouseUp}
         onClick={onClose}
         style={{
+          clipPath: pinned && overlay ? `inset(0 0 0 ${divider}%)` : undefined,
           cursor: zoom > 1 ? (isPanning ? "grabbing" : "grab") : "default",
         }}
       >
-        <AnimatePresence>
+        <AnimatePresence propagate>
           {(!sourceRect || viewport) && (
             <motion.div
               key={currentPath}
               initial={sourceTransform}
               animate={{ opacity: 1, x: 0, y: 0, scale: 1 }}
-              exit={sourceStillPresent ? sourceTransform : { opacity: 0 }}
-              transition={{ duration: reducedMotion ? 0 : 0.16, ease: transitionEase }}
+              exit={{ ...(sourceStillPresent ? sourceTransform : { opacity: 0 }), transition: { duration: reducedMotion ? 0 : 0.16, ease: transitionEase } }}
+              transition={{ duration: reducedMotion ? 0 : 0.26, ease: transitionEase }}
               className="absolute inset-0 flex items-center justify-center"
             >
               {readyPath !== currentPath && currentImage.thumbnailPath && (
@@ -426,6 +438,7 @@ export default function Lightbox({
         </AnimatePresence>
         {pinned && <span className="proof-pane-index">{index + 1}</span>}
       </div>
+      {pinned && overlay && <ComparisonDivider value={divider} onChange={setDivider} />}
       </div>
 
       {actionError && (

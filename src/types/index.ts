@@ -1,3 +1,4 @@
+import type { GenerationJobStage } from "../features/generation/commands";
 import type { PromoCandidate, PromoDocument, PromoTarget } from "../features/promo/types";
 export interface Generation {
   id: string;
@@ -33,6 +34,7 @@ export interface GeneratedImage {
 
 export interface GenerationResult {
   active_job_id?: string;
+  active_job_stage?: GenerationJobStage;
   generation: Generation;
   images: GeneratedImage[];
 }
@@ -377,6 +379,7 @@ export interface RetryGenerationRequest {
 
 export interface Message {
   activeJobId?: string;
+  jobStage?: GenerationJobStage;
   partialPreview?: string;
   id: string;
   role: "user" | "assistant";

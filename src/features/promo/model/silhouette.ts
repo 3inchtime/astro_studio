@@ -20,26 +20,63 @@ export interface Mask {
   height: number;
   bounds: [number, number, number, number];
 }
-export function silhouetteMask({ width: w, height: h, data }: Raster): Mask {
+/** Estimate the uniform studio backdrop from the border, including its noise floor.
+ * Enclosed pixels matching this backdrop are air even if a headband or cable surrounds them. */
+function photoBackdrop({ width, height, data }: Raster) {
+  const rgb: number[][] = [[], [], []];
+  const sample = (x: number, y: number) => {
+    const i = 4 * (y * width + x);
+    for (let c = 0; c < 3; c++) rgb[c].push(data[i + c]);
+  };
+  for (let i = 0; i < 32; i++) {
+    const x = Math.round(((width - 1) * i) / 31),
+      y = Math.round(((height - 1) * i) / 31);
+    sample(x, 0);
+    sample(x, height - 1);
+    sample(0, y);
+    sample(width - 1, y);
+  }
+  const median = rgb.map(
+    (channel) => [...channel].sort((a, b) => a - b)[channel.length >> 1],
+  );
+  const noise = rgb[0]
+    .map((_, i) => Math.max(...median.map((m, c) => Math.abs(m - rgb[c][i]))))
+    .sort((a, b) => a - b);
+  const spread = noise[Math.floor(noise.length * 0.8)];
+  if (spread > 16) return undefined;
+  return { color: median, threshold: Math.max(6, spread * 2 + 3) };
+}
+
+export function silhouetteMask(
+  raster: Raster,
+  mode: "drawing" | "photo" = "drawing",
+): Mask {
+  const { width: w, height: h, data } = raster;
   // A transparent cutout uses alpha directly. For a flat paper background, flood from
   // the sheet border so an enclosed outline represents the solid inside it.
   const alpha =
     [0, w - 1, w * (h - 1), w * h - 1].filter((i) => data[4 * i + 3] < 20)
       .length >= 3;
   const corners = [0, w - 1, w * (h - 1), w * h - 1];
-  const paper = [0, 1, 2].map(
-    (c) => corners.map((i) => data[4 * i + c]).sort((a, b) => a - b)[1],
-  );
+  const backdrop =
+    mode === "photo" && !alpha ? photoBackdrop(raster) : undefined;
+  const paper =
+    backdrop?.color ??
+    [0, 1, 2].map(
+      (c) => corners.map((i) => data[4 * i + c]).sort((a, b) => a - b)[1],
+    );
   const ink = new Uint8Array(w * h);
   for (let i = 0; i < ink.length; i++) {
     const contrast = Math.max(
       ...paper.map((v, c) => Math.abs(data[i * 4 + c] - v)),
     );
     ink[i] = Number(
-      alpha ? data[i * 4 + 3] > 80 : data[i * 4 + 3] > 80 && contrast > 40,
+      alpha
+        ? data[i * 4 + 3] > 80
+        : data[i * 4 + 3] > 80 && contrast > (backdrop?.threshold ?? 40),
     );
   }
-  if (!alpha) {
+  if (!alpha && !backdrop) {
     const seen = new Uint8Array(w * h),
       queue = new Int32Array(w * h);
     let count = 0,
@@ -119,7 +156,8 @@ export function measureSilhouettes(
   sources: AxisSources = {},
 ) {
   if (!samples.length) throw new Error("addReference");
-  if (!samples.every(({ view }) => hasConfirmedDirection(view))) throw new Error("confirmDirections");
+  if (!samples.every(({ view }) => hasConfirmedDirection(view)))
+    throw new Error("confirmDirections");
   const views = samples.some((s) => s.view.projection === "orthographic")
     ? samples.filter((s) => s.view.projection === "orthographic")
     : [samples[0]];

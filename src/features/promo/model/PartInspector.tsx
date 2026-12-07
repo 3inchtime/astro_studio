@@ -18,58 +18,11 @@ import {
 } from "./types";
 import { validateHoles, type ProfileHole } from "./perforations";
 import type { ModelStrings } from "./strings";
+import { Numeric } from "./Numeric";
+import { LoftInspector } from "./LoftInspector";
+import {applySurfaceFinish, finishes} from "./surfaceFinish";
+export { Numeric };
 
-export function Numeric({
-  label,
-  value,
-  onValue,
-  step = "any",
-  min,
-  max,
-}: {
-  label: string;
-  value: number;
-  onValue: (n: number) => void;
-  step?: string;
-  min?: number;
-  max?: number;
-}) {
-  const [entry, setEntry] = useState(String(value));
-  useEffect(() => {
-    setEntry(String(Number(value.toFixed(5))));
-  }, [value]);
-  function apply() {
-    const n = Number(entry);
-    if (
-      !entry.trim() ||
-      !Number.isFinite(n) ||
-      (min !== undefined && n < min) ||
-      (max !== undefined && n > max)
-    ) {
-      setEntry(String(value));
-      return;
-    }
-    if (value !== n) onValue(n);
-  }
-  return (
-    <label className="model-field">
-      <span>{label}</span>
-      <input
-        type="number"
-        value={entry}
-        step={step}
-        min={min}
-        max={max}
-        inputMode="decimal"
-        onChange={(e) => setEntry(e.target.value)}
-        onBlur={apply}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") e.currentTarget.blur();
-        }}
-      />
-    </label>
-  );
-}
 type Props = {
   draft: ModelDraft;
   parts: ModelPart[];
@@ -152,7 +105,7 @@ export default function PartInspector({
             value={shape}
             onChange={(e) => setShape(e.target.value as Shape)}
           >
-            {(["box", "cylinder", "extrude", "lathe", "tube"] as const).map(
+            {(["box", "cylinder", "extrude", "lathe", "tube", "loft"] as const).map(
               (k) => (
                 <option key={k} value={k}>
                   {t[k]}
@@ -198,6 +151,11 @@ export default function PartInspector({
             )}
           </div>
           {numericGroup("dimensions")}
+          {part.courtyard && <div className="model-finish-fields">
+            <Numeric label={t.floorCount} value={part.courtyard.floors} min={1} max={24} step="1" onValue={value=>applyNumeric({field:"floorCount",value})}/>
+            <Numeric label={t.floorHeight} value={part.dimensions[1]/part.courtyard.floors} min={0.001} onValue={value=>applyNumeric({field:"floorHeight",value})}/>
+            {part.courtyard.plan==="circle" && <Numeric label={t.outerRadius} value={part.dimensions[0]/2} onValue={value=>applyNumeric({field:"outerRadius",value})}/>}
+          </div>}
           {part.kind === "tube" && part.tube && (
             <Numeric
               label={t.diameter + (draft.unit === "mm" ? " (mm)" : "")}
@@ -249,7 +207,7 @@ export default function PartInspector({
               <div className="model-inline">
                 <span>
                   {t[change.field]} {"axis" in change ? "XYZ"[change.axis] : ""}{" "}
-                  → {change.value}
+                  → {change.field === "finishPreset" ? t[change.value] : change.value}
                 </span>
                 <IconButton
                   icon={Check}
@@ -307,6 +265,12 @@ export default function PartInspector({
                 }
               />
             </label>
+            <label className="model-field"><span>{t.finishPreset}</span>
+              <select value="" onChange={e => { const key=e.target.value as keyof typeof finishes; if (key in finishes) update(applySurfaceFinish(part,key)); }}>
+                <option value="">{t.choose}</option>
+                {(Object.keys(finishes) as (keyof typeof finishes)[]).map(k=><option key={k} value={k}>{t[k]}</option>)}
+              </select>
+            </label>
             <div className="model-finish-fields">
               {(["roughness", "metalness"] as const).map((field) => (
                 <Numeric
@@ -346,6 +310,18 @@ export default function PartInspector({
                   ))}
               </select>
             </label>
+            {part.kind === "loft" && part.loft && (
+              <LoftInspector
+                key={part.id}
+                loft={part.loft}
+                words={t}
+                onError={onError}
+                onChange={(loft) => update({
+                  loft,
+                  parameterEvidence: { ...part.parameterEvidence, loft: { kind: "user" } },
+                })}
+              />
+            )}
             {part.kind === "tube" && part.tube && (
               <label className="model-field">
                 <span>{t.tubePath}</span>

@@ -370,7 +370,7 @@ pub(crate) fn get_conversation_generations(
 ) -> Result<Vec<GenerationResult>, AppError> {
     let mut stmt = conn
         .prepare(
-            "SELECT g.*, j.id AS active_job_id FROM generations g
+            "SELECT g.*, j.id AS active_job_id, j.stage AS active_job_stage FROM generations g
              LEFT JOIN generation_jobs j ON j.generation_id = g.id AND j.status IN ('queued', 'running')
              WHERE g.conversation_id = ?1 AND g.deleted_at IS NULL ORDER BY g.created_at ASC, g.id ASC",
         )
@@ -379,14 +379,17 @@ pub(crate) fn get_conversation_generations(
         .query_map(params![conversation_id], |row| {
             Ok((
                 images::row_to_generation(row)?,
-                row.get::<_, Option<String>>("active_job_id")?,
+                (
+                    row.get::<_, Option<String>>("active_job_id")?,
+                    row.get::<_, Option<String>>("active_job_stage")?,
+                ),
             ))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let (generations, jobs): (Vec<_>, Vec<_>) = rows.into_iter().unzip();
     let mut results = images::generation_results_with_images(conn, generations)?;
     for (result, job) in results.iter_mut().zip(jobs) {
-        result.active_job_id = job;
+        (result.active_job_id, result.active_job_stage) = job;
     }
     Ok(results)
 }

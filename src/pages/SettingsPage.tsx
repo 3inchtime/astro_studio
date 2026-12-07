@@ -99,7 +99,7 @@ export default function SettingsPage() {
   const requestedModel = IMAGE_MODEL_CATALOG.find(entry => entry.id === routeQuery.get("model"))?.id;
   const requestedProvider = routeQuery.get("provider");
   const returnTo = routeQuery.get("returnTo");
-  const safeReturnTo = returnTo && (returnTo === "/generate" || returnTo.startsWith("/projects/") || returnTo.startsWith("/canvas?document=")) ? returnTo : null;
+  const safeReturnTo = returnTo && (returnTo === "/generate" || returnTo.startsWith("/projects/") || returnTo.startsWith("/canvas?document=") || returnTo.startsWith("/modeling?document=")) ? returnTo : null;
   const { checkForUpdates, updateSupported } = useLayoutContext();
   const [savingSettings, setSavingSettings] = useState(false);
   const [saveError, setSaveError] = useState(false);
@@ -142,7 +142,6 @@ export default function SettingsPage() {
   const { theme, setTheme } = useTheme();
 
   // General settings state
-  const [showKey, setShowKey] = useState(false);
   const [providerState, setProviderState] =
     useState<ModelProviderProfilesState>(() =>
       defaultProviderProfilesStateForModel(DEFAULT_MODEL),
@@ -249,7 +248,6 @@ export default function SettingsPage() {
     setProviderReadState("loading");
     const defaultState = defaultProviderProfilesStateForModel(modelAtLoadStart);
 
-    setShowKey(false);
     setProviderSaved(false);
     setProviderState(defaultState);
     setSavedProviderState(defaultState);
@@ -395,7 +393,6 @@ export default function SettingsPage() {
         ? selectedProviderId
         : nextState.active_provider_id,
     );
-    setShowKey(false);
     setProviderSaved(true);
   }
 
@@ -424,7 +421,6 @@ export default function SettingsPage() {
           ? selectedProviderId
           : nextState.active_provider_id),
     );
-    setShowKey(false);
     setProviderSaved(false);
   }
 
@@ -481,7 +477,6 @@ export default function SettingsPage() {
     } catch {
       // keep current state on failure
     }
-    setShowKey(false);
   }
 
   function handleSelectImageModel(model: ImageModel) {
@@ -582,7 +577,6 @@ export default function SettingsPage() {
     <div className="studio-settings">
       <header className="settings-index">
         <div className="settings-title-group">
-          <span aria-hidden="true" className="settings-title-kicker">Astro Studio</span>
           <h1 className="settings-title">{t("settings.title")}</h1>
         </div>
           {safeReturnTo && (
@@ -655,7 +649,6 @@ export default function SettingsPage() {
               t={t}
               imageModel={imageModel}
               modelSaved={modelSaved}
-              showKey={showKey}
               providerState={providerState}
               providerReadState={providerReadState}
               onRetryProviderLoad={() => setProviderRevision(value => value + 1)}
@@ -666,7 +659,6 @@ export default function SettingsPage() {
               onSaveModel={() => void runSettingsAction(() => handleSaveModel())}
               onSelectProvider={(providerId) => {
                 setSelectedProviderId(providerId);
-                setShowKey(false);
                 setProviderSaved(false);
               }}
               onProviderNameChange={(name) =>
@@ -680,7 +672,6 @@ export default function SettingsPage() {
                   credential_update: undefined,
                 }))
               }
-              onShowKeyChange={setShowKey}
               onProviderEndpointModeChange={(mode) =>
                 updateSelectedProvider((provider) => ({
                   ...provider,

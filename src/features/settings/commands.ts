@@ -3,6 +3,10 @@ import { credentialWrite, credentialDraft } from "../../lib/credentialDraft";
 import { flushCanvasSaves } from "../../lib/canvas/persistence";
 import type { LogSettings, TrashSettings, AppFontSize, ImageModel, EndpointSettings, ModelProviderProfile, ModelProviderProfilesState } from "../../types";
 
+export function revealProviderApiKey(model: ImageModel, providerId: string): Promise<string> {
+  return invoke("reveal_provider_api_key", { model, providerId });
+}
+
 export async function saveApiKey(key: string): Promise<void> {
   await invoke("save_api_key", { key });
 }

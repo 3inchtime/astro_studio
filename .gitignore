@@ -45,6 +45,12 @@ CLAUDE.md
 
 # Docs
 **/docs/
+# Keep the approved design reference available alongside DESIGN.md.
+!/docs/
+/docs/*
+!/docs/demos/
+/docs/demos/*
+!/docs/demos/orbit-studio/
 wiki/
 superpowers/
 .superpowers/

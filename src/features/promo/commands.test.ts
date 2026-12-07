@@ -1,6 +1,7 @@
 import { beforeEach, expect, it, vi } from "vitest";
 import { invoke } from "@tauri-apps/api/core";
 import i18n from "../../i18n";
+import { setDesignLlmSelection } from "../llm/commands";
 import { proposePromo, savePromoImage } from "./commands";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
@@ -100,4 +101,28 @@ it("reports an image preparation failure before any provider call", async () => 
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+
+it("waits for the selected layout service to save before requesting a patch", async () => {
+  let finish!: () => void;
+  vi.mocked(invoke).mockClear()
+    .mockReturnValueOnce(new Promise<void>(resolve => { finish = resolve; }))
+    .mockResolvedValueOnce({ patch: {} });
+  const saving = setDesignLlmSelection("layout", "fixture-writer");
+  const generating = proposePromo("patch", "test", {});
+  await Promise.resolve();
+  expect(invoke).toHaveBeenCalledTimes(1);
+  finish();
+  await Promise.all([saving, generating]);
+  expect(invoke).toHaveBeenLastCalledWith("propose_promo", expect.objectContaining({ kind: "patch" }));
+});
+
+it("sends transient model renders after managed reference paths without registering canvas assets", async () => {
+  vi.mocked(invoke).mockClear().mockResolvedValueOnce({});
+  await proposePromo("model", "inspect", {}, ["/source.png"], undefined, ["data:image/png;base64,raster"]);
+  expect(invoke).toHaveBeenCalledExactlyOnceWith("propose_promo", {
+    kind: "model", instruction: "inspect", context: {}, imagePaths: ["/source.png"],
+    renderPngs: ["data:image/png;base64,raster"],
+  });
 });

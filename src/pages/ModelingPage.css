@@ -1,0 +1,17 @@
+.modeling-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px var(--studio-gutter);
+  border-bottom: 1px solid var(--color-border-subtle);
+  background: var(--color-surface);
+}
+.modeling-toolbar h1 { margin-inline-end: 8px; font: 700 var(--studio-title-size)/1.2 var(--font-display); }
+.modeling-toolbar select { max-width: min(18rem, 50%); }
+.modeling-history, .modeling-feedback { display: flex; align-items: center; gap: 6px; }
+.modeling-history { margin-inline-start: auto; }
+.modeling-history span { color: var(--color-muted); font-size: var(--text-xs); }
+.modeling-feedback { padding: 12px var(--studio-gutter); }
+.modeling-start { flex: 1; display: grid; place-content: center; justify-items: center; gap: 20px; }
+.modeling-start > svg { color: var(--color-muted); }

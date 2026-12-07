@@ -1,3 +1,4 @@
+import "./ProjectHomeEditorial.css";
 import { IconButton } from "../components/common/IconButton";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -504,7 +505,7 @@ function ProjectCard({
               ))
             ) : (
               <span className="project-no-images" title={t("projects.noImages")}>
-                <FolderOpen size={26} strokeWidth={1.3} />
+                <FolderOpen size={43} strokeWidth={1.1} aria-hidden="true" />
               </span>
             )}
           </span>

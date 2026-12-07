@@ -5,6 +5,8 @@ import {
   type Shape,
   type Vec3,
 } from "./types";
+import { operaHouseParts } from "./operaHouse";
+import { finishes } from "./surfaceFinish";
 import type { ModelStrings } from "./strings";
 export function templateParts(type: Primitive, t?: ModelStrings): ModelPart[] {
   function make(
@@ -21,6 +23,9 @@ export function templateParts(type: Primitive, t?: ModelStrings): ModelPart[] {
       color,
     };
   }
+  if(type==="operaHouse")return operaHouseParts();
+  if(type==="applePark") return [{...make("applePark",[467000,18000,467000],[0,9000,0],"#567780","courtyard"),opacity:.75,roughness:.17,metalness:.14,courtyard:{plan:"circle",floors:4,wingDepth:55000}}];
+  if (type === "louvrePyramid") return [{...make("louvrePyramid",[35000,21000,35000],[0,10500,0],finishes.clearGlass.color,"pyramid"), ...finishes.clearGlass}];
   if (type === "tubeChair") {
     // This template uses millimetres. Y is height, and positive Z faces forward.
     const steel = "#809098";

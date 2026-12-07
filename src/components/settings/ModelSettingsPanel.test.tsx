@@ -1,3 +1,4 @@
+import { revealProviderApiKey } from "../../features/settings/commands";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,6 +17,10 @@ const apiMocks = vi.hoisted(() => ({
 vi.mock("../../lib/api", () => ({
   getLlmConfigs: apiMocks.getLlmConfigs,
   saveLlmConfigs: apiMocks.saveLlmConfigs,
+}));
+
+vi.mock("../../features/settings/commands", async original => ({
+  ...await original<typeof import("../../features/settings/commands")>(), revealProviderApiKey: vi.fn(),
 }));
 
 const baseEndpoint = {
@@ -80,14 +85,12 @@ function renderPanel({
     modelSaved: false,
     providerState,
     selectedProviderId: "provider-a",
-    showKey: false,
     providerSaved: false,
     onSelectImageModel: vi.fn(),
     onSaveModel: vi.fn(),
     onSelectProvider: vi.fn(),
     onProviderNameChange: vi.fn(),
     onProviderApiKeyChange: vi.fn(),
-    onShowKeyChange: vi.fn(),
     onProviderEndpointModeChange: vi.fn(),
     onProviderBaseUrlChange: vi.fn(),
     onProviderGenerationUrlChange: vi.fn(),
@@ -113,14 +116,17 @@ describe("ModelSettingsPanel provider profiles", () => {
     vi.restoreAllMocks();
   });
 
-  it("keeps a stored key out of the input and offers an explicit clear action", () => {
+  it("keeps a stored key out of the input and offers an explicit clear action", async () => {
+    vi.mocked(revealProviderApiKey).mockResolvedValue("test-provider-secret");
     const onClear = vi.fn();
     renderPanel({ providerState: { ...providerState, profiles: providerState.profiles.map(p => ({ ...p, api_key: "", api_key_configured: true, api_key_masked: "••••••••" })) }, onProviderApiKeyClear: onClear });
-    const input = screen.getByPlaceholderText("credentials.keepPlaceholder");
+    const input = screen.getByPlaceholderText("••••••••");
     expect(input).toHaveValue("");
     fireEvent.click(screen.getByRole("button", { name: "settings.showKey" }));
-    expect(input).toHaveValue("");
-    fireEvent.click(screen.getByRole("button", { name: "credentials.clear" }));
+    await waitFor(() => expect(input).toHaveValue("test-provider-secret"));
+    expect(revealProviderApiKey).toHaveBeenCalledWith("gpt-image-2", "provider-a");
+    expect(screen.queryByRole("button", { name: "credentials.clear" })).toBeNull();
+    fireEvent.change(input, { target: { value: "" } });
     expect(onClear).toHaveBeenCalledOnce();
   });
 

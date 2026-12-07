@@ -4,6 +4,8 @@ import LanguageDetector from "i18next-browser-languagedetector";
 import { LANGUAGE_CODES, normalizeLanguage } from "./lib/languages";
 
 import en from "./locales/en.json";
+import { collectionDesign } from "./locales/collectionDesign";
+import { generationDesign } from "./locales/generationDesign";
 import backup from "./locales/backup.en.json";
 import credentials from "./locales/credentials.en.json";
 import diagnostics from "./locales/diagnostics.en.json";
@@ -26,7 +28,7 @@ async function loadTranslations(language: string) {
   const [base, backup, credentials, diagnostics, exportStrings, recovery, nodes, promoLayout, promoProduction] = await Promise.all([
     load(), load("backup"), load("credentials"), load("diagnostics"), load("export"), load("recovery"), load("nodes"), load("promoLayout"), load("promoProduction"),
   ]);
-  return { ...base, backup, credentials, diagnostics, recovery, export: exportStrings, nodes, promoLayout, promoProduction };
+  return { ...base, ...generationDesign[language], collectionDesign: collectionDesign[language], backup, credentials, diagnostics, recovery, export: exportStrings, nodes, promoLayout, promoProduction };
 }
 
 const bundledLocales: BackendModule = {
@@ -42,7 +44,7 @@ i18n
   .use(LanguageDetector)
   .use(initReactI18next)
   .init({
-    resources: { en: { translation: { ...en, backup, credentials, diagnostics, recovery, export: exportStrings, nodes, promoLayout, promoProduction } } },
+    resources: { en: { translation: { ...en, ...generationDesign.en, collectionDesign: collectionDesign.en, backup, credentials, diagnostics, recovery, export: exportStrings, nodes, promoLayout, promoProduction } } },
     partialBundledLanguages: true,
     load: "currentOnly",
     fallbackLng: "en",

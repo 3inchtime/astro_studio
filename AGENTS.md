@@ -6,6 +6,10 @@ This file provides guidance to Codex (Codex.ai/code) when working with code in t
 
 Astro Studio is a cross-platform AI image generation desktop client (跨平台 AI 图像生成桌面客户端). It uses Tauri 2.0 to wrap a React frontend with a Rust backend, aggregating multiple AI image generation providers (OpenAI GPT Image, Gemini/Nano Banana) through a native-feeling desktop interface. Target platforms: Windows and macOS.
 
+## 前端设计规范
+
+新增或重构页面、布局、组件、主题和动效时，先阅读仓库根目录的 [DESIGN.md](DESIGN.md)，并以其中的规则验收改动。Orbit Studio 获批样稿是交互参照。旧页面、历史验收截图或工具生成的样式快照与规范有差异时，以 DESIGN.md 为准。
+
 ## Commands
 
 ```bash
@@ -27,7 +31,7 @@ React calls native commands through the feature adapters in `src/features/*/comm
 
 ### Frontend (`src/`)
 
-- **Router**: react-router-dom v7 with routes: `/generate` (default), `/extract`, `/canvas`, `/projects`, `/projects/:projectId`, `/projects/:projectId/chat/:conversationId?`, `/gallery`, `/trash`, `/favorites`, `/settings`
+- **Router**: react-router-dom v7 with routes: `/generate` (default), `/extract`, `/canvas`, `/modeling`, `/projects`, `/projects/:projectId`, `/projects/:projectId/chat/:conversationId?`, `/gallery`, `/trash`, `/favorites`, `/settings`
 - **Layout**: `AppLayout.tsx` provides the navigation rail, a resizable context sidebar on supported routes, and the workspace via `<Outlet />`. Creation and collection screens own their toolbars and inspectors.
 - **State management**: `@tanstack/react-query` for server state (API data with caching/invalidation), `zustand` for UI-only state (lightbox, folder selector). React Query hooks are in `src/lib/queries/` — each file wraps a domain's API calls with useQuery/useMutation
 - **Styling**: Tailwind CSS v4 with semantic tokens in `src/styles/globals.css`. Shared typography, color, focus and motion tokens live alongside the day and night palettes.

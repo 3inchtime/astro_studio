@@ -1,5 +1,4 @@
-import { Moon, Sun } from "lucide-react";
-import { IconButton } from "../common/IconButton";
+import { Check, Monitor, MoonStar, Sun } from "lucide-react";
 import { THEME_CATALOG, getThemeName, type ThemeId } from "../../lib/themes";
 
 interface ThemeCardPickerProps {
@@ -8,22 +7,20 @@ interface ThemeCardPickerProps {
   onSelect: (themeId: ThemeId) => void;
 }
 
+const icons = { light: Sun, dark: MoonStar, system: Monitor };
+
 export function ThemeCardPicker({ selectedThemeId, t, onSelect }: ThemeCardPickerProps) {
   return (
     <div className="settings-appearance" role="group" aria-label={t("settings.theme")}>
-      {THEME_CATALOG.map((theme) => {
+      {THEME_CATALOG.map(theme => {
+        const Icon = icons[theme.appearance];
         const name = getThemeName(theme, t);
-        const Icon = theme.appearance === "dark" ? Moon : Sun;
-        return (
-          <IconButton
-            icon={Icon}
-            label={t("theme.select", { name })}
-            key={theme.id}
-            className="focus-ring"
-            aria-pressed={selectedThemeId === theme.id}
-            onClick={() => onSelect(theme.id)}
-          />
-        );
+        const label = t("theme.select", { name });
+        return <button type="button" key={theme.id} title={label} aria-label={label}
+          className="focus-ring" aria-pressed={selectedThemeId === theme.id} onClick={() => onSelect(theme.id)}>
+          <span className="appearance-sample" data-mode={theme.appearance}><Icon size={23} aria-hidden="true" /></span>
+          <span className="appearance-name">{name}{selectedThemeId === theme.id && <Check size={16} aria-hidden="true" />}</span>
+        </button>;
       })}
     </div>
   );

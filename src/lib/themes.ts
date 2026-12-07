@@ -1,8 +1,8 @@
-export type ThemeId = "pure-light" | "pure-black";
+export type ThemeId = "pure-light" | "pure-black" | "system";
 
 export interface ThemeDefinition {
   id: ThemeId;
-  appearance: "light" | "dark";
+  appearance: "light" | "dark" | "system";
   nameKey: string;
   name: string;
 }
@@ -23,10 +23,24 @@ const night: ThemeDefinition = {
   name: "Night mode",
 };
 
-export const THEME_CATALOG = [day, night] as const;
+const system: ThemeDefinition = {
+  id: "system",
+  appearance: "system",
+  nameKey: "themes.system.name",
+  name: "System",
+};
+
+export const THEME_CATALOG = [day, night, system] as const;
+
+export const ACCENT_COLORS = {
+  lime: "#D8FC63", teal: "#54C7B5", blue: "#9EBFF2",
+  purple: "#BA9CF0", fuchsia: "#F480BC", amber: "#F3BC58",
+} as const;
+export type AccentId = keyof typeof ACCENT_COLORS;
+export const accentIds = Object.keys(ACCENT_COLORS) as AccentId[];
 
 export function getThemeCatalogEntry(themeId: ThemeId) {
-  return themeId === night.id ? night : day;
+  return THEME_CATALOG.find(entry => entry.id === themeId) ?? day;
 }
 
 export function getThemeName(theme: ThemeDefinition, translate: (key: string) => string) {
@@ -38,5 +52,6 @@ export function getThemeName(theme: ThemeDefinition, translate: (key: string) =>
 const darkPreferences = new Set(["pure-black", "dark", "ocean-depths", "forest-canopy", "tech-innovation", "midnight-galaxy"]);
 
 export function resolveThemeId(value: string | null | undefined): ThemeId {
+  if (value === "system") return value;
   return value && darkPreferences.has(value) ? "pure-black" : DEFAULT_THEME_ID;
 }

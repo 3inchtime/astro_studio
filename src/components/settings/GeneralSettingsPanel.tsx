@@ -1,6 +1,7 @@
 import { Check, Download, Loader2, Save, Trash2, Type } from "lucide-react";
 import { IconButton } from "../common/IconButton";
 import LibraryBackupPanel from "./LibraryBackupPanel";
+import RecoveryNotice from "../generate/RecoveryNotice";
 
 import type { TFunction } from "i18next";
 import type { AppFontSize, TrashSettings } from "../../types";
@@ -10,6 +11,7 @@ import {
   normalizeLanguage,
   type SupportedLanguage,
 } from "../../lib/languages";
+import InterfaceControls from "../theme/InterfaceControls";
 import { ThemeCardPicker } from "../theme/ThemeCardPicker";
 import type { ThemeId } from "../../lib/themes";
 
@@ -56,6 +58,11 @@ export function GeneralSettingsPanel({
 }: GeneralSettingsPanelProps) {
   return (
     <div className="settings-general">
+      <section aria-labelledby="settings-theme-heading" className="settings-theme-sheet">
+        <h2 id="settings-theme-heading" className="text-base font-semibold text-foreground">{t("settings.theme")}</h2>
+        <ThemeCardPicker selectedThemeId={theme} t={t} onSelect={onThemeChange} />
+        <InterfaceControls />
+      </section>
       <section aria-label={t("settings.general")} className="settings-fields">
         <div className="grid content-start gap-2">
           <label htmlFor="settings-language" className="text-sm font-medium text-foreground">{t("settings.language")}</label>
@@ -89,12 +96,10 @@ export function GeneralSettingsPanel({
         </div>
       </section>
 
-      <section aria-labelledby="settings-theme-heading" className="settings-preference">
-        <h2 id="settings-theme-heading" className="text-base font-semibold text-foreground">{t("settings.theme")}</h2>
-        <ThemeCardPicker selectedThemeId={theme} t={t} onSelect={onThemeChange} />
-      </section>
+
 
       <LibraryBackupPanel />
+      <RecoveryNotice />
       <section className="settings-preference">
         <div className="mb-3">
           <h2 className="text-base font-semibold text-foreground">{t("settings.trashRetention")}</h2>

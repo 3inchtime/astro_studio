@@ -27,16 +27,11 @@ it("waits for the new shooting view after approval and ignores the previous revi
     );
   }
   render(<Studio />);
-  expect(
-    screen.getByRole("combobox", { name: "Starting geometry" }),
-  ).toHaveValue("");
+  fireEvent.click(screen.getByRole("button", { name: "Advanced editing" }));
+  expect(screen.queryByRole("combobox",{name:"Starting geometry"})).toBeNull();
   act(() => state.notify(true));
-  expect(screen.getByRole("button", { name: "Confirm model" })).toBeDisabled();
-  fireEvent.change(
-    screen.getByRole("combobox", { name: "Starting geometry" }),
-    { target: { value: "chair" } },
-  );
-  fireEvent.click(screen.getByRole("button", { name: "Apply Chair template" }));
+  expect(screen.getByRole("button",{name:"Confirm model"})).toBeDisabled();
+  fireEvent.click(screen.getByRole("button",{name:"Add Parts"}));
   const oldReady = state.notify;
   act(() => oldReady(true));
   fireEvent.click(screen.getByRole("button", { name: "Confirm model" }));

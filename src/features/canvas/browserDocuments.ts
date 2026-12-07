@@ -15,9 +15,12 @@ function legacyDocuments(): CanvasDocumentWithContent[] {
   }
 }
 
-function metadata(doc: CanvasDocumentWithContent): CanvasDocument {
+type DocumentMetadata = CanvasDocument & { hasModel?: boolean };
+
+function metadata(doc: CanvasDocumentWithContent): DocumentMetadata {
   const { content: _content, ...rest } = doc;
-  return rest;
+  const promo = doc.content.promo;
+  return { ...rest, hasModel: !!promo?.model || promo?.activeVariantId === "model-view" };
 }
 
 let opening: Promise<IDBDatabase> | undefined;
@@ -56,7 +59,7 @@ function openDocuments() {
   return opening;
 }
 
-export async function listBrowserDocuments(): Promise<CanvasDocument[]> {
+export async function listBrowserDocuments(): Promise<DocumentMetadata[]> {
   if (typeof indexedDB === "undefined") return legacyDocuments().map(metadata);
   const db = await openDocuments();
   return new Promise((resolve, reject) => {

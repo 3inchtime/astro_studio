@@ -15,6 +15,11 @@ import {
 } from "./types";
 
 function before(part: ModelPart, change: PartChange) {
+  if(change.field==="floorHeight") return part.dimensions[1]/part.courtyard!.floors;
+  if(change.field==="floorCount")return part.courtyard!.floors;
+  if(change.field==="outerRadius")return part.dimensions[0]/2;
+  if(change.field==="rectangularPlan")return part.dimensions[0]+" × "+part.dimensions[2];
+  if (change.field === "finishPreset") return part.color;
   if (change.field === "diameter") return part.tube!.diameter;
   if (change.field === "repeat") return part.repeat;
   return part[change.field][change.axis];
@@ -71,7 +76,7 @@ export function useReviewCorrection(
           };
           next.parameterEvidence.dimensions =
             part.parameterEvidence.dimensions ?? evidence;
-        } else {
+        } else if (change.field !== "finishPreset" && change.field!=="floorCount" && change.field!=="floorHeight" && change.field!=="rectangularPlan" && change.field!=="outerRadius") {
           next.parameterEvidence[change.field] = evidence;
         }
       }
@@ -144,7 +149,7 @@ export function ReviewCorrection({
   useEffect(() => {
     if (finding) heading.current?.focus();
   }, [finding]);
-  const options: PartChange[] = [];
+  const options: Exclude<PartChange, {field: "finishPreset"}>[] = [];
   for (const field of ["dimensions", "position", "rotation", "step"] as const) {
     if (field === "step" && part.repeat === 1) continue;
     for (const axis of [0, 1, 2] as const)
@@ -165,7 +170,7 @@ export function ReviewCorrection({
   const proposal = review.proposal,
     change = proposal?.change;
   const suffix = (value: PartChange) =>
-    value.field === "repeat"
+    (value.field === "floorCount" || value.field === "repeat" || value.field === "finishPreset")
       ? ""
       : value.field === "rotation"
         ? "°"
@@ -196,7 +201,7 @@ export function ReviewCorrection({
             <strong>{t.correctionPreview}</strong>
             <p>
               {label(change)} · {before(part, change)}
-              {suffix(change)} → {change.value}
+              {suffix(change)} → {change.field === "finishPreset" ? t[change.value] : change.value}
               {suffix(change)}
             </p>
             {proposal.reason && <p>{proposal.reason}</p>}

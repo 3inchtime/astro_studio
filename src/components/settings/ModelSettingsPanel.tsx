@@ -1,4 +1,6 @@
-import { Check, Circle, CircleCheck, Eye, EyeOff, Globe, KeyRound, Plus, RotateCcw, Route, Save, SquarePen, Trash2, X } from "lucide-react";
+import { CredentialInput } from "./CredentialInput";
+import { revealProviderApiKey } from "../../features/settings/commands";
+import { Check, Circle, CircleCheck, Globe, Plus, RotateCcw, Route, Save, SquarePen, Trash2, X } from "lucide-react";
 import { IconButton } from "../common/IconButton";
 import { motion } from "framer-motion";
 
@@ -24,7 +26,6 @@ interface ModelSettingsPanelProps {
   t: TFunction;
   imageModel: ImageModel;
   modelSaved: boolean;
-  showKey: boolean;
   providerState: ModelProviderProfilesState;
   providerReadState?: "loading" | "ready" | "error";
   onRetryProviderLoad?: () => void;
@@ -37,7 +38,6 @@ interface ModelSettingsPanelProps {
   onProviderNameChange: (name: string) => void;
   onProviderApiKeyChange: (apiKey: string) => void;
   onProviderApiKeyClear?: () => void;
-  onShowKeyChange: (showKey: boolean) => void;
   onProviderEndpointModeChange: (mode: EndpointMode) => void;
   onProviderBaseUrlChange: (url: string) => void;
   onProviderGenerationUrlChange: (url: string) => void;
@@ -55,7 +55,6 @@ export function ModelSettingsPanel({
   t,
   imageModel,
   modelSaved,
-  showKey,
   providerState,
   providerReadState = "ready",
   onRetryProviderLoad,
@@ -68,7 +67,6 @@ export function ModelSettingsPanel({
   onProviderNameChange,
   onProviderApiKeyChange,
   onProviderApiKeyClear,
-  onShowKeyChange,
   onProviderEndpointModeChange,
   onProviderBaseUrlChange,
   onProviderGenerationUrlChange,
@@ -183,6 +181,7 @@ export function ModelSettingsPanel({
       </motion.div>
     );
   }
+  const hasSavedKey = selectedProvider.api_key_configured && selectedProvider.credential_update?.action !== "clear";
   const endpointSettings = selectedProvider.endpoint_settings;
   // Empty URLs use the model defaults. Only validate fields used by this mode.
   const validEndpoint = (value: string) => {
@@ -292,29 +291,20 @@ export function ModelSettingsPanel({
                     </div>
                     <div className="settings-credential-field">
                       <label htmlFor="provider-api-key" className="text-xs font-medium text-muted">{t("settings.apiKey")}</label>
-                      <div className="relative min-w-0">
-                        <input id="provider-api-key" type={showKey ? "text" : "password"} value={displayKey}
-                          aria-describedby="provider-key-help" onChange={(e) => onProviderApiKeyChange(e.target.value)}
-                          placeholder={selectedProvider.api_key_configured ? t("credentials.keepPlaceholder") : t("settings.apiKeyPlaceholder")}
-                          className="studio-input focus-ring h-10 w-full rounded-lg px-3 pr-10 text-sm placeholder:text-muted" />
-                        <button type="button" onClick={() => onShowKeyChange(!showKey)}
-                          title={showKey ? t("settings.hideKey") : t("settings.showKey")}
-                          aria-label={showKey ? t("settings.hideKey") : t("settings.showKey")}
-                          className="absolute right-0.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-muted hover:bg-subtle">
-                          {showKey ? <EyeOff size={18} /> : <Eye size={18} />}
-                        </button>
-                      </div>
+                      <CredentialInput id="provider-api-key" draft={displayKey}
+                        key={JSON.stringify([imageModel, selectedProvider.id])}
+                        savedMask={hasSavedKey ? selectedProvider.api_key_masked || "••••••••" : null}
+                        placeholder={t("settings.apiKeyPlaceholder")} describedBy="provider-key-help"
+                        reveal={() => revealProviderApiKey(imageModel, selectedProvider.id)} onChange={onProviderApiKeyChange} onClear={onProviderApiKeyClear} />
                     </div>
                     <div className="text-xs text-error">
                       {invalidName && <span id="provider-name-error" role="alert">{t("studio.settings.nameRequired", { defaultValue: "Enter a provider name." })}</span>}
                     </div>
                     <div className="settings-credential-help flex items-start gap-2">
-                      <p id="provider-key-help" className="flex-1 text-xs leading-relaxed text-muted">{t(selectedProvider.api_key_configured || displayKey ? "credentials.localHint" : "credentials.missingKeyHint")}</p>
-                      {selectedProvider.api_key_configured && (
-                        <IconButton icon={KeyRound}
-                          label={t(selectedProvider.credential_update?.action === "clear" ? "credentials.clearPending" : "credentials.clear")}
-                          onClick={onProviderApiKeyClear} className="focus-ring text-error" />
-                      )}
+                      <p id="provider-key-help" aria-live="polite" className="text-xs leading-relaxed text-muted">
+                        {t(selectedProvider.credential_update?.action === "clear" ? "credentials.clearPending"
+                          : hasSavedKey ? "credentials.configured" : displayKey ? "credentials.localHint" : "credentials.missingKeyHint")}
+                      </p>
                     </div>
                   </div>
                 </div>

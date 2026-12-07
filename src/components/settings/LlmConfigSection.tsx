@@ -1,52 +1,48 @@
-import { Check, CircleCheck, Eye, EyeOff, KeyRound, Plus, Save, Sparkles, SquarePen, ToggleLeft, ToggleRight, Trash2, X } from "lucide-react";
+import { Check, CircleCheck, Plus, Save, Sparkles, SquarePen, ToggleLeft, ToggleRight, Trash2, X } from "lucide-react";
 import { IconButton } from "../common/IconButton";
-import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import { useTranslation } from "react-i18next";
 
 import type { LlmConfig } from "../../types";
 import {
-  designLlmSelectionQuery,
   useLlmConfigsQuery,
   useSaveLlmConfigsMutation,
 } from "../../features/llm/queries";
 import { LlmModelField } from "./LlmModelField";
-import { DesignLlmSettings } from "./DesignLlmSettings";
+import { CredentialInput } from "./CredentialInput";
+import { revealLlmApiKey } from "../../features/llm/commands";
 import ConfirmDialog from "../common/ConfirmDialog";
 import {
   createDefaultLlmConfig,
   llmProtocols, llmProtocolIds,
   defaultBaseUrlForProtocol,
 } from "../../lib/llmConfigDefaults";
+import { credentialDraft, credentialWrite } from "../../lib/credentialDraft";
 import { canEnableLlmConfig } from "../../lib/llmConfigRules";
 
 
 
-function assignedRoleLabel(modeling: boolean, layout: boolean) {
-  if (modeling && layout) return "settings.llm.assignedBoth";
-  if (modeling) return "settings.llm.assignedModeling";
-  if (layout) return "settings.llm.assignedLayout";
-  return null;
+function committedConfig(config: LlmConfig): LlmConfig {
+  const update = credentialWrite(config).credential_update;
+  const configured = update.action === "keep" ? config.api_key_configured : update.action === "replace";
+  return { ...credentialDraft(config), api_key_configured: configured, api_key_masked: configured ? "••••••••" : null };
 }
 
 // ── Inline edit / create form ──────────────────────────────────────────────────
 
 interface ConfigFormProps {
   config: LlmConfig;
-  showKey: boolean;
-  onToggleShowKey: () => void;
   onChange: (config: LlmConfig) => void;
 }
 
 function ConfigForm({
   config,
-  showKey,
-  onToggleShowKey,
   onChange,
 }: ConfigFormProps) {
   const { t } = useTranslation();
   const displayKey = config.api_key ?? "";
+  const hasSavedKey = config.api_key_configured && config.credential_update?.action !== "clear";
 
   return (
     <motion.div
@@ -95,55 +91,20 @@ function ConfigForm({
 
           <LlmModelField config={config} onChange={onChange} />
 
-          <label className="grid gap-1.5">
-            <span className="text-xs font-medium text-muted">
-              {t("settings.llm.formApiKey")}
+          <div className="grid content-start gap-1.5">
+            <label htmlFor="llm-api-key" className="text-xs font-medium text-muted">{t("settings.llm.formApiKey")}</label>
+            <CredentialInput id="llm-api-key" llm draft={displayKey} placeholder="sk-..."
+              key={config.id}
+              savedMask={hasSavedKey ? config.api_key_masked || "••••••••" : null}
+              reveal={() => revealLlmApiKey(config.id)}
+              onChange={api_key => onChange({ ...config, api_key, credential_update: undefined })}
+              onClear={() => onChange({ ...config, api_key: "", credential_update: { action: "clear" } })}
+              describedBy="llm-key-status" />
+            <span id="llm-key-status" aria-live="polite" className="text-xs text-muted">
+              {t(config.credential_update?.action === "clear" ? "credentials.clearPending"
+                : hasSavedKey ? "credentials.configured" : displayKey ? "credentials.localHint" : "credentials.missingKeyHint")}
             </span>
-            <div className="relative min-w-0">
-              <input
-                type={showKey ? "text" : "password"}
-                value={displayKey}
-                onChange={(e) =>
-                  onChange({ ...config, api_key: e.target.value, credential_update: undefined })
-                }
-                onBlur={() => {
-                  if (showKey) onToggleShowKey();
-                }}
-                placeholder={config.api_key_configured ? t("credentials.keepPlaceholder") : "sk-..."}
-                className="studio-input focus-ring h-9 w-full rounded-lg px-3 pr-9 text-sm placeholder:text-muted"
-              />
-              <button
-                type="button"
-                onClick={onToggleShowKey}
-                title={
-                  showKey
-                    ? t("settings.llm.hideKey")
-                    : t("settings.llm.showKey")
-                }
-                aria-label={
-                  showKey
-                    ? t("settings.llm.hideKey")
-                    : t("settings.llm.showKey")
-                }
-                className="absolute right-0.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-[6px] text-muted transition-colors hover:bg-subtle hover:text-muted"
-              >
-                {showKey ? <EyeOff size={13} /> : <Eye size={13} />}
-              </button>
-            </div>
-            <span className="text-xs text-muted">{t(config.api_key_configured || displayKey ? "credentials.localHint" : "credentials.missingKeyHint")}</span>
-            {config.api_key_configured && (
-              <IconButton
-                icon={KeyRound}
-                label={t(
-                  config.credential_update?.action === "clear"
-                    ? "credentials.clearPending"
-                    : "credentials.clear",
-                )}
-                onClick={() => onChange({ ...config, api_key: "", credential_update: { action: "clear" } })}
-                className="focus-ring min-h-8 justify-self-start text-xs text-error"
-              />
-            )}
-          </label>
+          </div>
 
           <label className="grid gap-1.5">
             <span className="text-xs font-medium text-muted">
@@ -194,17 +155,19 @@ export function LlmConfigSection() {
   const { t } = useTranslation();
   const { data: serverConfigs, isLoading, isError } = useLlmConfigsQuery();
   const saveMutation = useSaveLlmConfigsMutation();
-  const modeling = useQuery(designLlmSelectionQuery("modeling"));
-  const layout = useQuery(designLlmSelectionQuery("layout"));
 
   const [configs, setConfigs] = useState<LlmConfig[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showNewForm, setShowNewForm] = useState(false);
-  const [showKeys, setShowKeys] = useState<Set<string>>(new Set());
   const [saveError, setSaveError] = useState<string | null>(null);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (window.location.hash === "#llm-services") heading.current?.focus();
+  }, []);
 
   // Sync server configs to local state when loaded
   useEffect(() => {
@@ -222,7 +185,7 @@ export function LlmConfigSection() {
     try {
       setConfigs(updated);
       await saveMutation.mutateAsync(updated);
-      setConfigs(updated.map(c => ({ ...c, api_key: "", credential_update: undefined })));
+      setConfigs(updated.map(committedConfig));
       return true;
     } catch {
       setSaveError(t("settings.llm.saveError"));
@@ -245,7 +208,10 @@ export function LlmConfigSection() {
       ...configs.filter((config) => config.id !== newConfig.id),
       newConfig,
     ];
-    if (await doSave(updated)) setShowNewForm(false);
+    if (await doSave(updated)) {
+      setEditingId(newConfig.id);
+      setShowNewForm(false);
+    }
   }
 
   function handleEdit(id: string) {
@@ -254,21 +220,15 @@ export function LlmConfigSection() {
   }
 
   function handleCancelEdit() {
+    if (serverConfigs) setConfigs(serverConfigs);
     setEditingId(null);
-    setShowKeys(new Set());
   }
 
   async function handleSaveEdit(updatedConfig: LlmConfig) {
     const updated = configs.map((c) =>
       c.id === updatedConfig.id ? updatedConfig : c,
     );
-    if (!(await doSave(updated, true))) return;
-    setEditingId(null);
-    setShowKeys((prev) => {
-      const next = new Set(prev);
-      next.delete(updatedConfig.id);
-      return next;
-    });
+    await doSave(updated, true);
   }
 
   async function handleToggleEnable(id: string) {
@@ -294,7 +254,6 @@ export function LlmConfigSection() {
     );
     if (!(await doSave(updated))) return;
     setEditingId(null);
-    setShowKeys(new Set());
   }
 
   function handleDeleteRequest(id: string) {
@@ -317,7 +276,7 @@ export function LlmConfigSection() {
     try {
       setConfigs(updated);
       await saveMutation.mutateAsync(updated);
-      setConfigs(updated.map(c => ({ ...c, api_key: "", credential_update: undefined })));
+      setConfigs(updated.map(committedConfig));
       if (editingId === deleteTargetId) setEditingId(null);
       setDeleteTargetId(null);
     } catch {
@@ -341,18 +300,6 @@ export function LlmConfigSection() {
     handleDeleteRequest(id);
   }
 
-  function toggleShowKey(id: string) {
-    setShowKeys((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) {
-        next.delete(id);
-      } else {
-        next.add(id);
-      }
-      return next;
-    });
-  }
-
   function updateEditingConfig(patch: LlmConfig) {
     setConfigs((prev) => prev.map((c) => (c.id === patch.id ? patch : c)));
   }
@@ -374,7 +321,7 @@ export function LlmConfigSection() {
       className="pt-2"
     >
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <h3 className="text-base font-semibold leading-tight text-foreground">
+        <h3 ref={heading} tabIndex={-1} id="llm-services" className="text-base font-semibold leading-tight text-foreground">
           {t("settings.llm.servicesHeading")}
         </h3>
         <IconButton
@@ -442,11 +389,6 @@ export function LlmConfigSection() {
               const selected = config.id === selectedConfig?.id && !showNewForm;
               const statusId = `llm-service-status-${config.id}`;
               const nameId = `llm-service-name-${config.id}`;
-              const assigned = assignedRoleLabel(
-                modeling.data === config.id && serverConfigs?.find((c) => c.id === config.id)?.capability === "multimodal",
-                layout.data === config.id,
-              );
-
               return (
                 <div
                   key={config.id}
@@ -474,7 +416,6 @@ export function LlmConfigSection() {
                     <span className={config.enabled ? "text-success" : "text-muted"}>
                       {t(config.enabled ? "settings.llm.optimizerOn" : "settings.llm.optimizerOff")}
                     </span>
-                    {assigned && <span className="font-medium text-foreground">{t(assigned)}</span>}
                   </span>
                 </div>
               );
@@ -484,8 +425,6 @@ export function LlmConfigSection() {
           <section className="min-w-0">
             {showNewForm ? (
               <NewConfigForm
-                showKey={false}
-                onToggleShowKey={() => {}}
                 onSave={handleCreate}
                 onCancel={handleCancelNew}
               />
@@ -493,8 +432,6 @@ export function LlmConfigSection() {
               <div className="space-y-3">
                 <ConfigForm
                   config={selectedConfig}
-                  showKey={showKeys.has(selectedConfig.id)}
-                  onToggleShowKey={() => toggleShowKey(selectedConfig.id)}
                   onChange={updateEditingConfig}
                 />
 
@@ -568,7 +505,6 @@ export function LlmConfigSection() {
           </section>
         </div>
       </fieldset>
-      <DesignLlmSettings configs={serverConfigs ?? []} loading={isLoading || isError || saveMutation.isPending} />
       <ConfirmDialog
         open={deleteTargetId !== null}
         title={
@@ -594,8 +530,6 @@ export function LlmConfigSection() {
 // ── New config form (standalone, not attached to existing cards) ───────────────
 
 interface NewConfigFormProps {
-  showKey: boolean;
-  onToggleShowKey: () => void;
   onSave: (config: LlmConfig) => void;
   onCancel: () => void;
 }
@@ -603,7 +537,6 @@ interface NewConfigFormProps {
 function NewConfigForm({ onSave, onCancel }: NewConfigFormProps) {
   const { t } = useTranslation();
   const [config, setConfig] = useState<LlmConfig>(createDefaultLlmConfig());
-  const [showKey, setShowKey] = useState(false);
 
   const displayKey = config.api_key ?? "";
 
@@ -663,43 +596,12 @@ function NewConfigForm({ onSave, onCancel }: NewConfigFormProps) {
 
           <LlmModelField config={config} onChange={setConfig} />
 
-          <label className="grid gap-1.5">
-            <span className="text-xs font-medium text-muted">
-              {t("settings.llm.formApiKey")}
-            </span>
-            <div className="relative min-w-0">
-              <input
-                type={showKey ? "text" : "password"}
-                value={displayKey}
-                onChange={(e) =>
-                  setConfig({ ...config, api_key: e.target.value, credential_update: undefined })
-                }
-                onBlur={() => {
-                  if (showKey) setShowKey(false);
-                }}
-                placeholder={config.api_key_configured ? t("credentials.keepPlaceholder") : "sk-..."}
-                className="studio-input focus-ring h-9 w-full rounded-lg px-3 pr-9 text-sm placeholder:text-muted"
-              />
-              <button
-                type="button"
-                onClick={() => setShowKey(!showKey)}
-                title={
-                  showKey
-                    ? t("settings.llm.hideKey")
-                    : t("settings.llm.showKey")
-                }
-                aria-label={
-                  showKey
-                    ? t("settings.llm.hideKey")
-                    : t("settings.llm.showKey")
-                }
-                className="absolute right-0.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-[6px] text-muted transition-colors hover:bg-subtle hover:text-muted"
-              >
-                {showKey ? <EyeOff size={13} /> : <Eye size={13} />}
-              </button>
-            </div>
+          <div className="grid content-start gap-1.5">
+            <label htmlFor="new-llm-api-key" className="text-xs font-medium text-muted">{t("settings.llm.formApiKey")}</label>
+            <CredentialInput id="new-llm-api-key" llm draft={displayKey} placeholder="sk-..."
+              onChange={api_key => setConfig({ ...config, api_key })} />
             <span className="text-xs text-muted">{t("credentials.localHint")}</span>
-          </label>
+          </div>
 
           <label className="grid gap-1.5">
             <span className="text-xs font-medium text-muted">

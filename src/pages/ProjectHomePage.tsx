@@ -4,7 +4,7 @@ import { useCollectionPages } from "../features/collections/useCollectionPages";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
-import { Plus, MessageSquare, MoreHorizontal, Pin, RotateCcw } from "lucide-react";
+import { ChevronDown, Plus, MessageSquare, MoreHorizontal, Pin, RotateCcw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   archiveProject,
@@ -45,6 +45,7 @@ export default function ProjectHomePage() {
   const { projectId = "" } = useParams();
   const [project, setProject] = useState<Project | null>(null);
   const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [recentOpen, setRecentOpen] = useState(true);
   const [conversationsLoading, setConversationsLoading] = useState(true);
   const [conversationsError, setConversationsError] = useState(false);
   const conversationRequestId = useRef(0);
@@ -438,7 +439,15 @@ export default function ProjectHomePage() {
             />
           </div>
           <section aria-label={t("studio.project.recentConversations", { defaultValue: "Recent conversations" })} className="project-recent">
-            <h2 className="mb-3 text-sm font-semibold text-foreground">{t("studio.project.recentConversations", { defaultValue: "Recent conversations" })}</h2>
+            <h2 className="text-sm font-semibold text-foreground">
+              <button className="project-recent-toggle focus-ring" type="button" aria-expanded={recentOpen}
+                aria-controls="project-recent-items" onClick={() => setRecentOpen(open => !open)}>
+                <MessageSquare size={16} aria-hidden />
+                {t("studio.project.recentConversations", { defaultValue: "Recent conversations" })}
+                <ChevronDown size={15} aria-hidden />
+              </button>
+            </h2>
+            <div id="project-recent-items" hidden={!recentOpen}>
             {conversationsLoading ? (
               <div role="status" aria-label={t("studio.project.loadingConversations", { defaultValue: "Loading conversations…" })} className="grid grid-cols-3 gap-3">
                 {[0, 1, 2].map((key) => <div key={key} className="h-16 rounded-lg bg-subtle" />)}
@@ -489,6 +498,7 @@ export default function ProjectHomePage() {
                 ))}
               </div>
             )}
+            </div>
           </section>
         </div>
       </div>

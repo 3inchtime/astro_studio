@@ -12,6 +12,7 @@ import type { Folder, GenerationResult } from "../../types";
 const actionIcons = { favorite: FolderHeart, delete: Trash2, restore: ArchiveRestore, purge: Shredder };
 
 interface Props {
+  children?: React.ReactNode;
   scope?: "active" | "trash";
   rows: GenerationResult[];
   selectionMode?: boolean;
@@ -21,7 +22,7 @@ interface Props {
   onSucceeded: (ids: string[], kind: Action) => void;
 }
 
-export default function CollectionBatchActions({ rows, scope = "active", selectionMode = false, selectedIds, onSelectLoaded, onClear, onSucceeded }: Props) {
+export default function CollectionBatchActions({ rows, children, scope = "active", selectionMode = false, selectedIds, onSelectLoaded, onClear, onSucceeded }: Props) {
   const { t } = useTranslation();
   const [action, setAction] = useState<Action | null>(null);
   const [targets, setTargets] = useState<GenerationResult[]>([]);
@@ -97,6 +98,7 @@ export default function CollectionBatchActions({ rows, scope = "active", selecti
         label={t("studio.collection.selectVisible", { defaultValue: "Select all visible" })}
       />
       <span aria-live="polite" className="text-xs text-muted">{t("studio.collection.selectedCount", { count: selectedIds.size, defaultValue: "{{count}} generation record(s) selected" })}</span>
+      {children}
       {selectedIds.size > 0 && <>
         {scope === "active" && <ExportSelectionAction rows={rows} selectedIds={selectedIds} />}
         {available.map(kind => <IconButton

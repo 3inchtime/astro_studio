@@ -1,6 +1,7 @@
 import { IconButton } from "../common/IconButton";
 import { useInRouterContext, useNavigate } from "react-router-dom";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
+import { useInterfacePreferences } from "../../hooks/useInterfacePreferences";
 import { useEffect, useId, useRef, useState } from "react";
 import { Calendar, Download, RotateCcw, Trash2, Wand2, X, Folder, RefreshCw, SlidersHorizontal } from "lucide-react";
 import { useTranslation } from "react-i18next";
@@ -49,7 +50,7 @@ export default function GenerationDetailPanel({
 }: GenerationDetailPanelProps) {
   const { t } = useTranslation();
   const titleId = useId();
-  const reduceMotion = useReducedMotion();
+  const { reduceMotion } = useInterfacePreferences();
   const [docked, setDocked] = useState(
     () => window.matchMedia("(min-width: 1200px)").matches,
   );
@@ -121,7 +122,7 @@ export default function GenerationDetailPanel({
         initial={reduceMotion ? false : { x: 40, opacity: 0 }}
         animate={{ x: 0, opacity: 1 }}
         exit={reduceMotion ? { opacity: 1 } : { x: 40, opacity: 0 }}
-        transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+        transition={{ duration: reduceMotion ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }}
         className={`proof-detail studio-panel-strong h-full w-[340px] max-w-full shrink-0 overflow-y-auto border-y-0 border-r-0 ${docked ? "relative" : "fixed inset-y-0 right-0 z-50 shadow-2xl"}`}
       >
         <div className="p-5">
@@ -152,15 +153,16 @@ export default function GenerationDetailPanel({
               <motion.div
                 initial={false}
                 animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                transition={{ duration: reduceMotion ? 0 : 0.18, ease: [0.22, 1, 0.36, 1] }}
                 className="proof-detail-preview mb-3 overflow-hidden"
               >
                 {onPreview ? (
                   <button
                     type="button"
-                    onClick={(event) =>
-                      onPreview(selectedIndex, capturePreviewSource(event.currentTarget, image.id))
-                    }
+                    onClick={(event) => {
+                      event.currentTarget.focus({ preventScroll: true });
+                      onPreview(selectedIndex, capturePreviewSource(event.currentTarget, image.id));
+                    }}
                     aria-label={`${t("lightbox.preview")} ${result.generation.prompt}`}
                     title={`${t("lightbox.preview")} ${result.generation.prompt}`}
                     className="focus-ring block w-full cursor-zoom-in text-left"

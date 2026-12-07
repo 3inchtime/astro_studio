@@ -6,8 +6,12 @@ import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
 import { ROUTES } from "../../app/routes/contracts";
 import type { GenerationMode } from "../../features/generation/useGenerationMode";
+import { useResizable } from "../../hooks/useResizable";
 import { useDialogFocus } from "../../hooks/useDialogFocus";
 import { useLayoutContext } from "../layout/AppLayout";
+
+const inspector = { min: 240, default: 272, max: 400, direction: -1 as const };
+const panelSizes = [inspector];
 
 /** A stable portal host keeps parameter drafts mounted through responsive changes. */
 export default function GenerationWorkbench({
@@ -32,6 +36,7 @@ export default function GenerationWorkbench({
     toggleContextSidebar,
     contextSidebarCollapsed,
   } = useLayoutContext();
+  const { widths: [width], setPanelWidth, onHandleDown } = useResizable(panelSizes, "astro-generation-panel-width");
   const [localDrawer, setLocalDrawer] = useState(false);
   const [docked, setDocked] = useState(
     () => window.matchMedia("(min-width: 1200px)").matches,
@@ -100,11 +105,11 @@ export default function GenerationWorkbench({
               className="studio-control-subtle focus-ring grid size-9 shrink-0 place-items-center rounded-full"
             ><ArrowUpLeft size={16} aria-hidden="true" /></Link>}
             <div className="generation-title-group">
-              <span className="generation-title-kicker" aria-hidden={!projectId}>{projectId ? t("studio.conversations") : "Astro Studio"}</span>
+              {projectId && <span className="generation-title-kicker">{t("studio.conversations")}</span>}
               <h1 className="generation-title">{t("nav.generate")}</h1>
             </div>
             {onModeChange && (
-              <div role="group" aria-label={t("nodes.modeLabel")} className="generation-modes">
+              <div role="group" aria-label={t("nodes.modeLabel")} className="generation-modes" data-second={mode === "nodes"}>
                 {(["traditional", "nodes"] as const).map((value) => {
                   const active = mode === value;
                   const Icon = value === "nodes" ? Waypoints : Images;
@@ -157,9 +162,21 @@ export default function GenerationWorkbench({
           onClick={close}
         />
       )}
+      {mode === "traditional" && docked && (
+        <div className="proof-inspector-divider focus-ring" role="separator" tabIndex={0}
+          aria-label={t("generate.parametersLabel")} aria-controls="generation-parameters" aria-orientation="vertical"
+          aria-valuemin={inspector.min} aria-valuemax={inspector.max} aria-valuenow={width}
+          onMouseDown={onHandleDown(0)} onKeyDown={event => {
+            const next: Record<string, number> = { ArrowLeft: width + 16, ArrowRight: width - 16, Home: inspector.min, End: inspector.max };
+            if (!(event.key in next)) return;
+            event.preventDefault();
+            setPanelWidth(0, next[event.key]);
+          }} />
+      )}
       {mode === "traditional" && <aside
         ref={panelRef}
         id="generation-parameters"
+        style={{ width: docked ? width : undefined }}
         role={open ? "dialog" : "complementary"}
         aria-modal={open || undefined}
         aria-label={t("generate.parametersLabel")}

@@ -1,9 +1,10 @@
-import { Image as ImageIcon, PencilLine } from "lucide-react";
+import { ArrowUpRight, PencilLine } from "lucide-react";
 import { AnimatePresence } from "framer-motion";
 
 import type { CSSProperties } from "react";
 import { getImageModelCatalogEntry } from "../../lib/modelCatalog";
-import type { ImageModel, ImageOutputFormat, ImageSize } from "../../types";
+import { toAssetUrl } from "../../lib/api";
+import type { EditSourceImage, ImageModel, ImageOutputFormat, ImageSize } from "../../types";
 import "./proofing.css";
 import { useTranslation } from "react-i18next";
 import type { Message, MessageImage, PromptAgentMessage } from "../../types";
@@ -13,6 +14,7 @@ interface GenerationFeedProps {
   messages: Message[];
   output: { model: ImageModel; size: ImageSize; aspectRatio?: string; format: ImageOutputFormat; count: number };
   onFocusPrompt: () => void;
+  source?: EditSourceImage;
   chatViewportHeight: number;
   isPromptFavorited: (message: Message) => boolean;
   onImageClick: (images: MessageImage[], index: number) => void;
@@ -48,6 +50,7 @@ function groupTurns(messages: Message[]) {
 export default function GenerationFeed({
   messages,
   output,
+  source,
   onFocusPrompt,
   chatViewportHeight,
   isPromptFavorited,
@@ -84,7 +87,7 @@ export default function GenerationFeed({
     : agentMessages;
 
   if (messages.length === 0 && visibleAgentMessages.length === 0) {
-    return <EmptyState output={output} onFocusPrompt={onFocusPrompt} />;
+    return <EmptyState output={output} source={source} onFocusPrompt={onFocusPrompt} />;
   }
 
   return (
@@ -129,7 +132,7 @@ export default function GenerationFeed({
   );
 }
 
-function EmptyState({ output, onFocusPrompt }: Pick<GenerationFeedProps, "output" | "onFocusPrompt">) {
+function EmptyState({ output, source, onFocusPrompt }: Pick<GenerationFeedProps, "output" | "source" | "onFocusPrompt">) {
   const { t } = useTranslation();
   const model = getImageModelCatalogEntry(output.model);
   const shape = model.parameterCapabilities.aspectRatios
@@ -143,19 +146,19 @@ function EmptyState({ output, onFocusPrompt }: Pick<GenerationFeedProps, "output
     <div className="proof-start">
       <div className="proof-start-layout">
         <div className="proof-start-copy">
-          <h2>{t("generate.emptyTitle")}</h2>
-          <p>{t("generate.emptySubtitle")}</p>
+          <h2>{t(source ? "generationDesign.editTitle" : "generate.emptyTitle")}</h2>
           <button type="button" className="focus-ring proof-start-prompt" onClick={onFocusPrompt}>
-            <PencilLine size={16} aria-hidden />
+            <PencilLine size={15} aria-hidden />
             {t("studio.writePrompt", { defaultValue: "Write a prompt" })}
+            <ArrowUpRight size={14} aria-hidden />
           </button>
         </div>
         <figure className="proof-format">
           <div className="proof-format-window">
-            <div key={shape} className="proof-format-plate" aria-hidden="true" style={{
-              "--plate-ratio": ratio,
-            } as CSSProperties}>
-              <ImageIcon size={32} strokeWidth={1.35} />
+            <div className="proof-format-plate" style={{ "--plate-ratio": ratio } as CSSProperties}>
+              {source
+                ? <img src={toAssetUrl(source.path)} alt={source.label} />
+                : <div className="proof-chrome-object" aria-hidden><i /><i /><i /></div>}
             </div>
           </div>
           <figcaption>
@@ -163,7 +166,6 @@ function EmptyState({ output, onFocusPrompt }: Pick<GenerationFeedProps, "output
             <span>{shapeLabel}<span className="proof-format-spec">{output.format.toUpperCase()} × {output.count}</span></span>
           </figcaption>
         </figure>
-
       </div>
     </div>
   );

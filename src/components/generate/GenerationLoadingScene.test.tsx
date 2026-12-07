@@ -2,29 +2,19 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import GenerationLoadingScene from "./GenerationLoadingScene";
 
-const translations: Record<string, string> = {
-  "studio.generationWaiting": "Waiting for image provider",
-  "studio.generationWaitingHint":
-    "Your request is processing. Images will appear when ready.",
-};
-
 vi.mock("react-i18next", () => ({
-  useTranslation: () => ({
-    t: (key: string) => translations[key] ?? key,
-  }),
+  useTranslation: () => ({ t: (key: string) => key }),
 }));
 
 describe("GenerationLoadingScene", () => {
-  it("renders localized loading copy and status role", () => {
-    render(<GenerationLoadingScene />);
-
-    expect(screen.getByRole("status")).toBeTruthy();
-    expect(screen.getByText("Waiting for image provider")).toBeTruthy();
-    expect(
-      screen.getByText(
-        "Your request is processing. Images will appear when ready.",
-      ),
-    ).toBeTruthy();
-    expect(document.querySelector(".generation-loading-progress")).toBeNull();
+  it("keeps live previews in the same slot as the queue while announcing committed stages", () => {
+    const { rerender } = render(<GenerationLoadingScene stage="queued" />);
+    const slot = screen.getByRole("status").parentElement;
+    expect(screen.getByRole("status")).toHaveTextContent("generationDesign.queued");
+    rerender(<GenerationLoadingScene stage="local_processing" preview="data:image/png;base64,image" />);
+    expect(screen.getByRole("status")).toHaveTextContent("generationDesign.local_processing");
+    expect(screen.getByRole("img")).toHaveAttribute("src", "data:image/png;base64,image");
+    expect(screen.getByRole("img").parentElement).toBe(slot);
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
   });
 });

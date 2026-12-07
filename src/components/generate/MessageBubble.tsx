@@ -1,7 +1,7 @@
 import { ScanEye, ChevronDown, ChevronUp, ImagePlay, MessageSquareMore, Pencil, RefreshCw, RotateCcw, SlidersHorizontal, Sparkles, Star } from "lucide-react";
 import { IconButton } from "../common/IconButton";
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 
 import { formatLocalDateTime } from "../../lib/utils";
 import { toAssetUrl } from "../../lib/api";
@@ -55,6 +55,9 @@ export default function MessageBubble({
     chatViewportHeight && chatViewportHeight > 0
       ? `${Math.round(chatViewportHeight * 0.8)}px`
       : undefined;
+  const previewHeight = chatViewportHeight
+    ? Math.max(160, Math.min(520, chatViewportHeight - 96))
+    : undefined;
   const hasSourceImages = Boolean(message?.sourceImages?.length);
 
   if (agentMessage) {
@@ -265,25 +268,19 @@ export default function MessageBubble({
       className="flex items-start justify-start gap-3"
     >
       <div className="min-w-0 w-full">
-        <AnimatePresence initial={false}>
           {message.status === "processing" && (
             <motion.div
               key="loading"
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
               transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
               className="overflow-hidden rounded-xl "
             >
-              {message.partialPreview ? (
-                <img
-                  src={message.partialPreview}
-                  alt={t("generate.advanced.partialImages")}
-                  className="max-h-[420px] w-full object-contain"
-                />
-              ) : (
-                <GenerationLoadingScene />
-              )}
+              <GenerationLoadingScene
+                stage={message.jobStage}
+                preview={message.partialPreview}
+                height={previewHeight}
+              />
               {message.activeJobId &&
                 <CancelGenerationButton jobId={message.activeJobId} />}
             </motion.div>
@@ -300,11 +297,7 @@ export default function MessageBubble({
                 className="flex w-full max-w-full justify-center bg-canvas"
               >
                 <ImageGrid
-                  maxImageHeight={
-                    chatViewportHeight
-                      ? Math.max(160, Math.min(520, chatViewportHeight - 96))
-                      : undefined
-                  }
+                  maxImageHeight={previewHeight}
                   images={message.images.map((image) => ({
                     path: image.path,
                     thumbnail: image.thumbnailPath,
@@ -364,7 +357,6 @@ export default function MessageBubble({
               )}
             </div>
           )}
-        </AnimatePresence>
         {message.generationId &&
           message.status !== "processing" &&
           onReuseRecipe && (

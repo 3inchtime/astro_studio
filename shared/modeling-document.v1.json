@@ -1,0 +1,31 @@
+{
+  "version": 2,
+  "viewport": { "x": 0, "y": 0, "scale": 1 },
+  "frame": { "x": 0, "y": 0, "width": 1024, "height": 1024, "aspect": "1:1" },
+  "layers": [{
+    "id": "model-layer", "name": "3D", "visible": true, "locked": false,
+    "objects": [{
+      "type": "rectangle", "id": "model-render", "x": 0, "y": 0,
+      "width": 1024, "height": 1024, "rotation": 0, "opacity": 1,
+      "color": "transparent", "size": 0, "fill": "transparent"
+    }]
+  }],
+  "promo": {
+    "schemaVersion": 1,
+    "model": {
+      "references": [], "features": [], "revisions": [], "cameras": [],
+      "draft": {
+        "upAxis": "Y", "heading": 0, "scale": 1, "grounded": true, "unit": "relative",
+        "parts": [{
+          "id": "initial-box", "name": "01", "kind": "box", "dimensions": [1,1,1],
+          "position": [0,0.5,0], "rotation": [0,0,0], "repeat": 1, "step": [1,0,0],
+          "color": "#d8cec0", "profile": [[0,0],[1,0],[1,0.65],[0.7,1],[0,1]],
+          "evidence": { "kind": "inferred" }, "parameterEvidence": {}
+        }]
+      }
+    },
+    "layout": { "roles": { "model-render": "hero" }, "lockedIds": [], "groups": [] },
+    "variants": [{ "id": "model-view", "label": "01", "slotId": "model-render" }],
+    "activeVariantId": "model-view"
+  }
+}

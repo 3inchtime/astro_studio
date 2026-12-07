@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  MAIN_NAV_ROUTES,
   isGenerateRoute,
   isProjectsRoute,
   isProjectChatRoute,
@@ -13,6 +14,12 @@ import {
 } from "./contracts";
 
 describe("routes/contracts", () => {
+  it("opens modeling directly from the creation rail without a conversation sidebar", () => {
+    expect(MAIN_NAV_ROUTES.map(item => item.to)).toContain("/modeling");
+    expect(getRouteContext("/modeling?document=existing").kind).toBe("modeling");
+    expect(isHideSidebarRoute("/modeling")).toBe(true);
+  });
+
   it("classifies static routes", () => {
     const generateContext = getRouteContext("/generate");
     expect(generateContext).toEqual({

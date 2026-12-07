@@ -9,6 +9,7 @@ import {
   routeAliases,
 } from "./routes/contracts";
 
+const ModelingPage = lazy(() => import("../pages/ModelingPage"));
 const CanvasPage = lazy(() => import("../pages/CanvasPage"));
 const FavoritesPage = lazy(() => import("../pages/FavoritesPage"));
 const GeneratePage = lazy(() => import("../pages/GeneratePage"));
@@ -43,6 +44,7 @@ function withRouteFallback(page: ReactElement) {
 const routeNodeMap: Record<RoutableCategory, ReactElement> = {
   generate: withRouteFallback(<GeneratePage />),
   extract: withRouteFallback(<PromptExtractPage />),
+  modeling: withRouteFallback(<ModelingPage />),
   canvas: withRouteFallback(<CanvasPage />),
   projects: withRouteFallback(<ProjectsPage />),
   chat: withRouteFallback(<ProjectChatPage />),
@@ -60,6 +62,7 @@ const routeDefinitions: Array<{
 }> = [
   { kind: "generate", path: ROUTES.generate, key: "generate" },
   { kind: "extract", path: ROUTES.extract, key: "extract" },
+  { kind: "modeling", path: ROUTES.modeling, key: "modeling" },
   { kind: "canvas", path: ROUTES.canvas, key: "canvas" },
   { kind: "projects", path: ROUTES.projects, key: "projects" },
   { kind: "projectHome", path: ROUTE_PATHS.projectHome, key: "project-home" },

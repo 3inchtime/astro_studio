@@ -6,4 +6,4 @@ The primary audience is a creator repeatedly generating, inspecting, refining an
 
 The implementation uses Tauri IPC, React 19, Tailwind 4, React Query, Zustand and Konva. It supports eight interface languages, with day and night appearance modes. This UI refresh preserves native window chrome, IPC contracts, data formats, existing routes and user data. There is no new backend, unified Studio data migration, account system or publishing workflow.
 
-The workspace uses an adaptive navigation rail and image-led work surfaces. Warm neutral panels frame the artwork, with persimmon accents for focus and selection in day and night modes.
+Frontend work follows the approved [Astro Studio design standard](DESIGN.md). An icon-only rail and neutral surfaces frame the artwork. The default lemon-lime accent and five alternative accents work independently of light, dark and system appearance.

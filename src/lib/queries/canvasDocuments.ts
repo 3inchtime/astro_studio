@@ -2,10 +2,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as api from "../api";
 import type { CanvasDocumentContent } from "../../types";
 
-export function useCanvasDocumentsQuery(projectId?: string | null) {
+export function useCanvasDocumentsQuery(projectId?: string | null, modelingOnly = false) {
   return useQuery({
-    queryKey: ["canvas-documents", projectId],
-    queryFn: () => api.listCanvasDocuments(projectId),
+    queryKey: modelingOnly ? ["canvas-documents", projectId, "modeling"] : ["canvas-documents", projectId],
+    queryFn: () => modelingOnly ? api.listCanvasDocuments(projectId, true) : api.listCanvasDocuments(projectId),
   });
 }
 

@@ -21,9 +21,15 @@ pub(crate) fn create_canvas_document(
     db: State<'_, Database>,
     project_id: Option<String>,
     name: Option<String>,
+    modeling: Option<bool>,
 ) -> Result<CanvasDocument, AppError> {
     let _library_operation = crate::storage::write_operation::<AppError>()?;
-    documents::create(
+    let create = if modeling.unwrap_or(false) {
+        documents::create_model
+    } else {
+        documents::create
+    };
+    create(
         &db,
         &asset_root(&app)?,
         project_id.as_deref(),
@@ -53,8 +59,12 @@ pub(crate) fn duplicate_design_document(
 pub(crate) fn list_canvas_documents(
     db: State<'_, Database>,
     project_id: Option<String>,
+    modeling_only: Option<bool>,
 ) -> Result<Vec<CanvasDocument>, AppError> {
     let _library_operation = crate::storage::write_operation::<AppError>()?;
+    if modeling_only.unwrap_or(false) {
+        return documents::list_models(&db, project_id.as_deref());
+    }
     documents::list(&db, project_id.as_deref())
 }
 

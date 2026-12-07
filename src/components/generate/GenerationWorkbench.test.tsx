@@ -49,6 +49,17 @@ function Example() {
   );
 }
 describe("GenerationWorkbench", () => {
+  it("resizes the docked inspector with the keyboard and keeps its width after reopening", () => {
+    localStorage.clear();
+    wide = true;
+    const view = render(<Example />);
+    const divider = screen.getByRole("separator");
+    fireEvent.keyDown(divider, { key: "ArrowLeft" });
+    expect(divider).toHaveAttribute("aria-valuenow", "288");
+    view.unmount();
+    render(<Example />);
+    expect(screen.getByRole("complementary")).toHaveStyle({ width: "288px" });
+  });
   it("opens a focused parameter drawer and returns focus when Escape closes it", () => {
     render(<Example />);
     const trigger = screen.getByRole("button", {

@@ -5,6 +5,7 @@ import {
   Color,
   Curve,
   CylinderGeometry,
+  DoubleSide,
   ExtrudeGeometry,
   Group,
   LatheGeometry,
@@ -29,6 +30,12 @@ import {
   type ModelDraft,
   type ModelPart,
 } from "./types";
+import {surfaceGeometry} from "./freeform";
+import {sailVault} from "./sailVault";
+import {courtyardGeometry} from "./courtyardGeometry";
+import { pyramidGeometry } from "./pyramidGeometry";
+import { loftGeometry } from "./loftGeometry";
+import { surfaceHullGeometry } from "./surfaceHullGeometry";
 import { hullGeometry } from "./silhouette";
 // Give each bend the same sampling budget even when it follows a very long straight rail.
 class TubeCenterline extends Curve<Vector3> {
@@ -91,9 +98,17 @@ function tubeGeometry(
 function primitive(part: ModelPart): BufferGeometry {
   let geometry: BufferGeometry;
   switch (part.kind) {
+    case "surface": return surfaceGeometry(part.surface!,part.dimensions);
+    case "sailVault":
+    case "courtyard": throw new Error("invalidPart"); // Built as a multi-material assembly below.
+    case "pyramid": return pyramidGeometry(part.dimensions,false);
+    case "loft":
+      return loftGeometry(part.loft!, part.dimensions);
     case "tube":
       return tubeGeometry(part.tube!, part.dimensions);
     case "hull":
+      if (part.hull?.surfaceVersion === 1)
+        return surfaceHullGeometry(part.hull, part.dimensions);
       geometry = hullGeometry(part.hull!);
       break;
     case "box":
@@ -153,17 +168,30 @@ export function buildGeometry(parts: ModelPart[]) {
     group.rotation.set(
       ...(part.rotation.map(MathUtils.degToRad) as [number, number, number]),
     );
+    if(part.kind==="courtyard" || part.kind==="sailVault"){
+      const assembly=part.kind==="sailVault"?sailVault(part):courtyardGeometry(part);
+      for(let i=0;i<part.repeat;i++){const copy=i===0?assembly:assembly.clone();copy.position.fromArray(part.step).multiplyScalar(i);group.add(copy);}
+      (part.parentId ? groups.get(part.parentId)! : root).add(group);
+      continue;
+    }
     const geometry = primitive(part);
     const material = new MeshStandardMaterial({
       color: new Color(part.color),
+      opacity: part.opacity ?? 1,
+      transparent: (part.opacity ?? 1) < 1,
+      ...(part.kind === "pyramid" || part.kind === "surface" ? { side: DoubleSide } : {}),
+      vertexColors: geometry.hasAttribute("color"),
       roughness: part.roughness ?? DEFAULT_PART_FINISH.roughness,
       metalness: part.metalness ?? DEFAULT_PART_FINISH.metalness,
     });
+    const framing = part.kind === "pyramid" ? new Mesh(pyramidGeometry(part.dimensions,true),
+      new MeshStandardMaterial({color:0x636c70, metalness:0.55, roughness:0.45, side:DoubleSide})) : undefined;
     for (let i = 0; i < part.repeat; i++) {
       const mesh = new Mesh(geometry, material);
       mesh.userData.partId = part.id;
       mesh.position.fromArray(part.step).multiplyScalar(i);
       group.add(mesh);
+      if (framing) { const bars = framing.clone(); bars.userData.partId = part.id; bars.position.copy(mesh.position); group.add(bars); }
     }
     (part.parentId ? groups.get(part.parentId)! : root).add(group);
   }
@@ -178,7 +206,8 @@ export function orientedModel(object: Object3D, draft: ModelDraft) {
   root.rotation.y = MathUtils.degToRad(draft.heading);
   root.scale.setScalar(draft.scale);
   root.updateMatrixWorld(true);
-  const box = new Box3().setFromObject(root);
+  // Rotating a local bounding box can put an empty corner below every mesh vertex.
+  const box = new Box3().setFromObject(root, draft.grounded && !draft.source);
   if (box.isEmpty()) throw new Error("emptyModel");
   return { object: root, groundOffset: draft.grounded ? -box.min.y : 0 };
 }

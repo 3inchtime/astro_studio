@@ -5,6 +5,7 @@ export function useCollectionSelection(ids: string[]) {
   const selectedIds = new Set(ids.filter((id) => stored.has(id)));
   return {
     selectedIds,
+    replace: (next: Set<string>) => setStored(new Set(ids.filter(id => next.has(id)))),
     selectLoaded: () => setStored(new Set(ids)),
     toggle: (id: string) => setStored((current) => {
       const next = new Set(current);

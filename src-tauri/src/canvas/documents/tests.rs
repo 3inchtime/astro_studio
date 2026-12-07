@@ -2,6 +2,31 @@ use super::*;
 use crate::canvas::test_support::*;
 
 #[test]
+fn standalone_model_document_opens_with_a_valid_render_slot() {
+    let (db, db_path) = temp_test_db("standalone-model");
+    let root = db_path.with_extension("assets");
+    let model = create_model(&db, &root, None, Some("3D 1")).unwrap();
+    create(&db, &root, None, Some("Untitled Canvas")).unwrap();
+    assert_eq!(
+        list_models(&db, None)
+            .unwrap()
+            .iter()
+            .map(|doc| &doc.id)
+            .collect::<Vec<_>>(),
+        vec![&model.id]
+    );
+    let loaded = load(&db, &root, &model.id).unwrap();
+    super::super::promo::validate(&loaded.content).unwrap();
+    let promo = loaded.content.promo.as_ref().unwrap();
+    assert_eq!(promo["variants"][0]["slotId"], "model-render");
+    assert_eq!(promo["activeVariantId"], promo["variants"][0]["id"]);
+    assert_eq!(model.revision, 0);
+    fs::remove_dir_all(root).unwrap();
+    drop(db);
+    remove_temp_test_db(db_path);
+}
+
+#[test]
 fn canvas_revision_schema_starts_at_zero_and_tracks_managed_assets() {
     let (db, path, document) = status_fixture();
     let conn = db.conn.lock().unwrap();

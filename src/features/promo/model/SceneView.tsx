@@ -295,6 +295,10 @@ export const SceneView = forwardRef<SceneApi, Props>(
         e.root.remove(item);
         disposeObject(item);
       }
+      if (!props.draft.source && !props.draft.parts.length) {
+        draw(e);
+        return;
+      }
       const build = async () => {
         const object = props.draft.source
           ? await loadGlb(props.draft.source)
@@ -447,10 +451,10 @@ export const SceneView = forwardRef<SceneApi, Props>(
       lightSettings(e, props.light);
       e.renderer.setClearColor(
         props.saved?.background ?? "#e5e3df",
-        props.review ? 0 : 1,
+        props.review || (!props.draft.parts.length && !props.draft.source) ? 0 : 1,
       );
       draw(e);
-    }, [width, height, props.light, props.review, props.saved, version]);
+    }, [width, height, props.light, props.review, props.saved, props.draft, version]);
     useImperativeHandle(
       ref,
       () => ({

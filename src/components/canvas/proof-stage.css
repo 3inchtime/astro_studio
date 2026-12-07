@@ -1,10 +1,9 @@
-/* Hallmark · full redesign · shape: app screen · canvas · floating tools and document index · v2.0.0 */
 /* Artwork has its own unobstructed stage. Document and inspector controls sit on separate surfaces. */
 :root {
   --canvas-proof-paper: #f8f7f4;
   --canvas-proof-ink: #111111;
   --editor-matte: color-mix(in srgb, var(--color-canvas) 94%, var(--color-muted));
-  --editor-registration: var(--color-accent);
+  --editor-registration: var(--color-signal);
   --editor-grid: color-mix(in srgb, var(--color-muted) 23%, transparent);
   --editor-space: clamp(6px, .8vw, 12px);
   --editor-radius: 16px;
@@ -140,29 +139,55 @@
 
 .canvas-document-bar [aria-expanded="true"] { background: var(--color-surface); color: var(--color-foreground); }
 .canvas-layout > [data-layout="docked"][hidden] { display: none; }
-.canvas-layout[data-inspector-folded] { grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 1440px) {
-  .canvas-layout[data-documents-folded] { grid-template-columns: minmax(0, 1fr) 300px; }
-  .canvas-layout[data-inspector-folded] { grid-template-columns: 220px minmax(0, 1fr); }
-  .canvas-layout[data-documents-folded][data-inspector-folded] { grid-template-columns: minmax(0, 1fr); }
-}
 .canvas-tool-rail button:active:not(:disabled),
 .canvas-viewbar button:active:not(:disabled),
 .canvas-inspector-tab:active {
   box-shadow: var(--shadow-inset);
 }
 
-/* Keep the canvas itself neutral and unaffected by control styling. */
-.canvas-document-bar { background:var(--color-surface); border-block-end:1px solid var(--color-border-subtle); min-height:56px; }
-.canvas-document-name { font-size:clamp(16px,1.45vw,21px); font-weight:620; }
-.canvas-document-identity > svg { border-radius:50%; padding:7px; color:var(--color-foreground); background:var(--color-surface-muted); }
-.canvas-tool-rail button,.canvas-viewbar button { border-radius:50%; min-block-size:36px; }
-.canvas-tool-rail button[aria-pressed="true"] { background:radial-gradient(circle 14px at center,var(--color-signal) 13.7px,transparent 14px); color:var(--studio-on-signal); }
-.canvas-tool-rail button > svg,.canvas-viewbar button > svg { width:16px; height:16px; }
-.canvas-studio #canvas-inspector [role="tablist"] { border:1px solid var(--color-border); border-radius:999px; background:var(--color-surface); gap:3px; padding:3px; }
-.canvas-studio #canvas-inspector .canvas-inspector-tab { border-radius:999px; min-height:36px; padding-block:4px; }
-.canvas-studio #canvas-inspector .canvas-inspector-tab[aria-selected="true"] { color:var(--studio-on-signal); background:var(--color-signal); box-shadow:none; }
-.canvas-studio #canvas-inspector .canvas-inspector-tab[aria-selected="true"] svg { color:inherit; }
-.canvas-frame-record > div { border-radius:10px; }
-
-.canvas-tool-rail { width: 48px; } .canvas-tool-rail button { min-inline-size:36px; } .canvas-live-stage { inset-inline-start:58px; }
+/* Dock edges retain the full hit target inside each panel. */
+.canvas-layout > [data-layout="docked"] { position: relative; width: auto; }
+.canvas-dock-handle {
+  position: absolute; z-index: 2; top: 0; bottom: 0; width: 9px;
+  cursor: col-resize; touch-action: none;
+}
+#canvas-documents > .canvas-dock-handle { right: 0; }
+#canvas-inspector > .canvas-dock-handle { left: 0; }
+.canvas-dock-handle::after {
+  content: ""; position: absolute; top: calc(50% - 18px); left: 3px;
+  height: 36px; width: 3px; border-radius: 4px; background: var(--color-border);
+}
+.canvas-dock-handle:is(:hover, :focus-visible)::after { background: var(--color-primary); }
+.canvas-dock-handle:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+.canvas-document-bar { background: var(--color-surface); border-bottom: 1px solid var(--color-border); }
+.canvas-document-name { font-family: var(--font-display); font-style: italic; font-weight: 700; }
+.canvas-document-identity > svg { background: transparent; color: var(--color-muted); }
+.canvas-document-identity > span { font-family: var(--font-mono); }
+.canvas-layout { padding-block-start: var(--editor-space); }
+.canvas-tool-rail { width: 48px; }
+.canvas-live-stage { inset-inline-start: 58px; }
+.canvas-tool-rail button, .canvas-viewbar button { min-height: 36px; }
+.canvas-tool-rail button { min-width: 36px; }
+.canvas-tool-rail button[aria-pressed="true"], .canvas-inspector-tab[aria-selected="true"] {
+  color: var(--color-on-signal); background: var(--color-signal); box-shadow: none;
+}
+.canvas-inspector-tab[aria-selected="true"] svg { color: inherit; }
+.canvas-empty-proof { text-align: center; box-shadow: var(--shadow-float); }
+.canvas-empty-proof > div:last-child { justify-content: center; }
+.canvas-empty-art {
+  position: relative; isolation: isolate; display: grid; place-items: center;
+  width: 86px; height: 66px; margin: 0 auto 18px; color: var(--color-foreground);
+}
+.canvas-empty-art::before, .canvas-empty-art::after {
+  content: ""; position: absolute; z-index: -1; inset: 5px 10px;
+  border: 1px solid var(--color-control-border); border-radius: 7px;
+}
+.canvas-empty-art::before { transform: translate(-6px,-2px) rotate(-10deg); background: var(--color-subtle); }
+.canvas-empty-art::after { background: linear-gradient(138deg, var(--color-surface) 4%, var(--color-border) 45%, var(--color-surface) 70%); }
+.canvas-pasteboard { background-size: 20px 20px; }
+.canvas-document-tile:has([aria-current]) { box-shadow: inset 3px 0 var(--color-signal); }
+@media (max-width: 600px) {
+  .canvas-layout { padding: 0; }
+  .canvas-document-identity > svg { display: none; }
+  .canvas-empty-proof { padding: 18px 15px; }
+}

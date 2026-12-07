@@ -87,8 +87,10 @@ describe("generationsToMessages", () => {
     ];
     const rows = [generationResult("g1", "running"), generationResult("g2", "running")];
     rows[0].active_job_id = "job-1";
+    rows[0].active_job_stage = "retry_backoff";
     const refreshed = generationsToMessages(rows, current);
     expect(refreshed[1].activeJobId).toBe("job-1");
+    expect(refreshed[1].jobStage).toBe("retry_backoff");
     expect(refreshed[3].activeJobId).toBeUndefined();
     expect(refreshed[1].partialPreview).toBe(current[0].partialPreview);
     expect(refreshed[3].partialPreview).toBeUndefined();

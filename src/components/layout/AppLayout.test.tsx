@@ -188,6 +188,30 @@ describe("AppLayout", () => {
     expect(screen.getByRole("link", { name: "Settings" })).toHaveAttribute("title", "Settings");
   });
 
+  it("opens the command palette from the keyboard and navigates to a filtered destination", () => {
+    render(
+      <MemoryRouter initialEntries={[ROUTES.generate]}>
+        <Routes>
+          <Route element={<AppLayout />}>
+            <Route path={ROUTES.generate} element={<div>generate</div>} />
+            <Route path={ROUTES.gallery} element={<h1>Gallery workspace</h1>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+    const trigger = screen.getByRole("button", { name: "interface.commands" });
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: "k", metaKey: true });
+    const input = screen.getByRole("combobox");
+    expect(input).toHaveFocus();
+    fireEvent.change(input, { target: { value: "gall" } });
+    expect(screen.getByRole("option", { selected: true })).toHaveTextContent("Gallery");
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(screen.getByRole("heading", { name: "Gallery workspace" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
+
   it("uses the white preset as the default theme when nothing is stored", async () => {
     localStorage.clear();
 

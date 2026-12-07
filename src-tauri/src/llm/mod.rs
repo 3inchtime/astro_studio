@@ -2,10 +2,12 @@ pub mod anthropic;
 pub(crate) mod config;
 pub(crate) mod design;
 pub(crate) mod discovery;
+pub(crate) mod effort;
 pub(crate) mod images;
 pub mod openai;
 pub(crate) mod promo;
 pub(crate) mod prompts;
+pub(crate) mod stream;
 
 use crate::error::AppError;
 use crate::models::LlmConfig;
@@ -66,7 +68,25 @@ pub struct ImageData {
 
 #[async_trait]
 pub trait LlmClient: Send + Sync {
+    fn set_effort(&mut self, _effort: effort::Effort) {}
+
     async fn chat(&self, system_prompt: &str, user_message: &str) -> Result<String, AppError>;
+
+    async fn chat_with_output(
+        &self,
+        system: &str,
+        message: &str,
+        images: &[ImageData],
+        emit: stream::Output<'_>,
+    ) -> Result<String, AppError> {
+        let answer = if images.is_empty() {
+            self.chat(system, message).await?
+        } else {
+            self.chat_with_images(system, message, images).await?
+        };
+        emit(&answer);
+        Ok(answer)
+    }
 
     async fn chat_with_images(
         &self,

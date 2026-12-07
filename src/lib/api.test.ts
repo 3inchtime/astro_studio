@@ -638,6 +638,18 @@ describe("api project and conversation commands", () => {
     });
   });
 
+  it("lists existing designs alongside independent models, separately from plain canvases", async () => {
+    Object.defineProperty(window, "__TAURI_INTERNALS__", { configurable: true, value: undefined });
+    const project = "modeling-list";
+    const plain = await createCanvasDocument(project, "Sketch");
+    const model = await createCanvasDocument(project, "Model", true);
+    const prior = await createCanvasDocument(project, "Existing design");
+    const seed = await getCanvasDocument(model.id);
+    await saveCanvasDocument(prior.id, seed.content, null, prior.revision);
+    expect((await listCanvasDocuments(project, true)).map(doc => doc.id).sort()).toEqual([model.id, prior.id].sort());
+    expect((await getCanvasDocument(plain.id)).content.promo).toBeUndefined();
+  });
+
   it("falls back to browser storage for canvas documents without Tauri", async () => {
     Object.defineProperty(window, "__TAURI_INTERNALS__", {
       configurable: true,

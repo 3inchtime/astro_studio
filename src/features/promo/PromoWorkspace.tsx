@@ -1,5 +1,6 @@
 import { IconButton } from "../../components/common/IconButton";
 import { useInRouterContext } from "react-router-dom";
+import { DesignServicePicker } from "./DesignServicePicker";
 import { DesignSettingsLink } from "./DesignSettingsLink";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
@@ -152,21 +153,23 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
       /* The unfinished brief remains editable if the storage quota is full. */
     }
   }, [briefKey, brief, promo]);
-  const designRole = tab === "model" ? "modeling" : "layout";
+  const designRole = promo && tab === "model" ? "modeling" : "layout";
   const textSettings =
     "/settings?" +
     new URLSearchParams({
       tab: "model",
       returnTo:
         "/canvas?" + new URLSearchParams({ document: selectedDocumentId ?? "", promo: tab }),
-    }) + "#design-llm-" + designRole;
-  const configureText = inRouter && (
-    <DesignSettingsLink
-      className="promo-settings-link"
-      href={textSettings}
-      label={msg(designRole === "modeling" ? "modelingLlm" : "layoutLlm")}
-      run={run}
-    />
+    }) + "#llm-services";
+  const servicePicker = inRouter && (
+    <DesignServicePicker role={designRole} needsVision={designRole === "modeling" && !!promo?.model?.references.length}>
+      <DesignSettingsLink
+        className="promo-settings-link"
+        href={textSettings}
+        label={t("settings.llm.servicesHeading")}
+        run={run}
+      />
+    </DesignServicePicker>
   );
   const [instruction, setInstruction] = useState("");
   const [busy, setBusy] = useState(false);
@@ -553,8 +556,7 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
           <ArrowLeft size={18} />
         </button>
         <div className="promo-heading">
-          {doc?.name && <strong className="promo-document-title" title={doc.name}>{doc.name}</strong>}
-          <h1>{msg("workspace")}</h1>
+          <h1 className="promo-document-title" title={doc?.name}>{doc?.name || msg("workspace")}</h1>
         </div>
         {promo && !unsupported && (
           <nav className="promo-nav" aria-label={msg("workspace")}>
@@ -686,7 +688,7 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
               draft();
             }}
           >
-<div className="promo-start-heading"><LayoutTemplate size={25} strokeWidth={1.5} aria-hidden="true" /><h2>{msg("start")}</h2></div>
+            <div className="promo-start-heading"><LayoutTemplate size={25} strokeWidth={1.5} aria-hidden="true" /><h2>{msg("start")}</h2></div>
             <label className="promo-field">
               {msg("brief")}
               <textarea
@@ -698,6 +700,7 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
                 onChange={(e) => setBrief(e.target.value)}
               />
             </label>
+            {method === "connected" && servicePicker}
             <div className="promo-start-actions">
               <select
                 aria-label={msg("layout")}
@@ -712,7 +715,10 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
                 type="submit"
                 disabled={busy || (method === "connected" && !brief.trim())}
                 className="promo-primary" title={busy ? msg("busy") : msg("create")} aria-label={busy ? msg("busy") : msg("create")}
-              >{method === "local" ? <LayoutTemplate size={16} /> : <WandSparkles size={16} />}</button>
+              >
+                {method === "local" ? <LayoutTemplate size={16} /> : <WandSparkles size={16} />}
+                {busy ? msg("busy") : msg("create")}
+              </button>
             </div>
             {method === "local" && <p id="promo-template-hint" className="promo-hint">{msg("templateHint")}</p>}
             {content.layers.some((layer) => layer.objects.length > 0) && (
@@ -742,7 +748,6 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
                 })}
               </div>
             </div>
-            {method === "connected" && configureText}
             {error && (
               <p role="alert" className="promo-error">
                 {error}
@@ -768,7 +773,7 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
                   session={session}
                   generation={generation}
                   tab={tab}
-                  settingsLink={configureText}
+                  servicePicker={servicePicker}
                   onOpenCamera={() => {
                     selectTab("model");
                     setCaptureTarget(promo.activeVariantId);
@@ -988,7 +993,7 @@ export default function PromoWorkspace({ session, generation, onClose, initialTa
                           }}
                         />
                       </label>
-                      {configureText}
+                      {servicePicker}
                       {!preview ? (
                         <IconButton
                           icon={WandSparkles}

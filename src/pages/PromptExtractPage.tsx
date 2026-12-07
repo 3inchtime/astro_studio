@@ -1,4 +1,4 @@
-import { Check, CircleCheck, Copy, Heart, History, ImagePlus, Loader2, RotateCcw, ScanLine, NotebookPen, ArrowUpRight, Settings } from "lucide-react";
+import { ChevronDown, Check, CircleCheck, Copy, Heart, History, ImagePlus, Loader2, RotateCcw, ScanLine, NotebookPen, ArrowUpRight, Settings } from "lucide-react";
 import { IconButton } from "../components/common/IconButton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -36,6 +36,7 @@ export default function PromptExtractPage() {
   const [imagePath, setImagePath] = useState("");
   const [prompt, setPrompt] = useState("");
   const [copied, setCopied] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(true);
   const [selectedConfigId, setSelectedConfigId] = useState("");
   const [copyError, setCopyError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -168,13 +169,9 @@ export default function PromptExtractPage() {
     <div className="extract-workspace h-full overflow-auto bg-background">
       <div className="extract-sheet">
         <header className="extract-heading">
-          <span aria-hidden="true" className="extract-title-kicker text-body-sm text-muted">Astro Studio</span>
           <h1 className="text-base font-semibold tracking-tight text-foreground">
             {t("extract.title")}
           </h1>
-          <p className="max-w-xl text-body-sm leading-relaxed text-muted">
-            {t("extract.subtitle")}
-          </p>
         </header>
 
         <div className="extract-layout">
@@ -195,11 +192,10 @@ export default function PromptExtractPage() {
               className="extract-source-well focus-ring flex cursor-pointer flex-col items-center justify-center gap-3 px-4 py-5 text-center disabled:cursor-default"
             >
               {imagePath ? (
-                <img
-                  src={toAssetUrl(imagePath)}
-                  alt=""
-                  className="h-full min-h-0 w-full object-contain"
-                />
+                <>
+                  <img src={toAssetUrl(imagePath)} alt="" className="h-full min-h-0 w-full object-contain" />
+                  <span className="extract-replace" aria-hidden="true"><ImagePlus size={17} /></span>
+                </>
               ) : (
                 <span className="extract-upload-action">
                   <ImagePlus size={23} aria-hidden="true" />
@@ -281,9 +277,6 @@ export default function PromptExtractPage() {
                 <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
                   <NotebookPen size={17} aria-hidden />{t("extract.resultTitle")}
                 </h2>
-                <p className="mt-1 text-xs text-muted">
-                  {t("extract.resultHint")}
-                </p>
               </div>
             </div>
 
@@ -345,17 +338,20 @@ export default function PromptExtractPage() {
         </div>
 
         <section className="extract-history">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                <History size={16} aria-hidden />{t("extract.historyTitle")}
-              </h2>
-              <p className="mt-1 text-xs text-muted">
-                {t("extract.historyHint")}
-              </p>
-            </div>
-          </div>
-
+          <h2>
+            <button
+              type="button"
+              className="extract-history-toggle focus-ring"
+              aria-expanded={historyOpen}
+              aria-controls="extract-history-items"
+              onClick={() => setHistoryOpen(open => !open)}
+            >
+              <History size={17} aria-hidden />{t("extract.historyTitle")}
+              {promptExtractions.length > 0 && <span className="extract-history-count">{promptExtractions.length}</span>}
+              <ChevronDown className="extract-disclosure" aria-hidden size={17} />
+            </button>
+          </h2>
+          <div id="extract-history-items" hidden={!historyOpen}>
           {history.isError && (
             <div className="extract-history-feedback" role="alert">
               <span>{t("extract.historyFailed")}</span>
@@ -385,7 +381,7 @@ export default function PromptExtractPage() {
                     <img
                       src={toAssetUrl(historyItem.image_path)}
                       alt=""
-                      className="extract-history-image"
+                      className="extract-history-image" loading="lazy" decoding="async"
                     />
                     <div className="min-w-0 flex-1">
                       <p className="text-xs text-muted">
@@ -410,6 +406,7 @@ export default function PromptExtractPage() {
               })}
             </div>
           )}
+          </div>
         </section>
         </div>
       </div>

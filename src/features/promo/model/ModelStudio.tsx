@@ -1,3 +1,9 @@
+import { generateModelDraft } from "./generateModelDraft";
+import { SculpturePanel } from "./SculpturePanel";
+import { readSculptureFiles, loadSculptureViews, registerSculptureFiles, type SculptureFiles } from "./sculptureFiles";
+import { runSculptureHarness, type SculptureStep } from "./sculptureHarness";
+import { ModelOutput } from "./ModelOutput";
+import { ModelComposer } from "./ModelComposer";
 import { InspectorSummary } from "../InspectorSummary";
 import { IconButton } from "../../../components/common/IconButton";
 import {
@@ -8,10 +14,9 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { toAssetUrl } from "../../../lib/desktop";
+import { hasTauriRuntime, toAssetUrl } from "../../../lib/desktop";
 import { useTranslation } from "react-i18next";
 import {
-  Box,
   Boxes,
   Camera,
   Check,
@@ -34,6 +39,7 @@ import {
   RotateCw,
   Ruler,
   ScanLine,
+  SlidersHorizontal,
   Spline,
   Upload,
   WandSparkles,
@@ -58,7 +64,6 @@ import {
   type AxisSources,
   type AxisConflict,
 } from "./silhouette";
-import { fitChairFromViews, hasThreePlanes } from "./chairFit";
 import { referenceCanvas } from "./ReferenceImage";
 import {
   acceptProposedParts,
@@ -73,9 +78,10 @@ import { ReviewCorrection, useReviewCorrection } from "./ReviewCorrection";
 import { ArmrestWidthReview, type ArmrestFrame } from "./ArmrestWidthReview";
 import PartInspector, { Numeric } from "./PartInspector";
 import { modelStrings, type ModelStrings } from "./strings";
-import { templateParts } from "./templates";
 import {
   confirmDraft,
+  restoreModelRevision,
+  fixedEvidence,
   hasConfirmedDirection,
   createReference,
   createSubject,
@@ -86,7 +92,6 @@ import {
   type Direction,
   type ModelDraft,
   type ModelPart,
-  type Primitive,
   type PromoSubject,
   type ReferenceView,
   type Vec2,
@@ -96,7 +101,7 @@ import "./model.css";
 interface Props {
   documentId: string;
   subject?: PromoSubject;
-  settingsLink?: ReactNode;
+  servicePicker?: ReactNode;
   startInCamera?: boolean;
   onChange: (subject: PromoSubject, options?: { replace?: boolean }) => void;
   width: number;
@@ -151,7 +156,7 @@ function MeasurementChoice({
 export default function ModelStudio({
   documentId,
   subject: stored,
-  settingsLink,
+  servicePicker,
   startInCamera,
   onChange,
   width,
@@ -166,6 +171,21 @@ export default function ModelStudio({
       return s;
     }),
     subject = stored ?? initial;
+  const [outputText, setOutputText] = useState("");
+  const [generating, setGenerating] = useState(false);
+  const [reviewDraft, setReviewDraft] = useState<ModelDraft>();
+  const currentGeneration = useRef<AbortController | null>(null);
+  useEffect(() => () => currentGeneration.current?.abort(), [documentId, subject]);
+  const outputFrame = useRef<number | undefined>(undefined);
+  const emptyDraft = useMemo(() => ({ ...createSubject().draft, parts: [] }), []);
+  const [workspace, setWorkspace] = useState<"compose" | "sculpture" | "advanced">(
+    subject.draft.source ? "advanced" : subject.draft.sculpture ? "sculpture" : "compose",
+  );
+  const advanced = workspace === "advanced";
+  const [sculptureFiles, setSculptureFiles] = useState<SculptureFiles>();
+  const [sculpturePreview, setSculpturePreview] = useState<{draft: ModelDraft; partId: string}>();
+  const [sculptureSteps, setSculptureSteps] = useState<SculptureStep[]>([]);
+  const [sculptureRunning, setSculptureRunning] = useState(false);
   const initialCamera =
     startInCamera && subject.activeRevision
       ? [...subject.cameras]
@@ -195,8 +215,7 @@ export default function ModelStudio({
     finding: InspectionFinding;
   }>();
   const [armPreview, setArmPreview] = useState<{scope:object;frame:ArmrestFrame}>();
-  const [opacity, setOpacity] = useState(0.4),
-    [template, setTemplate] = useState<Primitive | "">("");
+  const [opacity, setOpacity] = useState(0.4);
   const [freshProposal, setFreshProposal] = useState(() =>
     startsWithPlaceholder(subject, t.box),
   );
@@ -213,7 +232,6 @@ export default function ModelStudio({
         choices: Partial<Record<Axis, "previous" | "proposed">>;
       };
       hull?: {
-        chair: boolean;
         samples: HullSample[];
         sources: AxisSources;
         conflicts: AxisConflict[];
@@ -244,18 +262,23 @@ export default function ModelStudio({
   const scene = useRef<SceneApi>(null),
     mounted = useRef(true),
     live = useRef(subject);
+  const inFlight = useRef(false);
   const editingInstructions = useRef(false);
   live.current = subject;
   useEffect(() => {
     mounted.current = true;
     return () => {
       mounted.current = false;
+      if (outputFrame.current !== undefined) cancelAnimationFrame(outputFrame.current);
     };
   }, []);
   useEffect(() => {
     setPartsProposal([]);
     setPendingFit(undefined);
-  }, [subject.draft, subject.references, subject.features]);
+    setSculpturePreview(undefined);
+    setSculptureFiles(undefined);
+    setSculptureSteps([]);
+  }, [documentId, subject.draft, subject.references, subject.features]);
   function commit(next: PromoSubject) {
     setError("");
     setStatus("");
@@ -303,6 +326,8 @@ export default function ModelStudio({
     setPendingFit(undefined);
   }
   async function run<T>(work: () => Promise<T>, apply?: (result: T) => void) {
+    if (inFlight.current) return;
+    inFlight.current = true;
     const snapshot = live.current;
     setBusy(true);
     setError("");
@@ -311,7 +336,7 @@ export default function ModelStudio({
       const value = await work();
       if (mounted.current && snapshot === live.current) apply?.(value);
     } catch (e) {
-      if (mounted.current)
+      if (mounted.current && snapshot === live.current)
         setError(
           e instanceof Error
             ? e.message
@@ -320,12 +345,14 @@ export default function ModelStudio({
               : JSON.stringify(e),
         );
     } finally {
+      inFlight.current = false;
       if (mounted.current) setBusy(false);
     }
   }
   function addRefs(suggested?: Direction) {
     void run(pickReferenceImages, (items) => {
       if (!items.length) return;
+      if (!advanced && subject.references.length + items.length > 8) throw new Error("referenceLimit");
       // An explicitly requested missing plane can label a single unnamed file.
       const refs = items.map((item) =>
         items.length === 1 && item.direction === "unassigned" && suggested
@@ -424,7 +451,7 @@ export default function ModelStudio({
     }
   }
   const review =
-    !shooting && view && hasConfirmedDirection(view) ? view : undefined;
+    advanced && !shooting && view && hasConfirmedDirection(view) ? view : undefined;
   const armFront = review?.projection === "orthographic" && review.direction === "front" ? review :
     subject.references.find(r=>r.direction==="front" && r.projection==="orthographic" && hasConfirmedDirection(r));
   const canReviewArms = !!armFront && !subject.draft.source && subject.draft.parts.some(p=>p.kind==="tube");
@@ -464,7 +491,7 @@ export default function ModelStudio({
   const draft =
     shooting && revision
       ? revision.draft
-      : (armFrame?.draft ?? correction.proposal?.draft ?? subject.draft);
+      : (sculpturePreview?.draft ?? armFrame?.draft ?? correction.proposal?.draft ?? subject.draft);
   const savedPose = shooting ? saved : undefined;
   const viewIdentity = useMemo(
     () => ({}),
@@ -500,20 +527,15 @@ export default function ModelStudio({
   function previewHull(
     samples: HullSample[],
     sources: AxisSources = {},
-    chair = false,
   ) {
-    const result = chair
-      ? fitChairFromViews(samples, sources, t)
-      : makeHull(samples, t.hull, sources);
-    const parts = "parts" in result ? result.parts : [result.part];
-    const dimensions =
-      "dimensions" in result ? result.dimensions : result.part.dimensions;
+    const result=makeHull(samples,t.hull,sources);
+    const parts=[result.part], dimensions=result.part.dimensions;
     setPendingFit({
       draft: { ...createSubject().draft, parts, unit: result.unit },
       viewScales: result.viewScales,
-      hull: { samples, sources, conflicts: result.conflicts, chair },
+      hull: { samples, sources, conflicts: result.conflicts },
       message:
-        (chair ? t.tubeChair : t.hullPreview) +
+        t.hullPreview +
         " · " +
         dimensions.map((d) => Number(d.toFixed(2))).join(" × ") +
         " " +
@@ -521,7 +543,7 @@ export default function ModelStudio({
     });
   }
   const supplement = missingOrthographicView(subject.references);
-  function localHull(chair = false) {
+  function localHull() {
     void run(
       async () => {
         const samples = [];
@@ -543,7 +565,7 @@ export default function ModelStudio({
         }
         return samples;
       },
-      (samples) => previewHull(samples, {}, chair),
+      (samples) => previewHull(samples),
     );
   }
   const manual = pendingFit?.manual,
@@ -553,11 +575,117 @@ export default function ModelStudio({
     hull?.conflicts.some(({ axis }) => !hull.sources[axis]);
   const proposalActive = partsProposal.length > 0;
   const pendingReview =
-    !!pendingFit || proposalActive || !!armFrame?.draft || !!armFrame?.busy ||
+    !!sculpturePreview || !!pendingFit || proposalActive || !!armFrame?.draft || !!armFrame?.busy ||
     !!correction.proposal || correction.busy;
+  const simple = !shooting && workspace === "compose" && !subject.draft.source;
+  const sculpting = !shooting && workspace === "sculpture" && !subject.draft.source;
+  const placeholder = startsWithPlaceholder(subject, t.box);
+  const emptyViewport = (simple || sculpting) && placeholder && !reviewDraft && !sculpturePreview;
+  const brief = subject.instruction ?? subject.features.join("\n");
+  function writeInstruction(instruction: string) {
+    onChange({ ...subject, instruction }, { replace: editingInstructions.current });
+    editingInstructions.current = true;
+    setPartsProposal([]);
+  }
+  function generateDraft(reviewOnly = false) {
+    if (inFlight.current) return;
+    setGenerating(true);
+    setOutputText("");
+    let received = "";
+    const receive = (delta: string) => {
+      if (!mounted.current || live.current !== subject) return;
+      received += delta;
+      if (outputFrame.current === undefined) {
+        outputFrame.current = requestAnimationFrame(() => {
+          outputFrame.current = undefined;
+          setOutputText(received);
+        });
+      }
+    };
+    const controller = new AbortController();
+    currentGeneration.current = controller;
+    void run(() => generateModelDraft({
+      documentId, subject, instruction: brief.trim() || t.generateDraft, fresh: placeholder, reviewOnly,
+      signal: controller.signal, onOutput: receive, onDraft: next => {
+        if (!controller.signal.aborted && mounted.current && live.current === subject) setReviewDraft(next);
+      },
+      onProgress: ({ round, stage, detail }) => {
+        const phase = { critique: t.visualCritique, compare: t.visualCompare, kept: t.visualKept, rollback: t.visualRollback }[stage];
+        const message = detail && (t[detail as keyof ModelStrings] ?? detail);
+        receive("\n" + round + " · " + phase + (message ? " · " + message : ""));
+      },
+    }), ({ draft: next, review: result }) => {
+      if (next !== subject.draft) editDraft(next);
+      selectView("");
+      setFreshProposal(false);
+      resetPose(v => v + 1);
+      if (result) {
+        const summary = t.visualSummary.replace("{n}", String(result.accepted));
+        const detail = result.detail && (t[result.detail as keyof ModelStrings] ?? result.detail);
+        const reason = result.stop === "error" ? t.visualError : result.stop === "stopped" ? t.visualStopped : "";
+        const contacts = result.unresolvedContacts === undefined ? "" : t.contactCount.replace("{n}", String(result.unresolvedContacts));
+        setStatus([summary, contacts, reason, detail].filter(Boolean).join(" · "));
+      }
+    }).finally(() => {
+      currentGeneration.current = null;
+      if (!mounted.current) return;
+      setReviewDraft(undefined);
+      if (outputFrame.current !== undefined) cancelAnimationFrame(outputFrame.current);
+      outputFrame.current = undefined;
+      setOutputText(received);
+      setGenerating(false);
+    });
+  }
+  function previewSculpture() {
+    const saved = subject.draft.sculpture;
+    if (inFlight.current || (!sculptureFiles && !saved)) return;
+    const controller = new AbortController();
+    currentGeneration.current = controller;
+    setSculptureRunning(true);
+    setSculptureSteps([]);
+    void run(async () => {
+      const views = sculptureFiles?.views ?? await loadSculptureViews(saved!);
+      const frame = sculptureFiles?.frame ?? saved!.frame;
+      const previous = subject.draft.parts.find(p => p.id === saved?.partId);
+      const color = previous && fixedEvidence(previous.parameterEvidence.color) ? previous.color : undefined;
+      try {
+        return await runSculptureHarness(views, frame, {color, signal: controller.signal, onProgress: step => {
+          if (!controller.signal.aborted && mounted.current && live.current === subject)
+            setSculptureSteps(steps => [...steps, step]);
+        }});
+      } catch (cause) {
+        if (!controller.signal.aborted) throw cause;
+      }
+    }, result => {
+      if (!result || controller.signal.aborted) { setSculptureSteps([]); return; }
+      const previous = subject.draft.parts.find(p => p.id === saved?.partId);
+      const part = {...result.part, name: previous?.name ?? t.sculpture, id: previous?.id ?? result.part.id,
+        parentId: previous?.parentId,
+        evidence: previous && fixedEvidence(previous.evidence) ? previous.evidence : result.part.evidence};
+      const merged = acceptProposedParts(subject, [part], placeholder);
+      // A new registered sculpture keeps its camera frame, including its height above the floor.
+      const next = {...subject.draft, parts: merged.parts, grounded: placeholder ? false : subject.draft.grounded};
+      setSculptureSteps(result.steps);
+      setSculpturePreview({draft: next, partId: part.id});
+    }).finally(() => {
+      if (currentGeneration.current === controller) currentGeneration.current = null;
+      if (mounted.current) setSculptureRunning(false);
+    });
+  }
+  function applySculpture() {
+    if (!sculpturePreview) return;
+    const {draft: next, partId} = sculpturePreview;
+    void run(async () => sculptureFiles
+      ? registerSculptureFiles(documentId, sculptureFiles, partId)
+      : {...subject.draft.sculpture!, partId},
+    registration => {
+      editDraft({...next, sculpture: registration});
+      setSelected(partId);
+    });
+  }
   const quality = subject.draft.unit === "mm" ? "mm" : t.relative;
   return (
-    <section className="model-studio" aria-label={t.model}>
+    <section className="model-studio" data-workspace={simple ? "compose" : "edit"} data-empty={emptyViewport} aria-label={t.model}>
       <h2 className="sr-only">{t.model}</h2>
       <div className="model-stage-column">
         <div className="model-stage-toolbar">
@@ -577,7 +705,7 @@ export default function ModelStudio({
               label={t.shoot}
               size={15}
               aria-pressed={shooting}
-              disabled={pendingReview || (!subject.activeRevision && !subject.cameras.length)}
+              disabled={pendingReview || busy || (!subject.activeRevision && !subject.cameras.length)}
               onClick={() => {
                 setMode("shoot");
                 setMark(undefined);
@@ -599,7 +727,7 @@ export default function ModelStudio({
         </div>
         <SceneView
           ref={scene}
-          draft={draft}
+          draft={emptyViewport ? emptyDraft : (simple && reviewDraft) || draft}
           width={width}
           height={height}
           review={review}
@@ -631,18 +759,20 @@ export default function ModelStudio({
               ? t.mark
               : shooting
                 ? (saved?.name ?? t.newView)
-                : view
+                : simple || sculpting ? t.modelPreview : view
                   ? t[view.direction]
                   : t.none}
           </span>
           <span>
             {shooting
               ? width + " × " + height
-              : view
+              : advanced && view
                 ? orientedSize(view).join(" × ")
                 : quality}
           </span>
         </div>
+        {simple && <ModelOutput text={outputText} waiting={generating} words={t}
+          onFinishReview={reviewDraft ? () => currentGeneration.current?.abort() : undefined} />}
         {!shooting && view && review && (
           <>
             <div className="model-review-toolbar">
@@ -742,7 +872,36 @@ export default function ModelStudio({
       </div>
       <div className="model-inspector" aria-busy={busy}>
         <div className="model-inspector-scroll">
-          {!shooting ? (
+          {!shooting && !subject.draft.source && <div className="model-workflow-switch" role="group" aria-label={t.model} data-mode={workspace}>
+            <button type="button" aria-pressed={simple} disabled={pendingReview || busy}
+              onClick={() => { setWorkspace("compose"); setMark(undefined); setArmOpen(false); }}>
+              <WandSparkles size={15} />LLM
+            </button>
+            <button type="button" aria-pressed={sculpting} disabled={pendingReview || busy}
+              onClick={() => { setWorkspace("sculpture"); selectView(""); setArmOpen(false); }}>
+              <ScanLine size={15} />{t.sculpture}
+            </button>
+            <button type="button" aria-pressed={advanced} disabled={pendingReview || busy}
+              onClick={() => setWorkspace("advanced")}><SlidersHorizontal size={15} />{t.advancedModel}</button>
+          </div>}
+          {simple && <ModelComposer words={t} instruction={brief} references={subject.references} servicePicker={servicePicker}
+            busy={busy} onInstruction={writeInstruction} onBlur={() => { editingInstructions.current = false; }}
+            onAdd={() => addRefs()} onGenerate={() => generateDraft()}
+            onReview={!placeholder && subject.references.length ? () => generateDraft(true) : undefined} onRemove={ref => {
+              const next = clearViewObservations(subject.draft, ref.id);
+              if (next.armrestReview?.viewId === ref.id) delete next.armrestReview;
+              commit({ ...subject, draft: next, activeRevision: undefined, references: subject.references.filter(v => v.id !== ref.id) });
+              if (view?.id === ref.id) selectView("");
+            }} />}
+          {sculpting && <SculpturePanel words={t} files={sculptureFiles} saved={subject.draft.sculpture}
+            steps={sculptureSteps} busy={busy} running={sculptureRunning} preview={!!sculpturePreview} ready={ready}
+            onFiles={files => void run(() => readSculptureFiles(files), result => {
+              setSculptureFiles(result); setSculptureSteps([]);
+            })}
+            onRun={previewSculpture} onStop={() => currentGeneration.current?.abort()} onApply={applySculpture}
+            onDiscard={() => { setSculpturePreview(undefined); setSculptureSteps([]); }} />}
+          {!shooting && !simple && (!sculpting || hasTauriRuntime()) && servicePicker && <div className="model-section">{servicePicker}</div>}
+          {simple || sculpting ? null : !shooting ? (
             <>
               <div className="model-section">
                 <div className="model-section-title">
@@ -975,50 +1134,6 @@ export default function ModelStudio({
                     }
                   />
                 </div>
-                <div className="model-inline">
-                  <select
-                    aria-label={t.choose}
-                    value={template}
-                    onChange={(e) =>
-                      setTemplate(e.target.value as Primitive | "")
-                    }
-                  >
-                    <option value="">{t.chooseTemplate}</option>
-                    {(
-                      [
-                        "chair",
-                        "tubeChair",
-                        "building",
-                        "bottle",
-                        "block",
-                      ] as const
-                    ).map((k) => (
-                      <option key={k} value={k}>
-                        {t[k]}
-                      </option>
-                    ))}
-                  </select>
-                  <IconButton
-                    icon={Box}
-                    label={template
-                      ? t.applyTemplate.replace("{name}", t[template])
-                      : t.accept}
-                    size={14}
-                    disabled={!template}
-                    onClick={() => {
-                      if (!template) return;
-                      const parts = templateParts(template, t);
-                      if (template === "block") parts[0].name = t.block;
-                      editDraft({
-                        ...createSubject().draft,
-                        parts,
-                        unit: template === "tubeChair" ? "mm" : "relative",
-                      });
-                      setFreshProposal(false);
-                      setSelected(parts[0].id);
-                    }}
-                  />
-                </div>
                 {subject.references.length > 0 && (
                   <IconButton
                     icon={ScanLine}
@@ -1026,15 +1141,6 @@ export default function ModelStudio({
                     size={14}
                     disabled={busy || !directionsReady}
                     onClick={() => localHull()}
-                  />
-                )}
-                {hasThreePlanes(subject.references) && (
-                  <IconButton
-                    icon={Box}
-                    label={t.fitTubeChair}
-                    size={14}
-                    disabled={busy || !directionsReady}
-                    onClick={() => localHull(true)}
                   />
                 )}
                 {pendingFit && (
@@ -1106,7 +1212,6 @@ export default function ModelStudio({
                               ...hull.sources,
                               [axis]: id,
                             },
-                            hull.chair,
                           )
                         }
                       />
@@ -1208,17 +1313,9 @@ export default function ModelStudio({
                   onBlur={() => {
                     editingInstructions.current = false;
                   }}
-                  onChange={(e) => {
-                    onChange(
-                      { ...subject, instruction: e.target.value },
-                      { replace: editingInstructions.current },
-                    );
-                    editingInstructions.current = true;
-                    setPartsProposal([]);
-                  }}
+                  onChange={e => writeInstruction(e.target.value)}
                 />
                 <small>{t.instructionSavedWithDocument}</small>
-                {settingsLink}
                 <IconButton
                   icon={busy ? LoaderCircle : WandSparkles}
                   label={busy ? t.pending : t.propose}
@@ -1343,13 +1440,7 @@ export default function ModelStudio({
                         (x) => x.id === e.target.value,
                       );
                       if (r) {
-                        commit({
-                          ...subject,
-                          draft: structuredClone(r.draft),
-                          features: [...r.features],
-                          references: structuredClone(r.references),
-                          activeRevision: r.id,
-                        });
+                        commit(restoreModelRevision(subject, r));
                         setPoseId("");
                         selectView("");
                       }
@@ -1418,7 +1509,7 @@ export default function ModelStudio({
                     ))}
                   </select>
                 </label>
-                {revision && missingOrthographicView(revision.references) && (
+                {revision && !revision.draft.sculpture && missingOrthographicView(revision.references) && (
                   <small>{t.missingSide}</small>
                 )}
                 {revision ? (
@@ -1490,12 +1581,12 @@ export default function ModelStudio({
             </>
           )}
         </div>
-        <div className="model-approval">
-          {!shooting && !subject.activeRevision && (
+        {(!simple || !placeholder) && <div className="model-approval">
+          {!shooting && !simple && !subject.activeRevision && (
             !ready ? <p role="status">{t.emptyModel}</p> :
-            !directionsReady ? <p role="status">{t.confirmDirections}</p> :
-            startsWithPlaceholder(subject, t.box) ? <p role="status">{t.emptyModel}</p> :
-            pendingReview ? <p role="status">{t.review}</p> : null
+            advanced && !directionsReady ? <p role="status">{t.confirmDirections}</p> :
+            pendingReview ? <p role="status">{t.review}</p> :
+            startsWithPlaceholder(subject, t.box) ? <p role="status">{t.emptyModel}</p> : null
           )}
           {!shooting &&
             (subject.activeRevision ? (
@@ -1519,7 +1610,7 @@ export default function ModelStudio({
                 disabled={
                   !ready ||
                   busy ||
-                  !directionsReady ||
+                  (advanced && !directionsReady) ||
                   startsWithPlaceholder(subject, t.box) ||
                   (!subject.draft.parts.length && !subject.draft.source) ||
                   pendingReview
@@ -1576,7 +1667,7 @@ export default function ModelStudio({
                 }
               />
             ))}
-        </div>
+        </div>}
       </div>
     </section>
   );

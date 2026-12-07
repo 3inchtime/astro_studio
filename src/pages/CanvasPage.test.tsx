@@ -359,6 +359,7 @@ async function flushAsyncWork() {
 
 describe("CanvasPage", () => {
   beforeEach(() => {
+    localStorage.removeItem("astro-canvas-dock-widths");
     queryClient.clear();
     listCanvasDocuments.mockReset();
     createCanvasDocument.mockReset();
@@ -948,6 +949,13 @@ describe("CanvasPage", () => {
       "data-layout",
       "drawer",
     );
+    const resize = screen.getByRole("separator", { name: "studio.canvas.inspector" });
+    fireEvent.keyDown(resize, { key: "ArrowLeft" });
+    expect(resize).toHaveAttribute("aria-valuenow", "316");
+    expect(screen.getByLabelText("Canvas workspace")).toHaveStyle({ gridTemplateColumns: "minmax(0, 1fr) 316px" });
+    fireEvent.keyDown(resize, { key: "Home" });
+    expect(resize).toHaveAttribute("aria-valuenow", "264");
+    expect(JSON.parse(localStorage.getItem("astro-canvas-dock-widths")!)).toEqual([220, 264]);
     fireEvent.click(
       screen.getByRole("button", { name: "studio.canvas.documents" }),
     );
@@ -960,10 +968,7 @@ describe("CanvasPage", () => {
   it("uses the professional editor layout with floating canvas tools", async () => {
     render(<CanvasPage />, { wrapper: TestWrapper });
 
-    expect(await screen.findByLabelText("Canvas workspace")).toHaveClass(
-      "min-w-0",
-      "min-[1440px]:grid-cols-[220px_minmax(0,1fr)_300px]",
-    );
+    expect(await screen.findByLabelText("Canvas workspace")).toHaveStyle({ gridTemplateColumns: "minmax(0, 1fr)" });
     await screen.findByText("Canvas stage");
     expect(screen.getByText("1 canvas")).toBeInTheDocument();
     expect(screen.getByText("0 objects")).toBeInTheDocument();

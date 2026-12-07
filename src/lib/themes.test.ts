@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_THEME_ID, THEME_CATALOG, resolveThemeId } from "./themes";
 
 describe("appearance preference", () => {
-  it("offers just day and night, with day as the default", () => {
-    expect(THEME_CATALOG.map(theme => theme.id)).toEqual(["pure-light", "pure-black"]);
+  it("offers light, dark and system, with day as the default", () => {
+    expect(THEME_CATALOG.map(theme => theme.id)).toEqual(["pure-light", "pure-black", "system"]);
+    expect(resolveThemeId("system")).toBe("system");
     expect(resolveThemeId(null)).toBe(DEFAULT_THEME_ID);
     expect(resolveThemeId("unknown")).toBe("pure-light");
   });

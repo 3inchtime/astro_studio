@@ -3477,6 +3477,24 @@ fn job_event_projects_committed_conversation_and_secret_free_public_fields() {
 }
 
 #[test]
+fn conversation_history_includes_the_committed_stage_of_an_active_job() {
+    let fixture = JobFixture::new();
+    let job = fixture.enqueue("history-stage", "history-stage");
+    let conversation_id = job.request["conversation_id"].as_str().unwrap();
+    let history = || {
+        let conn = fixture.database.conn.lock().unwrap();
+        crate::projects::conversations::get_conversation_generations(&conn, conversation_id.into())
+            .unwrap()
+            .remove(0)
+    };
+    let queued = history();
+    assert_eq!(queued.active_job_id.as_deref(), Some(job.id.as_str()));
+    assert_eq!(queued.active_job_stage.as_deref(), Some("queued"));
+    fixture.claim().expect("claim queued job");
+    assert_eq!(history().active_job_stage.as_deref(), Some("preparing"));
+}
+
+#[test]
 fn queued_event_position_uses_queued_at_then_rowid_and_reflows_after_claim() {
     let fixture = JobFixture::new();
     let first = fixture.enqueue("event-position-1", "event-first");

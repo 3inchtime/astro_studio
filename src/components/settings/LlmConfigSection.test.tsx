@@ -8,7 +8,7 @@ import {
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LlmConfigSection } from "./LlmConfigSection";
-import { getDesignLlmSelection } from "../../features/llm/commands";
+import { revealLlmApiKey } from "../../features/llm/commands";
 import { createDefaultLlmConfig } from "../../lib/llmConfigDefaults";
 import type { LlmConfig } from "../../types";
 
@@ -19,8 +19,7 @@ const apiMocks = vi.hoisted(() => ({
 
 vi.mock("../../features/llm/commands", async (original) => ({
   ...await original<typeof import("../../features/llm/commands")>(),
-  getDesignLlmSelection: vi.fn(),
-  setDesignLlmSelection: vi.fn(),
+  revealLlmApiKey: vi.fn(),
 }));
 
 vi.mock("../../lib/api", () => ({
@@ -50,32 +49,53 @@ function renderSection(configs: LlmConfig[] = []) {
 describe("LlmConfigSection", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
-    vi.mocked(getDesignLlmSelection).mockResolvedValue(null);
+    vi.mocked(revealLlmApiKey).mockReset();
   });
 
-  it("describes the optimizer switch and saved design assignments independently on the card", async () => {
-    vi.mocked(getDesignLlmSelection).mockResolvedValue("vision");
-    renderSection([{ ...createDefaultLlmConfig(), id: "vision", name: "Vision", capability: "multimodal" }]);
-
+  it("keeps the optimizer control in settings and the design selectors in their workspaces", async () => {
+    renderSection([{ ...createDefaultLlmConfig(), id: "vision", name: "Vision" }]);
     const card = await screen.findByRole("button", { name: "Vision" });
-    await waitFor(() => expect(card).toHaveAccessibleDescription(/settings.llm.assignedBoth/));
     expect(card).toHaveAccessibleDescription(/settings.llm.optimizerOff/);
-
-    const layout = screen.getByRole("combobox", { name: "promoLayout.layoutLlm" });
-    fireEvent.change(layout, { target: { value: "" } });
-    await waitFor(() => expect(card).toHaveAccessibleDescription(/settings.llm.assignedModeling/));
-    expect(card).not.toHaveTextContent("settings.llm.assignedBoth");
-    expect(apiMocks.saveLlmConfigs).not.toHaveBeenCalled();
+    expect(screen.queryByRole("combobox", { name: /promoLayout/ })).toBeNull();
   });
 
-  it("shows no saved secret and sends a distinct clear action", async () => {
-    renderSection([{ id: "vault-llm", name: "Vault helper", protocol: "openai", model: "gpt-4o", api_key: "", api_key_configured: true, api_key_masked: "••••••••", base_url: "https://example.test", capability: "text", enabled: false }]);
-    const input = await screen.findByPlaceholderText("credentials.keepPlaceholder");
+  it("reveals a persisted key on demand, hides it, and keeps clearing explicit", async () => {
+    vi.mocked(revealLlmApiKey).mockResolvedValue("fixture-key");
+    renderSection([{ ...createDefaultLlmConfig(), id: "vault-llm", name: "Vault helper", api_key_configured: true, api_key_masked: "••••••••" }]);
+    const input = await screen.findByPlaceholderText("••••••••");
     expect(input).toHaveValue("");
-    fireEvent.click(screen.getByRole("button", { name: "credentials.clear" }));
-    expect(screen.getByRole("button", { name: "credentials.clearPending" })).toBeInTheDocument();
+    expect(revealLlmApiKey).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "settings.llm.showKey" }));
+    await waitFor(() => expect(input).toHaveValue("fixture-key"));
+    expect(revealLlmApiKey).toHaveBeenCalledWith("vault-llm");
+    fireEvent.click(screen.getByRole("button", { name: "settings.llm.hideKey" }));
+    expect(input).toHaveValue("");
+    expect(screen.queryByRole("button", { name: "credentials.clear" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "settings.llm.showKey" }));
+    await screen.findByDisplayValue("fixture-key");
+    fireEvent.change(input, { target: { value: "" } });
+    expect(screen.getByText("credentials.clearPending")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "settings.llm.saveConfig" }));
     await waitFor(() => expect(apiMocks.saveLlmConfigs).toHaveBeenCalledWith([expect.objectContaining({ api_key: "", credential_update: { action: "clear" } })]));
+  });
+
+  it("discards a late reveal after switching services and saves metadata without copying the revealed key", async () => {
+    let finish!: (value: string) => void;
+    vi.mocked(revealLlmApiKey).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }))
+      .mockResolvedValueOnce("fixture-second");
+    renderSection(["First", "Second"].map(name => ({
+      ...createDefaultLlmConfig(), id: name, name, api_key_configured: true,
+    })));
+    await screen.findByPlaceholderText("••••••••");
+    fireEvent.click(screen.getByRole("button", { name: "settings.llm.showKey" }));
+    fireEvent.click(screen.getByRole("button", { name: "Second" }));
+    await act(async () => finish("fixture-first"));
+    expect(screen.queryByDisplayValue("fixture-first")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "settings.llm.showKey" }));
+    await screen.findByDisplayValue("fixture-second");
+    fireEvent.click(screen.getByRole("button", { name: "settings.llm.saveConfig" }));
+    await waitFor(() => expect(apiMocks.saveLlmConfigs).toHaveBeenCalled());
+    expect(apiMocks.saveLlmConfigs.mock.lastCall?.[0][1]).toMatchObject({ id: "Second", api_key: "" });
   });
 
   it("creates disabled configs by default", async () => {

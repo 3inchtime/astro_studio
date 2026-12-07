@@ -86,3 +86,17 @@ it("retains an intentionally suspended product and restores its unit instead of 
   expect(new Box3().setFromObject(object).min.y).toBeCloseTo(1000);
   disposeObject(object);
 });
+
+it("grounds the exported vertices of a rotated triangular panel", async () => {
+  const subject = createSubject();
+  Object.assign(subject.draft.parts[0], {
+    kind: "extrude", profile: [[0, 1], [1, 0], [1, 1]], rotation: [0, 0, 45],
+  });
+  const bytes = await exportModelBytes(confirmDraft(subject).revisions[0]);
+  const restored = await parseModelGlb(bytes, true);
+  try {
+    expect(new Box3().setFromObject(restored, true).min.y).toBeCloseTo(0, 6);
+  } finally {
+    disposeObject(restored);
+  }
+});

@@ -95,6 +95,19 @@ describe("Lightbox", () => {
     expect(screen.getByText("3 / 3")).toBeInTheDocument();
   });
 
+  it("reveals both aligned images with a keyboard-adjustable divider and switches back to panes", () => {
+    render(<Lightbox images={images} initialIndex={0} onClose={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Compare images" }));
+    const slider = screen.getByRole("slider", { name: "collectionDesign.divider" });
+    fireEvent.change(slider, { target: { value: "72" } });
+    expect(slider).toHaveValue("72");
+    fireEvent.keyDown(slider, { key: "ArrowRight" });
+    expect(screen.getByText("2 / 2")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "collectionDesign.sideBySide" }));
+    expect(screen.queryByRole("slider")).not.toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Preview 1" })).toHaveAttribute("src", images[0].path);
+  });
+
   it("navigates with arrow keys and wraps at either end", () => {
     render(<Lightbox images={images} initialIndex={0} onClose={vi.fn()} />);
     fireEvent.keyDown(document.activeElement!, { key: "ArrowLeft" });

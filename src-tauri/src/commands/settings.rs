@@ -98,6 +98,16 @@ pub(crate) fn save_model_endpoint_settings(
 }
 
 #[tauri::command(async)]
+pub(crate) fn reveal_provider_api_key(
+    db: State<'_, Database>,
+    model: String,
+    provider_id: String,
+) -> Result<String, AppError> {
+    let _operation = crate::storage::write_operation::<AppError>()?;
+    Ok(providers::resolve_profile(&db, &model, Some(&provider_id))?.api_key)
+}
+
+#[tauri::command(async)]
 pub(crate) fn get_model_provider_profiles(
     db: State<'_, Database>,
     model: String,

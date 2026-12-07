@@ -2,6 +2,7 @@ export type RouteCategory =
   | "generate"
   | "extract"
   | "canvas"
+  | "modeling"
   | "projects"
   | "projectHome"
   | "chat"
@@ -36,6 +37,7 @@ export const canonicalRouteNames: Record<RouteCategory, string> = {
   generate: "generate",
   extract: "extract",
   canvas: "canvas",
+  modeling: "modeling",
   projects: "projects",
   projectHome: "projects:projectId",
   chat: "projects:projectId:conversationId",
@@ -60,6 +62,7 @@ export const ROUTES = {
   generate: "/generate",
   extract: "/extract",
   canvas: "/canvas",
+  modeling: "/modeling",
   projects: "/projects",
   gallery: "/gallery",
   trash: "/trash",
@@ -94,6 +97,7 @@ export const MAIN_NAV_ROUTES = [
   { key: "generate", to: ROUTES.generate, labelKey: "nav.generate" },
   { key: "extract", to: ROUTES.extract, labelKey: "nav.extract" },
   { key: "canvas", to: ROUTES.canvas, labelKey: "nav.canvas" },
+  { key: "modeling", to: ROUTES.modeling, labelKey: "nav.modeling" },
   { key: "projects", to: ROUTES.projects, labelKey: "nav.projects" },
   { key: "gallery", to: ROUTES.gallery, labelKey: "nav.gallery" },
   { key: "favorites", to: ROUTES.favorites, labelKey: "nav.favorites" },
@@ -103,6 +107,7 @@ export const HIDE_SIDEBAR_PATHS = [
   ROUTES.settings,
   ROUTES.extract,
   ROUTES.canvas,
+  ROUTES.modeling,
   ROUTES.gallery,
   ROUTES.favorites,
   ROUTES.trash,
@@ -112,6 +117,7 @@ const HIDE_SIDEBAR_KINDS = new Set([
   "settings",
   "extract",
   "canvas",
+  "modeling",
   "gallery",
   "favorites",
   "trash",
@@ -125,6 +131,11 @@ export const ROUTE_LAYOUTS: Record<RouteCategory, RouteLayout> = {
   },
   extract: {
     kind: "extract",
+    sidebar: { type: "hidden", useProjectFromPath: false },
+    clearProjectOnEnter: true,
+  },
+  modeling: {
+    kind: "modeling",
     sidebar: { type: "hidden", useProjectFromPath: false },
     clearProjectOnEnter: true,
   },
@@ -184,7 +195,8 @@ export type RouteContext =
         | "trash"
         | "favorites"
         | "extract"
-        | "canvas";
+        | "canvas"
+        | "modeling";
       pathname: string;
       projectId: null;
       conversationId: null;
@@ -292,6 +304,10 @@ export function getRouteContext(pathname: string): RouteContext {
       projectId: null,
       conversationId: null,
     };
+  }
+
+  if (normalizedPathname === ROUTES.modeling) {
+    return { kind: "modeling", pathname: normalizedPathname, projectId: null, conversationId: null };
   }
 
   if (normalizedPathname === ROUTES.canvas) {

@@ -86,6 +86,29 @@ pub(crate) fn create(
     project_id: Option<&str>,
     name: Option<&str>,
 ) -> Result<CanvasDocument, AppError> {
+    create_with_content(db, root, project_id, name, &default_canvas_content())
+}
+
+pub(crate) fn create_model(
+    db: &Database,
+    root: &Path,
+    project_id: Option<&str>,
+    name: Option<&str>,
+) -> Result<CanvasDocument, AppError> {
+    let content = serde_json::from_str(include_str!("../../../shared/modeling-document.v1.json"))
+        .map_err(|error| AppError::Validation {
+        message: error.to_string(),
+    })?;
+    create_with_content(db, root, project_id, name, &content)
+}
+
+fn create_with_content(
+    db: &Database,
+    root: &Path,
+    project_id: Option<&str>,
+    name: Option<&str>,
+    content: &CanvasDocumentContent,
+) -> Result<CanvasDocument, AppError> {
     let documents_dir = ensure_canvas_dirs(root)?.documents;
     let timestamp = current_timestamp();
     let id = uuid::Uuid::new_v4().to_string();
@@ -96,7 +119,7 @@ pub(crate) fn create(
         .to_string();
 
     let document_path = documents_dir.join(format!("{id}.json"));
-    write_json_file(&document_path, &default_canvas_content())?;
+    write_json_file(&document_path, content)?;
 
     let conn = db.connection()?;
     let project_id = crate::projects::resolve_project_id(&conn, project_id)
@@ -111,8 +134,8 @@ pub(crate) fn create(
             project_id,
             name,
             document_path.to_string_lossy().to_string(),
-            1024,
-            1024,
+            content.frame.width as i64,
+            content.frame.height as i64,
             timestamp
         ],
     )
@@ -226,6 +249,34 @@ pub(crate) fn list(
         .filter_map(|row| row.ok())
         .collect();
 
+    Ok(documents)
+}
+
+pub(crate) fn list_models(
+    db: &Database,
+    project_id: Option<&str>,
+) -> Result<Vec<CanvasDocument>, AppError> {
+    #[derive(serde::Deserialize)]
+    struct DocumentHeader {
+        promo: Option<ModelHeader>,
+    }
+    #[derive(serde::Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct ModelHeader {
+        model: Option<serde::de::IgnoredAny>,
+        active_variant_id: Option<String>,
+    }
+    let mut documents = list(db, project_id)?;
+    // Read only the model marker, without loading textures or normalizing old documents.
+    documents.retain(|doc| {
+        let Ok(file) = fs::File::open(&doc.document_path) else {
+            return false;
+        };
+        let header = serde_json::from_reader::<_, DocumentHeader>(std::io::BufReader::new(file));
+        header.ok().and_then(|h| h.promo).is_some_and(|promo| {
+            promo.model.is_some() || promo.active_variant_id.as_deref() == Some("model-view")
+        })
+    });
     Ok(documents)
 }
 

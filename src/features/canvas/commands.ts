@@ -1,3 +1,5 @@
+import { validStoredModel } from "../promo/model/types";
+import modelDocument from "../../../shared/modeling-document.v1.json";
 import { invoke } from "@tauri-apps/api/core";
 import { flushCanvasSaves } from "../../lib/canvas/persistence";
 import { hasTauriRuntime } from "../../lib/desktop";
@@ -5,6 +7,12 @@ import type { CanvasDocument, CanvasDocumentContent, CanvasDocumentWithContent }
 
 import { editBrowserDocument, getBrowserDocument, listBrowserDocuments } from "./browserDocuments";
 const BROWSER_DEFAULT_PROJECT_ID = "browser-default-project";
+
+function initialModelContent(): CanvasDocumentContent {
+  const { model, ...promo } = modelDocument.promo;
+  if (!validStoredModel(model)) throw new Error("Invalid initial model document");
+  return structuredClone({ ...modelDocument, promo: { ...promo, model } }) as CanvasDocumentContent;
+}
 
 function defaultCanvasContent(): CanvasDocumentContent {
   return {
@@ -36,6 +44,7 @@ function browserCanvasProjectId(projectId?: string | null): string {
 export async function createCanvasDocument(
   projectId?: string | null,
   name?: string | null,
+  modeling = false,
 ): Promise<CanvasDocument> {
   if (!hasTauriRuntime()) {
     const timestamp = new Date().toISOString();
@@ -52,7 +61,7 @@ export async function createCanvasDocument(
       created_at: timestamp,
       updated_at: timestamp,
       deleted_at: null,
-      content: defaultCanvasContent(),
+      content: modeling ? initialModelContent() : defaultCanvasContent(),
     };
     return editBrowserDocument(document.id, () => document);
   }
@@ -60,6 +69,7 @@ export async function createCanvasDocument(
   return invoke("create_canvas_document", {
     projectId: projectId || null,
     name: name || null,
+    ...(modeling && { modeling: true }),
   });
 }
 
@@ -80,19 +90,29 @@ export async function duplicateDesignDocument(sourceId: string, name: string, ex
 
 export async function listCanvasDocuments(
   projectId?: string | null,
+  modelingOnly = false,
 ): Promise<CanvasDocument[]> {
   if (!hasTauriRuntime()) {
     const browserProjectId = browserCanvasProjectId(projectId);
-    return (await listBrowserDocuments())
+    const documents = (await listBrowserDocuments())
       .filter(
         (document) =>
           document.project_id === browserProjectId &&
           document.deleted_at === null,
       )
       .sort((left, right) => right.updated_at.localeCompare(left.updated_at));
+    if (!modelingOnly) return documents;
+    const included = await Promise.all(documents.map(async doc => {
+      if (doc.hasModel !== undefined) return doc.hasModel;
+      // Older IndexedDB metadata predates the 3D picker.
+      const promo = (await getBrowserDocument(doc.id))?.content.promo;
+      return !!promo?.model || promo?.activeVariantId === "model-view";
+    }));
+    return documents.filter((_, index) => included[index]);
   }
 
   return invoke("list_canvas_documents", {
+    ...(modelingOnly && { modelingOnly: true }),
     projectId: projectId || null,
   });
 }

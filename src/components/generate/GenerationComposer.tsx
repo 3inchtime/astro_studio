@@ -473,7 +473,7 @@ export default function GenerationComposer({
             <div className="proof-composer-footer">
               <div className="proof-composer-tools flex shrink-0 flex-wrap items-center justify-between gap-2">
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
-                  <div className="proof-composer-modes flex items-center gap-1">
+                  <div className="proof-composer-modes flex items-center gap-1" data-second={composerMode === "deep-thinking"}>
                     <IconButton
                       icon={SendHorizontal}
                       label={t("generate.mode.direct")}
@@ -550,8 +550,6 @@ export default function GenerationComposer({
                   aria-busy={optimizeMutation.isPending}
                   aria-label={t("generate.llm.optimize")}
                   title={hasEditSources ? t("generate.llm.optimizeWithImages") : t("generate.llm.optimizeTitle")}
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
                   className="studio-icon-button studio-control-subtle focus-ring flex cursor-pointer items-center justify-center gap-1.5 rounded px-3 py-2 text-xs font-medium text-muted hover:bg-subtle hover:text-foreground"
                 >
                   {optimizeMutation.isPending ? (
@@ -564,12 +562,20 @@ export default function GenerationComposer({
                 {/* Send button */}
                 <motion.button
                   onClick={submit}
+                  onPointerMove={({ currentTarget, pointerType, clientX, clientY }) => {
+                    if (pointerType !== "mouse" || document.documentElement.dataset.reduceMotion === "true") return;
+                    const box = currentTarget.getBoundingClientRect();
+                    currentTarget.style.setProperty("--arrow-x", `${4 * ((clientX - box.left) / box.width - 0.5)}px`);
+                    currentTarget.style.setProperty("--arrow-y", `${6 * ((clientY - box.top) / box.height - 0.5)}px`);
+                  }}
+                  onPointerLeave={({ currentTarget }) => {
+                    currentTarget.style.removeProperty("--arrow-x");
+                    currentTarget.style.removeProperty("--arrow-y");
+                  }}
                   disabled={cannotSubmit}
                   aria-label={submitLabel}
                   title={submitLabel}
-                  whileHover={{ scale: 1.01 }}
-                  whileTap={{ scale: 0.98 }}
-                  className="proof-submit studio-control-primary focus-ring flex h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
+                  className="proof-generate-submit studio-control-primary focus-ring flex h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {isGenerating || isPromptAgentRunning ? (
                     <Loader2 size={15} className="animate-spin" />
