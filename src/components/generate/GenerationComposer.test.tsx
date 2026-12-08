@@ -9,6 +9,12 @@ vi.mock("react-i18next", () => ({
       options?.defaultValue ?? key,
   }),
 }));
+vi.mock("../../lib/useConfiguredImageModels", () => ({
+  useConfiguredImageModels: () => ({
+    models: [{ model: "gpt-image-2", provider: "OpenAI" }, { model: "nano-banana", provider: "Google" }],
+    loading: false,
+  }),
+}));
 vi.mock("../../lib/api", () => ({ toAssetUrl: (path: string) => path }));
 const llmState = vi.hoisted(() => ({ optimize: vi.fn(), configs: [] as { id: string; name: string; enabled: boolean; capability: string }[] }));
 beforeEach(() => { llmState.configs = []; llmState.optimize.mockReset().mockResolvedValue("Optimized"); });

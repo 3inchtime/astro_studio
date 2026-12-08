@@ -1230,11 +1230,7 @@ fn response_path_matches_context(path: &Path, context: &GenerationExecutionConte
 pub(crate) fn validate_provider_execution_snapshot(
     snapshot: &GenerationExecutionSnapshot,
 ) -> Result<(), GenerationExecutionError> {
-    let expected_provider_kind = match provider_for_model(&snapshot.context.model) {
-        ImageProvider::OpenAi => "openai",
-        ImageProvider::Gemini => "gemini",
-        ImageProvider::Unknown => "unresolved",
-    };
+    let expected_provider_kind = provider_for_model(&snapshot.context.model).snapshot_name();
     if snapshot.context.provider_kind != expected_provider_kind
         || snapshot.request.model != snapshot.context.model
         || snapshot.request.conversation_id != snapshot.context.conversation_id
@@ -3064,11 +3060,7 @@ pub(crate) fn prepare_generation_job(
     let (provider_kind, provider_profile_id, endpoint_snapshot, status, finished_at, error_code) =
         match active_profile {
             Ok(profile) => {
-                let provider_kind = match provider_for_model(&model) {
-                    ImageProvider::OpenAi => "openai",
-                    ImageProvider::Gemini => "gemini",
-                    ImageProvider::Unknown => "unresolved",
-                };
+                let provider_kind = provider_for_model(&model).snapshot_name();
                 let provider_profile_id = profile.id;
                 let api_key_is_present = !profile.api_key.trim().is_empty();
                 let endpoint_snapshot = image_endpoint_url_for_model_settings(

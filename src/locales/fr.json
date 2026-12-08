@@ -1,4 +1,8 @@
 {
+  "modelPicker.loading": "Chargement des modèles…",
+  "modelPicker.unavailable": "{{name}} · Indisponible",
+  "modelPicker.empty": "Aucun modèle configuré",
+  "modelPicker.settings": "Configurer les modèles",
   "canvasNode.choose": "Choisir un canevas",
   "canvasNode.missingInputs": "Publiez d’abord les images des nœuds connectés.",
   "canvasNode.back": "Revenir aux nœuds",
@@ -648,6 +652,7 @@
   "generate.quality.max": "Maximale",
   "generate.tooManyReferences": "Ce modèle accepte jusqu’à {{count}} images de référence.",
   "generate.unsupportedParameters": "Paramètres non pris en charge pour le modèle sélectionné.",
+  "models.gptImage25": "GPT Image 2.5",
   "models.gptImageFlare": "GPT Image 2.5 Flare",
   "models.gptImageSunburst": "GPT Image 2.5 Sunburst",
   "models.nanoBanana21": "Nano Banana 2.1",

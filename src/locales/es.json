@@ -1,4 +1,8 @@
 {
+  "modelPicker.loading": "Cargando modelos…",
+  "modelPicker.unavailable": "{{name}} · No disponible",
+  "modelPicker.empty": "No hay modelos configurados",
+  "modelPicker.settings": "Configurar modelos",
   "canvasNode.choose": "Elegir un lienzo",
   "canvasNode.missingInputs": "Publica primero las imágenes de los nodos conectados.",
   "canvasNode.back": "Volver a los nodos",
@@ -648,6 +652,7 @@
   "generate.quality.max": "Máxima",
   "generate.tooManyReferences": "Este modelo admite hasta {{count}} imágenes de referencia.",
   "generate.unsupportedParameters": "Parámetros no admitidos para el modelo de imagen seleccionado.",
+  "models.gptImage25": "GPT Image 2.5",
   "models.gptImageFlare": "GPT Image 2.5 Flare",
   "models.gptImageSunburst": "GPT Image 2.5 Sunburst",
   "models.nanoBanana21": "Nano Banana 2.1",

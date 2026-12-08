@@ -308,16 +308,35 @@ pub(crate) fn load_recipe_for_client_request(
         .transpose()
 }
 
+fn load_recipe_for_output(db: &Database, path: &str) -> Result<Option<GenerationRecipe>, AppError> {
+    let id: Option<String> = db
+        .connection()?
+        .query_row(
+            "SELECT i.generation_id FROM images i JOIN generations g ON g.id=i.generation_id
+         WHERE i.file_path=?1 AND g.deleted_at IS NULL
+         GROUP BY i.file_path HAVING COUNT(DISTINCT i.generation_id)=1",
+            [path],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(|_| invalid("Cannot read saved output"))?;
+    id.map(|id| load_recipe(db, &id)).transpose()
+}
+
 #[tauri::command]
 pub(crate) fn get_generation_recipe(
     db: tauri::State<'_, Database>,
     generation_id: Option<String>,
     client_request_id: Option<String>,
+    output_path: Option<String>,
 ) -> Result<Option<GenerationRecipe>, AppError> {
-    match (generation_id, client_request_id) {
-        (Some(id), None) => load_recipe(db.inner(), &id).map(Some),
-        (None, Some(id)) => load_recipe_for_client_request(db.inner(), &id),
-        _ => Err(invalid("Select exactly one generation or client request")),
+    match (generation_id, client_request_id, output_path) {
+        (Some(id), None, None) => load_recipe(db.inner(), &id).map(Some),
+        (None, Some(id), None) => load_recipe_for_client_request(db.inner(), &id),
+        (None, None, Some(path)) => load_recipe_for_output(db.inner(), &path),
+        _ => Err(invalid(
+            "Select exactly one generation, client request or output",
+        )),
     }
 }
 
@@ -414,6 +433,26 @@ mod tests {
             ..supported
         };
         assert!(validate_saved_recipe_options(ENGINE_GPT_IMAGE_2, &unsupported, 0).is_err());
+        drop(db);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn legacy_output_lookup_matches_the_exact_saved_path() {
+        let dir = std::env::temp_dir().join(format!("recipe-output-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let db = Database::open(&dir.join("test.db")).unwrap();
+        db.run_migrations().unwrap();
+        db.connection().unwrap().execute_batch(r#"
+            INSERT INTO generations(id,prompt,engine,source_image_paths)
+            VALUES('edit','test','gpt-image-2','["original.png"]');
+            INSERT INTO images(id,generation_id,file_path) VALUES('image','edit','/outputs/result.png');
+        "#).unwrap();
+        assert!(load_recipe_for_output(&db, "result.png").unwrap().is_none());
+        let recipe = load_recipe_for_output(&db, "/outputs/result.png")
+            .unwrap()
+            .unwrap();
+        assert_eq!(recipe.source_image_paths, ["original.png"]);
         drop(db);
         std::fs::remove_dir_all(dir).unwrap();
     }

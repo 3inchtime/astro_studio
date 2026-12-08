@@ -1,4 +1,8 @@
 {
+  "modelPicker.loading": "Loading models…",
+  "modelPicker.unavailable": "{{name}} · Unavailable",
+  "modelPicker.empty": "No configured models",
+  "modelPicker.settings": "Configure models",
   "canvasNode.choose": "Choose a canvas",
   "canvasNode.missingInputs": "Publish the connected images before placing them.",
   "canvasNode.back": "Back to nodes",
@@ -604,6 +608,7 @@
   "generate.quality.max": "Maximum",
   "generate.tooManyReferences": "This model supports up to {{count}} reference images.",
   "generate.unsupportedParameters": "Unsupported parameters for the selected image model.",
+  "models.gptImage25": "GPT Image 2.5",
   "models.gptImageFlare": "GPT Image 2.5 Flare",
   "models.gptImageSunburst": "GPT Image 2.5 Sunburst",
   "models.nanoBanana21": "Nano Banana 2.1",

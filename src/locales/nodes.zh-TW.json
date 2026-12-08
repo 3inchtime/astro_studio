@@ -32,7 +32,7 @@
   "cancelConnection": "取消連線",
   "zoomIn": "放大",
   "zoomOut": "縮小",
-  "fit": "顯示所有節點",
+  "fit": "一鍵置中",
   "empty": "新增節點以建立工作流程。",
   "close": "關閉",
   "unableToLoad": "無法顯示影像",
@@ -80,5 +80,35 @@
   "referenceOrigin": {
     "generated": "生成的參考圖",
     "capture": "取景參考圖"
+  },
+  "compare": {
+    "setup": "比較模型",
+    "choose": "至少選擇兩個模型",
+    "estimate": "{{requests}} 個請求 · 預計 {{images}} 張圖",
+    "start": "開始比較生成",
+    "results": "比較結果",
+    "retry": "重試此模型",
+    "continue": "用這張圖繼續迭代",
+    "reset": "重設檢視",
+    "image": "{{model}} · 第 {{n}} 張",
+    "pan": "拖曳即可平移，也可聚焦圖片後用方向鍵移動。",
+    "status": {
+      "queued": "排隊中",
+      "running": "生成中",
+      "completed": "已完成",
+      "failed": "失敗",
+      "uncertain": "結果未知"
+    }
+  },
+  "editCompare": {
+    "resultMode": "結果",
+    "compareMode": "比較",
+    "action": "對比原圖",
+    "original": "原圖",
+    "result": "編輯結果",
+    "originalNumber": "原圖 {{n}}",
+    "slider": "原圖顯示比例",
+    "loading": "正在讀取原圖…",
+    "unavailable": "無法讀取此次編輯的原圖"
   }
 }

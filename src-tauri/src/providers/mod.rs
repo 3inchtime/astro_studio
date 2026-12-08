@@ -532,7 +532,8 @@ pub(crate) fn get_model_provider_profiles(
     db: &Database,
     model: String,
 ) -> Result<ProviderProfilesDto, AppError> {
-    read_model_provider_profiles_state(db, &model).map(Into::into)
+    read_model_provider_profiles_state(db, &model)
+        .map(|state| ProviderProfilesDto::for_model(&model, state))
 }
 
 pub(crate) fn save_model_provider_profiles(
@@ -569,7 +570,7 @@ pub(crate) fn save_provider_profile_updates(
         },
         &kept_ids,
     )
-    .map(Into::into)
+    .map(|state| ProviderProfilesDto::for_model(model, state))
 }
 
 pub(crate) fn create_model_provider_profile(
@@ -586,7 +587,8 @@ pub(crate) fn create_model_provider_profile(
         api_key: String::new(),
         endpoint_settings: default_endpoint_settings_for_model(normalized_model),
     });
-    save_model_provider_metadata_state(db, normalized_model, state).map(Into::into)
+    save_model_provider_metadata_state(db, normalized_model, state)
+        .map(|state| ProviderProfilesDto::for_model(normalized_model, state))
 }
 
 pub(crate) fn delete_model_provider_profile(
@@ -608,7 +610,8 @@ pub(crate) fn delete_model_provider_profile(
             .map(|profile| profile.id.clone())
             .unwrap_or_default();
     }
-    save_model_provider_metadata_state(db, normalized_model, state).map(Into::into)
+    save_model_provider_metadata_state(db, normalized_model, state)
+        .map(|state| ProviderProfilesDto::for_model(normalized_model, state))
 }
 
 pub(crate) fn set_active_model_provider(
@@ -628,7 +631,8 @@ pub(crate) fn set_active_model_provider(
         });
     }
     state.active_provider_id = provider_id;
-    save_model_provider_metadata_state(db, normalized_model, state).map(Into::into)
+    save_model_provider_metadata_state(db, normalized_model, state)
+        .map(|state| ProviderProfilesDto::for_model(normalized_model, state))
 }
 
 pub(crate) fn get_image_model(db: &Database) -> Result<String, AppError> {

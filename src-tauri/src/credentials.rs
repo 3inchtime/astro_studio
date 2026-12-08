@@ -480,6 +480,8 @@ impl Database {
 
 #[derive(Serialize)]
 pub(crate) struct ProviderProfileDto {
+    pub generation_available: bool,
+    pub edit_available: bool,
     pub id: String,
     pub name: String,
     pub endpoint_settings: crate::models::EndpointSettings,
@@ -491,18 +493,40 @@ pub(crate) struct ProviderProfilesDto {
     pub active_provider_id: String,
     pub profiles: Vec<ProviderProfileDto>,
 }
-impl From<crate::models::ModelProviderProfilesState> for ProviderProfilesDto {
-    fn from(state: crate::models::ModelProviderProfilesState) -> Self {
+impl ProviderProfilesDto {
+    pub(crate) fn for_model(model: &str, state: crate::models::ModelProviderProfilesState) -> Self {
+        use crate::model_registry::{
+            image_endpoint_url_for_model_settings, image_model, ImageEndpointKind,
+        };
+        let provider = crate::image_engines::provider_for_model(model).snapshot_name();
+        let supports_edit = image_model(model).is_some_and(|spec| spec.profile.supports_edit);
         Self {
             active_provider_id: state.active_provider_id,
             profiles: state
                 .profiles
                 .into_iter()
-                .map(|p| ProviderProfileDto {
-                    credential: CredentialStatus::from_secret(&p.api_key),
-                    id: p.id,
-                    name: p.name,
-                    endpoint_settings: p.endpoint_settings,
+                .map(|p| {
+                    let credential = CredentialStatus::from_secret(&p.api_key);
+                    let available = |kind| {
+                        credential.api_key_configured
+                            && crate::generation_jobs::executable_provider_snapshot_is_valid(
+                                provider,
+                                &p.id,
+                                &image_endpoint_url_for_model_settings(
+                                    model,
+                                    &p.endpoint_settings,
+                                    kind,
+                                ),
+                            )
+                    };
+                    ProviderProfileDto {
+                        generation_available: available(ImageEndpointKind::Generate),
+                        edit_available: supports_edit && available(ImageEndpointKind::Edit),
+                        credential,
+                        id: p.id,
+                        name: p.name,
+                        endpoint_settings: p.endpoint_settings,
+                    }
                 })
                 .collect(),
         }

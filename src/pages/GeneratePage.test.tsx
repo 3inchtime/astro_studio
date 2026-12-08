@@ -9,6 +9,7 @@ import {
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { StrictMode } from "react";
+import { getImageModelCatalogEntry } from "../lib/modelCatalog";
 import GeneratePage from "./GeneratePage";
 
 vi.mock("../features/nodes/NodeWorkspace", () => ({ default: () => <section>test node workspace</section> }));
@@ -21,6 +22,13 @@ function TestWrapper({ children }: { children: React.ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
+}
+
+async function chooseModel(model: string) {
+  const picker = screen.getByLabelText("Model");
+  await waitFor(() => expect(picker).toBeEnabled());
+  fireEvent.click(picker);
+  fireEvent.click(await screen.findByRole("option", { name: getImageModelCatalogEntry(model).i18nKey }));
 }
 
 const getConversationGenerations = vi.fn();
@@ -904,22 +912,17 @@ describe("GeneratePage", () => {
     expect(screen.getByDisplayValue("Saved prompt")).toBeInTheDocument();
   });
 
-  it("renders every registered model from the shared catalog in the model selector", async () => {
+  it("offers only configured models in the traditional composer", async () => {
+    const state = await getModelProviderProfiles("gpt-image-2");
+    getModelProviderProfiles.mockImplementation(async model =>
+      model === "gpt-image-2" ? state : { active_provider_id: "missing", profiles: [] });
     render(<GeneratePage />, { wrapper: TestWrapper });
-
-    await waitFor(() => {
-      expect(getConversationGenerations).toHaveBeenCalledWith("conversation-1");
-    });
-
-    const { IMAGE_MODEL_CATALOG } = await import("../lib/modelCatalog");
-    const modelSelect = await screen.findByLabelText("Model");
-    const optionNames = within(modelSelect)
-      .getAllByRole("option")
-      .map((option) => option.textContent);
-
-    expect(optionNames).toEqual(
-      IMAGE_MODEL_CATALOG.map((entry) => entry.i18nKey),
-    );
+    const picker = await screen.findByLabelText("Model");
+    await waitFor(() => expect(picker).toBeEnabled());
+    fireEvent.click(picker);
+    const options = await screen.findAllByRole("option", { name: getImageModelCatalogEntry("gpt-image-2").i18nKey });
+    expect(options).toHaveLength(1);
+    expect(within(screen.getByRole("listbox")).getAllByRole("option")).toHaveLength(1);
   });
 
   it("submits the pixel size selected in the composer", async () => {
@@ -1174,9 +1177,7 @@ describe("GeneratePage", () => {
       expect(getConversationGenerations).toHaveBeenCalledWith("conversation-1");
     });
 
-    fireEvent.change(screen.getByLabelText("Model"), {
-      target: { value: "nano-banana" },
-    });
+    await chooseModel("nano-banana");
     fireEvent.change(
       screen.getByPlaceholderText("Describe the image you want to generate..."),
       { target: { value: "A neon paper crane" } },
@@ -1213,9 +1214,7 @@ describe("GeneratePage", () => {
       expect(getConversationGenerations).toHaveBeenCalledWith("conversation-1");
     });
 
-    fireEvent.change(screen.getByLabelText("Model"), {
-      target: { value: "nano-banana" },
-    });
+    await chooseModel("nano-banana");
     fireEvent.change(
       screen.getByPlaceholderText("Describe the image you want to generate..."),
       { target: { value: "A luminous banana nebula" } },
@@ -1404,9 +1403,7 @@ describe("GeneratePage", () => {
     });
 
     expect(screen.queryByLabelText("Input fidelity")).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Model"), {
-      target: { value: "nano-banana" },
-    });
+    await chooseModel("nano-banana");
 
     await waitFor(() => {
       expect(saveImageModel).toHaveBeenCalledWith("nano-banana");
@@ -1496,7 +1493,7 @@ describe("GeneratePage", () => {
     });
 
     await waitFor(() => {
-      expect(screen.getByLabelText("Model")).toHaveValue("nano-banana");
+      expect(screen.getByLabelText("Model")).toHaveTextContent(getImageModelCatalogEntry("nano-banana").i18nKey);
     });
     expect(
       screen.getByRole("button", { name: "Upload Source" }),
@@ -1548,7 +1545,7 @@ describe("GeneratePage", () => {
     pickedSourcesDeferred.resolve(["/tmp/picked-after-hydration.png"]);
 
     await waitFor(() => {
-      expect(screen.getByLabelText("Model")).toHaveValue("nano-banana");
+      expect(screen.getByLabelText("Model")).toHaveTextContent(getImageModelCatalogEntry("nano-banana").i18nKey);
     });
 
     await waitFor(() => {
@@ -1589,9 +1586,7 @@ describe("GeneratePage", () => {
       expect(getConversationGenerations).toHaveBeenCalledWith("conversation-1");
     });
 
-    fireEvent.change(screen.getByLabelText("Model"), {
-      target: { value: "nano-banana" },
-    });
+    await chooseModel("nano-banana");
     fireEvent.click(screen.getByRole("button", { name: "Edit image" }));
 
     expect(screen.getByText("Editing 1 source image")).toBeInTheDocument();
@@ -1800,9 +1795,7 @@ describe("GeneratePage", () => {
     await waitFor(() =>
       expect(getConversationGenerations).toHaveBeenCalledWith("conversation-1"),
     );
-    fireEvent.change(screen.getByLabelText("Model"), {
-      target: { value: "gpt-image-2.5-flare" },
-    });
+    await chooseModel("gpt-image-2.5-flare");
     fireEvent.change(screen.getByLabelText("Quality"), {
       target: { value: "max" },
     });
@@ -1819,9 +1812,7 @@ describe("GeneratePage", () => {
         }),
       ),
     );
-    fireEvent.change(screen.getByLabelText("Model"), {
-      target: { value: "gemini-nano-banana-2.1" },
-    });
+    await chooseModel("gemini-nano-banana-2.1");
     expect(screen.queryByLabelText("Quality")).toBeNull();
     fireEvent.change(screen.getByLabelText("Resolution"), {
       target: { value: "2K" },
@@ -1847,9 +1838,7 @@ describe("GeneratePage", () => {
   it("submits 2.6 GIF settings from the composer without stale streaming controls", async () => {
     render(<GeneratePage />, { wrapper: TestWrapper });
     await waitFor(() => expect(getImageModel).toHaveBeenCalled());
-    fireEvent.change(screen.getByLabelText("Model"), {
-      target: { value: "gpt-image-2.6-flare" },
-    });
+    await chooseModel("gpt-image-2.6-flare");
     fireEvent.click(screen.getByLabelText("generate.advanced.stream"));
     fireEvent.change(screen.getByLabelText("Format"), {
       target: { value: "gif" },
@@ -1893,9 +1882,7 @@ describe("GeneratePage", () => {
   it("switches SVG to one output and keeps author controls optional", async () => {
     render(<GeneratePage />, { wrapper: TestWrapper });
     await waitFor(() => expect(getImageModel).toHaveBeenCalled());
-    fireEvent.change(screen.getByLabelText("Model"), {
-      target: { value: "gpt-image-2.6-sunburst" },
-    });
+    await chooseModel("gpt-image-2.6-sunburst");
     fireEvent.change(screen.getByLabelText("Count"), {
       target: { value: "4" },
     });

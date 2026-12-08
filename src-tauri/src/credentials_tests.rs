@@ -197,10 +197,13 @@ fn ipc_dtos_never_expose_secrets_or_references_and_write_actions_are_explicit() 
         serde_json::from_str::<Vec<_>>(&profile("secret-read-boundary"))
             .unwrap()
             .remove(0);
-    let dto = ProviderProfilesDto::from(crate::models::ModelProviderProfilesState {
-        active_provider_id: "one".into(),
-        profiles: vec![profile],
-    });
+    let dto = ProviderProfilesDto::for_model(
+        "gpt-image-2",
+        crate::models::ModelProviderProfilesState {
+            active_provider_id: "one".into(),
+            profiles: vec![profile],
+        },
+    );
     let value = serde_json::to_value(dto).unwrap();
     let wire = value.to_string();
     assert!(!wire.contains("secret-read-boundary"));
@@ -225,6 +228,23 @@ fn ipc_dtos_never_expose_secrets_or_references_and_write_actions_are_explicit() 
     )
     .is_err());
 }
+#[test]
+fn availability_uses_the_execution_snapshot_for_each_operation() {
+    let mut p: crate::models::ModelProviderProfile =
+        serde_json::from_str::<Vec<_>>(&profile("configured"))
+            .unwrap()
+            .remove(0);
+    p.endpoint_settings.mode = "full_url".into();
+    p.endpoint_settings.edit_url = "https://example.test/edits?api_key=example".into();
+    let state = crate::models::ModelProviderProfilesState {
+        active_provider_id: p.id.clone(),
+        profiles: vec![p],
+    };
+    let dto = ProviderProfilesDto::for_model("gpt-image-2", state);
+    assert!(dto.profiles[0].generation_available);
+    assert!(!dto.profiles[0].edit_available);
+}
+
 #[test]
 fn rollback_of_legacy_library_remigrates_before_internal_use() {
     let f = Fixture::new();
@@ -364,7 +384,7 @@ fn system_only_keys_are_unconfigured_until_reentered_locally() {
     db.set_setting("llm_configs", &llm.to_string()).unwrap();
 
     let state = crate::providers::read_model_provider_profiles_state(&db, "gpt-image-2").unwrap();
-    let dto = ProviderProfilesDto::from(state.clone());
+    let dto = ProviderProfilesDto::for_model("gpt-image-2", state.clone());
     assert_eq!(dto.profiles[0].name, "One");
     assert!(!dto.profiles[0].credential.api_key_configured);
     assert!(db
@@ -407,7 +427,8 @@ fn missing_vault_entry_is_unconfigured_and_can_be_kept_replaced_or_cleared() {
     f.vault.0.lock().unwrap().clear();
     let state = crate::providers::read_model_provider_profiles_state(&f.db, "gpt-image-2").unwrap();
     assert!(state.profiles[0].api_key.is_empty());
-    let dto = serde_json::to_value(ProviderProfilesDto::from(state.clone())).unwrap();
+    let dto =
+        serde_json::to_value(ProviderProfilesDto::for_model("gpt-image-2", state.clone())).unwrap();
     assert_eq!(dto["profiles"][0]["api_key_configured"], false);
     let make = |action: Value| {
         serde_json::from_value::<ProviderProfileWrite>(json!({"id":"one","name":"Updated","endpoint_settings":state.profiles[0].endpoint_settings,"credential_update":action})).unwrap()

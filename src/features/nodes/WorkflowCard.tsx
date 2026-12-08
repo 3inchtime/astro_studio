@@ -2,7 +2,7 @@ import { IconButton } from "../../components/common/IconButton";
 import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import {
   Aperture, Box, Frame, Images, Scan,
-  GitBranchPlus,
+  GitBranchPlus, Columns2,
   GripVertical,
   Image as ImageIcon,
   ImagePlus,
@@ -14,7 +14,8 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import WorkflowImage from "./WorkflowImage";
-import { IMAGE_MODEL_CATALOG, getImageModelCatalogEntry } from "../../lib/modelCatalog";
+import ConfiguredModelPicker from "../../components/generate/ConfiguredModelPicker";
+import { getImageModelCatalogEntry } from "../../lib/modelCatalog";
 import NodeImageInputs from "./NodeImageInputs";
 import { isGenerator, type ImageInput, type WorkflowNode } from "./graph";
 
@@ -23,6 +24,7 @@ export type Port = { id: string; type: "source" | "target" };
 export type CardNode = Node<{
   node: WorkflowNode;
   inputError?: string;
+  modelAvailable: boolean;
   imageInputs: ImageInput[];
   referenceOrigin?: "generated" | "capture";
   published: boolean;
@@ -39,6 +41,8 @@ export type CardNode = Node<{
   pick: (id: string) => void;
   preview: (path: string) => void;
   variation: (id: string) => void;
+  compare?: (id: string) => void;
+  viewComparison: (id: string) => void;
   detach?: (id: string) => void;
 }, "workflow">;
 
@@ -118,14 +122,9 @@ export default function WorkflowCard({ data }: NodeProps<CardNode>) {
             onClick={() => data.update(node.id, { resultPath: image })}><WorkflowImage path={image} alt="" /></button>)}
         </div>}
         {data.inputsChanged && <span role="status" className="workflow-stale">{t("nodes.changed")}</span>}
-        <label className="workflow-model">
-          <span>{t("nodes.model")}</span>
-          <select className="nowheel" value={node.unavailableModel ? "" : node.model} disabled={busy}
-            onChange={event => data.update(node.id, { model: event.target.value as WorkflowNode["model"], unavailableModel: undefined, size: undefined, aspectRatio: undefined, imageCount: undefined })}>
-            {node.unavailableModel && <option value="" disabled>{node.unavailableModel}</option>}
-            {IMAGE_MODEL_CATALOG.filter(entry => node.kind !== "imageToImage" || entry.supportsEdit).map(entry => <option key={entry.id} value={entry.id}>{t(entry.i18nKey)}</option>)}
-          </select>
-        </label>
+        <ConfiguredModelPicker label={t("nodes.model")} value={node.model} disabled={busy}
+            unavailableName={node.unavailableModel} editing={node.kind === "imageToImage" || data.imageInputs.length > 0}
+            onChange={model => data.update(node.id, { model, unavailableModel: undefined, size: undefined, aspectRatio: undefined, imageCount: undefined })} />
         <div className="workflow-settings">
           {options.aspectRatios?.length ? <label className="workflow-model"><span>{t("generate.aspectRatioLabel")}</span>
             <select disabled={busy} value={node.aspectRatio ?? defaults.aspectRatio} onChange={event => data.update(node.id, { aspectRatio: event.target.value })}>
@@ -141,8 +140,25 @@ export default function WorkflowCard({ data }: NodeProps<CardNode>) {
         </div>
         {node.clientRequestId && node.error && data.detach
           ? <IconButton icon={Unlink} label={t("nodes.detachRequest")} className="workflow-secondary" onClick={() => data.detach?.(node.id)} />
-          : <button type="button" className="workflow-run" aria-busy={running} disabled={busy} onClick={() => data.run(node.id)} title={t(running ? "nodes.running" : "nodes.run")} aria-label={t(running ? "nodes.running" : "nodes.run")}>{running ? <LoaderCircle size={15} className="animate-spin motion-reduce:animate-none" /> : <Play size={15} aria-hidden />}<span>{t(running ? "nodes.running" : "nodes.run")}</span></button>}
+          : <button type="button" className="workflow-run" aria-busy={running} disabled={busy || !data.modelAvailable} onClick={() => data.run(node.id)} title={t(running ? "nodes.running" : "nodes.run")} aria-label={t(running ? "nodes.running" : "nodes.run")}>{running ? <LoaderCircle size={15} className="animate-spin motion-reduce:animate-none" /> : <Play size={15} aria-hidden />}<span>{t(running ? "nodes.running" : "nodes.run")}</span></button>}
+        {data.compare && <div className="workflow-comparison-actions">
+          {node.comparisonId && <button type="button" className="workflow-secondary" onClick={() => data.viewComparison(node.comparisonId!)}>
+            <Columns2 size={15} aria-hidden />{t("nodes.compare.results")}
+          </button>}
+          <button type="button" className="workflow-secondary" disabled={busy} onClick={() => data.compare?.(node.id)}>
+            <GitBranchPlus size={15} aria-hidden />{t("nodes.compare.setup")}
+          </button>
+        </div>}
       </>}
+      {path && Boolean(node.resultOriginalPaths?.length || node.comparisonResultRequestId && node.comparisonRequest?.paths.length)
+        && (generator || node.snapshotImagePath === path || node.results?.includes(path)) && <button type="button"
+          className="workflow-secondary" onClick={() => data.preview(path)}>
+          <Columns2 size={15} aria-hidden />{t("nodes.editCompare.action")}
+        </button>}
+      {node.kind === "reference" && node.comparisonId && <button type="button" className="workflow-secondary"
+        onClick={() => data.viewComparison(node.comparisonId!)}>
+        <Columns2 size={15} aria-hidden />{t("nodes.compare.results")}
+      </button>}
       {path && !data.published && <button type="button" className="workflow-secondary" disabled={busy} onClick={() => data.variation(node.id)}>
         <GitBranchPlus size={15} aria-hidden />{t("nodes.variation")}</button>}
       {error && <p className="workflow-error nowheel" role="alert">{error}</p>}

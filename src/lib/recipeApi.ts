@@ -6,6 +6,8 @@ export const getGenerationRecipe = (generationId: string) =>
   invoke<GenerationRecipe>("get_generation_recipe", { generationId });
 export const getGenerationRecipeForRequest = (clientRequestId: string) =>
   invoke<GenerationRecipe | null>("get_generation_recipe", { clientRequestId });
+export const getGenerationRecipeForOutput = (outputPath: string) =>
+  invoke<GenerationRecipe | null>("get_generation_recipe", { outputPath });
 export function recipeToRequest(
   recipe: GenerationRecipe,
 ): RetryGenerationRequest {

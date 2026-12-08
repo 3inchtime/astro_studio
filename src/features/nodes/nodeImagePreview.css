@@ -1,0 +1,42 @@
+.node-image-preview-backdrop {
+  position: fixed; inset: 0; z-index: 75; display: grid; place-items: center;
+  padding: 12px; backdrop-filter: blur(5px);
+}
+.node-image-preview {
+  --image-width: min(1200px, calc(100vw - 26px), calc(max(96px, 100dvh - 96px) * var(--image-ratio)));
+  width: max(var(--image-width), min(18rem, calc(100vw - 26px)));
+  container-type: inline-size; box-sizing: content-box; max-height: calc(100dvh - 26px); overflow: auto;
+  border: 1px solid var(--color-border); border-radius: 14px;
+  background: var(--color-surface); color: var(--color-foreground);
+}
+.node-image-preview > header {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+.node-image-preview h2 { margin: 0 auto 0 4px; font-size: .9rem; font-weight: 650; }
+.node-image-preview-modes {
+  display: inline-flex; padding: 2px; border: 1px solid var(--color-border-subtle);
+  border-radius: 9px; background: var(--color-subtle);
+}
+.node-image-preview-modes button {
+  display: flex; align-items: center; gap: 5px; padding: 5px 9px;
+  border-radius: 6px; color: var(--color-muted); font-size: .79rem; font-weight: 600;
+}
+.node-image-preview-modes button[aria-pressed="true"] { background: var(--color-signal); color: var(--color-on-signal); }
+.node-image-preview-modes button:focus-visible, .edit-image-compare-labels select:focus-visible {
+  outline: 2px solid var(--color-accent); outline-offset: 1px; z-index: 1;
+}
+.node-image-single, .node-image-preview .edit-image-compare {
+  width: var(--image-width); max-width: 100%; margin-inline: auto;
+}
+.node-image-single {
+  display: grid; place-items: center; aspect-ratio: var(--image-ratio); background: var(--color-canvas);
+}
+.node-image-single img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.node-image-preview > small { display: block; padding: 5px 12px; color: var(--color-muted); }
+
+@container (max-width: 22rem) {
+  .node-image-preview header:has(.node-image-preview-modes) h2 {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+}

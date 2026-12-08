@@ -336,6 +336,8 @@ export default function GenerationComposer({
 
   const parameters = (
     <GenerationParameters
+      interactionDisabled={interactionDisabled || isPromptAgentRunning}
+      onConfigureProvider={onConfigureProvider}
       providerName={providerName}
       advancedOptions={advancedOptions}
       onAdvancedOptionsChange={onAdvancedOptionsChange}

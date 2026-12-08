@@ -487,6 +487,8 @@ export type CredentialUpdate = { action: "keep" } | { action: "clear" } | { acti
 export interface CredentialStatus { api_key_configured: boolean; api_key_masked: string | null; }
 
 export interface ModelProviderProfile {
+  generation_available?: boolean;
+  edit_available?: boolean;
   id: string;
   name: string;
   /** Unsaved input only; never returned by the backend. */

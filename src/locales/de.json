@@ -1,4 +1,8 @@
 {
+  "modelPicker.loading": "Modelle werden geladen…",
+  "modelPicker.unavailable": "{{name}} · Nicht verfügbar",
+  "modelPicker.empty": "Keine konfigurierten Modelle",
+  "modelPicker.settings": "Modelle konfigurieren",
   "canvasNode.choose": "Leinwand auswählen",
   "canvasNode.missingInputs": "Veröffentliche zuerst die Bilder der verbundenen Knoten.",
   "canvasNode.back": "Zurück zu den Knoten",
@@ -648,6 +652,7 @@
   "generate.quality.max": "Maximum",
   "generate.tooManyReferences": "Dieses Modell unterstützt bis zu {{count}} Referenzbilder.",
   "generate.unsupportedParameters": "Nicht unterstützte Parameter für das gewählte Bildmodell.",
+  "models.gptImage25": "GPT Image 2.5",
   "models.gptImageFlare": "GPT Image 2.5 Flare",
   "models.gptImageSunburst": "GPT Image 2.5 Sunburst",
   "models.nanoBanana21": "Nano Banana 2.1",

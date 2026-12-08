@@ -1,4 +1,8 @@
 {
+  "modelPicker.loading": "모델 불러오는 중…",
+  "modelPicker.unavailable": "{{name}} · 사용 불가",
+  "modelPicker.empty": "설정된 모델 없음",
+  "modelPicker.settings": "모델 설정",
   "canvasNode.choose": "캔버스 선택",
   "canvasNode.missingInputs": "연결된 노드에서 이미지를 먼저 게시하세요.",
   "canvasNode.back": "노드로 돌아가기",
@@ -648,6 +652,7 @@
   "generate.quality.max": "최대",
   "generate.tooManyReferences": "이 모델은 참조 이미지를 최대 {{count}}개 지원합니다.",
   "generate.unsupportedParameters": "선택한 이미지 모델에서 지원하지 않는 매개변수입니다.",
+  "models.gptImage25": "GPT Image 2.5",
   "models.gptImageFlare": "GPT Image 2.5 Flare",
   "models.gptImageSunburst": "GPT Image 2.5 Sunburst",
   "models.nanoBanana21": "Nano Banana 2.1",

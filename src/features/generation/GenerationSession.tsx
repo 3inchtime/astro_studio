@@ -25,6 +25,7 @@ import {
 } from "react";
 import { AnimatePresence } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
+import { isConfiguredImageProfile } from "../../lib/useConfiguredImageModels";
 import { useModelProviderProfilesQuery } from "../../lib/queries/settings";
 import { saveProviderSettingsDraft, takeProviderSettingsDraft, conversationDraftKey, readConversationDraft, writeConversationDraft, type ProviderSettingsDraft } from "../../lib/providerSettingsDraft";
 import {
@@ -444,7 +445,7 @@ export default function GenerationSession({ scope, activeProjectId, activeConver
         const saved = await getModelProviderProfiles(request.model);
         if (!agentMountedRef.current) return false;
         const profile = saved.profiles.find(profile => profile.id === (request.providerProfileId ?? saved.active_provider_id));
-        if (!profile?.api_key_configured) {
+        if (!isConfiguredImageProfile(request.model, profile, request.editSources.length > 0)) {
           setProviderSetup({model:request.model,providerId:request.providerProfileId});
           if (request.providerProfileId && !profile) {
             setRecipeWarnings(current => [...new Set([...current, "provider_missing"])]);
@@ -857,7 +858,7 @@ export default function GenerationSession({ scope, activeProjectId, activeConver
   const configuredProfile = providerQuery.data?.profiles.find(profile => profile.id === (recipeIdentity.providerProfileId ?? providerQuery.data?.active_provider_id));
   const canReplaceMissingProfile = !!recipeIdentity.providerProfileId && !configuredProfile &&
     providerQuery.data?.profiles.some(profile => profile.api_key_configured);
-  const needsProviderSetup = !!providerSetup || (!!providerQuery.data && !configuredProfile?.api_key_configured) || providerQuery.isError;
+  const needsProviderSetup = !!providerSetup || (!!providerQuery.data && !isConfiguredImageProfile(imageModel, configuredProfile, editSources.length > 0)) || providerQuery.isError;
   const draft: ProviderSettingsDraft = {
     request: currentRequest,
     recipeWarnings, composerMode, editingPromptMessageId, promptAgentSessionId, promptAgentMessages,

@@ -80,5 +80,35 @@
   "referenceOrigin": {
     "generated": "生成した参照画像",
     "capture": "キャプチャした参照画像"
+  },
+  "compare": {
+    "setup": "モデルを比較",
+    "choose": "モデルを2つ以上選択",
+    "estimate": "{{requests}} 件のリクエスト · 生成予定 {{images}} 枚",
+    "start": "比較用の画像を生成",
+    "results": "比較結果",
+    "retry": "このモデルで再試行",
+    "continue": "この画像で続ける",
+    "reset": "表示をリセット",
+    "image": "{{model}} · {{n}} 枚目",
+    "pan": "ドラッグして移動、または画像にフォーカスして矢印キーで移動します。",
+    "status": {
+      "queued": "待機中",
+      "running": "生成中",
+      "completed": "完了",
+      "failed": "失敗",
+      "uncertain": "結果不明"
+    }
+  },
+  "editCompare": {
+    "resultMode": "結果",
+    "compareMode": "比較",
+    "action": "元画像と比較",
+    "original": "元画像",
+    "result": "編集結果",
+    "originalNumber": "元画像 {{n}}",
+    "slider": "元画像の表示割合",
+    "loading": "元画像を読み込み中…",
+    "unavailable": "元画像を読み込めません"
   }
 }

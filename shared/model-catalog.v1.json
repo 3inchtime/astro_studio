@@ -242,6 +242,11 @@
       "i18nKey": "models.gptImage26Sunburst",
       "profile": "gpt-image-2.6"
     },
+    "gpt-image-2.5": {
+      "label": "GPT Image 2.5",
+      "i18nKey": "models.gptImage25",
+      "profile": "gpt-image-2.5"
+    },
     "gpt-image-2.5-flare": {
       "label": "GPT Image 2.5 Flare",
       "i18nKey": "models.gptImageFlare",

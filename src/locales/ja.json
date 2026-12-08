@@ -1,4 +1,8 @@
 {
+  "modelPicker.loading": "モデルを読み込み中…",
+  "modelPicker.unavailable": "{{name}} · 使用不可",
+  "modelPicker.empty": "設定済みのモデルがありません",
+  "modelPicker.settings": "モデルを設定",
   "canvasNode.choose": "キャンバスを選択",
   "canvasNode.missingInputs": "先に接続したノードから画像を出力してください。",
   "canvasNode.back": "ノードに戻る",
@@ -648,6 +652,7 @@
   "generate.quality.max": "最高",
   "generate.tooManyReferences": "このモデルは参照画像を最大 {{count}} 枚まで使用できます。",
   "generate.unsupportedParameters": "選択した画像モデルでは使用できないパラメータです。",
+  "models.gptImage25": "GPT Image 2.5",
   "models.gptImageFlare": "GPT Image 2.5 Flare",
   "models.gptImageSunburst": "GPT Image 2.5 Sunburst",
   "models.nanoBanana21": "Nano Banana 2.1",

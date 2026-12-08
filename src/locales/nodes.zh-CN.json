@@ -32,7 +32,7 @@
   "cancelConnection": "取消连接",
   "zoomIn": "放大",
   "zoomOut": "缩小",
-  "fit": "适应所有节点",
+  "fit": "一键居中",
   "empty": "添加节点以开始创建工作流。",
   "close": "关闭",
   "unableToLoad": "无法显示图像",
@@ -80,5 +80,35 @@
   "referenceOrigin": {
     "generated": "生成的参考图",
     "capture": "取景参考图"
+  },
+  "compare": {
+    "setup": "对比模型",
+    "choose": "至少选择两个模型",
+    "estimate": "{{requests}} 个请求 · 预计 {{images}} 张图",
+    "start": "开始对比生成",
+    "results": "对比结果",
+    "retry": "重试此模型",
+    "continue": "用这张图继续迭代",
+    "reset": "重置视图",
+    "image": "{{model}} · 第 {{n}} 张",
+    "pan": "拖动可平移，也可聚焦图片后用方向键移动。",
+    "status": {
+      "queued": "排队中",
+      "running": "生成中",
+      "completed": "已完成",
+      "failed": "失败",
+      "uncertain": "结果未知"
+    }
+  },
+  "editCompare": {
+    "resultMode": "结果",
+    "compareMode": "对比",
+    "action": "对比原图",
+    "original": "原图",
+    "result": "编辑结果",
+    "originalNumber": "原图 {{n}}",
+    "slider": "原图显示比例",
+    "loading": "正在读取原图…",
+    "unavailable": "未能读取本次编辑的原图"
   }
 }

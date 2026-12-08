@@ -1,4 +1,8 @@
 {
+  "modelPicker.loading": "正在读取模型…",
+  "modelPicker.unavailable": "{{name}} · 不可用",
+  "modelPicker.empty": "暂无已配置的模型",
+  "modelPicker.settings": "去配置模型",
   "canvasNode.choose": "选择画布",
   "canvasNode.missingInputs": "请先发布已连接节点的图片。",
   "canvasNode.back": "返回节点",
@@ -604,6 +608,7 @@
   "generate.quality.max": "最高",
   "generate.tooManyReferences": "此模型最多支持 {{count}} 张参考图。",
   "generate.unsupportedParameters": "所选模型不支持这些生成参数。",
+  "models.gptImage25": "GPT Image 2.5",
   "models.gptImageFlare": "GPT Image 2.5 Flare",
   "models.gptImageSunburst": "GPT Image 2.5 Sunburst",
   "models.nanoBanana21": "Nano Banana 2.1",

@@ -1,5 +1,6 @@
 import { upgradeCombinedGenerators } from "./graphMigration";
 import { DEFAULT_IMAGE_MODEL, findImageModel, getImageModelCatalogEntry } from "../../lib/modelCatalog";
+import type { ComposerParameters } from "../generation/composerParameters";
 import type { CanvasFrame, ImageModel, ImageSize } from "../../types";
 
 export const paletteKinds = ["text", "reference", "generate", "model", "canvas"] as const;
@@ -11,6 +12,13 @@ export function isGenerator(kind: NodeKind) {
 export interface ImageInput {
   id: string;
   path: string;
+}
+
+export interface ComparisonRequest {
+  prompt: string;
+  paths: string[];
+  model: ImageModel;
+  parameters: ComposerParameters;
 }
 
 export interface WorkflowNode {
@@ -25,6 +33,14 @@ export interface WorkflowNode {
   resultPath?: string;
   snapshotSourceId?: string;
   snapshotRequestId?: string;
+  snapshotImageIndex?: number;
+  snapshotImagePath?: string;
+  comparisonId?: string;
+  comparisonSourceId?: string;
+  comparisonRequest?: ComparisonRequest;
+  comparisonQueued?: boolean;
+  comparisonStatus?: "queued" | "running";
+  comparisonResultRequestId?: string;
   results?: string[];
   documentId?: string;
   cameraId?: string;
@@ -36,6 +52,7 @@ export interface WorkflowNode {
   imageCount?: number;
   submittedInputs?: string;
   resultInputs?: string;
+  resultOriginalPaths?: string[];
   jobId?: string;
   clientRequestId?: string;
   error?: string;
@@ -147,6 +164,10 @@ export function resolveInputs(graph: WorkflowGraph, target: string): { prompt: s
   if (!generator) throw new GraphError("missingNode");
   if (!isGenerator(generator.kind)) throw new GraphError("invalidTarget");
   if (generator.unavailableModel) throw new GraphError("unavailableModel");
+  if (generator.comparisonRequest) {
+    const { prompt, paths } = generator.comparisonRequest;
+    return { prompt, paths: [...paths] };
+  }
   const nodes = new Map(graph.nodes.map(node => [node.id, node]));
   const promptNodes = graph.edges.filter(edge => edge.target === target)
     .map(edge => nodes.get(edge.source)).filter(node => node?.kind === "text");
@@ -173,6 +194,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
+function isComparisonRequest(value: unknown): boolean {
+  if (!isRecord(value) || typeof value.prompt !== "string" || typeof value.model !== "string"
+    || !Array.isArray(value.paths) || !value.paths.every(path => typeof path === "string")) return false;
+  const settings = value.parameters;
+  return isRecord(settings) && isRecord(settings.advancedOptions)
+    && Number.isInteger(settings.imageCount) && Number.isFinite(settings.outputCompression)
+    && ["size", "quality", "background", "outputFormat", "moderation", "inputFidelity"].every(key => typeof settings[key] === "string")
+    && ["aspectRatio", "resolution"].every(key => settings[key] === undefined || typeof settings[key] === "string");
+}
+
 function isWorkflowNode(value: unknown): value is WorkflowNode {
   if (!isRecord(value)) return false;
   return typeof value.id === "string" && value.id.trim() !== ""
@@ -181,10 +212,14 @@ function isWorkflowNode(value: unknown): value is WorkflowNode {
     && typeof value.text === "string" && typeof value.path === "string"
     && typeof value.model === "string" && findImageModel(value.model)?.id === value.model
     && (value.imageCount === undefined || Number.isInteger(value.imageCount))
-    && [value.results, value.inputOrder].every(list => list === undefined || (Array.isArray(list) && list.every(id => typeof id === "string")))
+    && [value.results, value.inputOrder, value.resultOriginalPaths].every(list => list === undefined || (Array.isArray(list) && list.every(id => typeof id === "string")))
     && (value.localImages === undefined || (Array.isArray(value.localImages) && value.localImages.every(item => isRecord(item) && typeof item.id === "string" && typeof item.path === "string")))
     && (value.fixedFrame === undefined || (isRecord(value.fixedFrame) && [value.fixedFrame.x, value.fixedFrame.y, value.fixedFrame.width, value.fixedFrame.height].every(Number.isFinite) && typeof value.fixedFrame.aspect === "string"))
-    && ["snapshotRequestId", "snapshotSourceId", "resultPath", "unavailableModel", "jobId", "clientRequestId", "error", "documentId", "size", "aspectRatio", "submittedInputs", "resultInputs", "cameraId"].every(
+    && (value.comparisonRequest === undefined || (typeof value.comparisonId === "string" && isComparisonRequest(value.comparisonRequest)))
+    && (value.comparisonStatus === undefined || value.comparisonStatus === "queued" || value.comparisonStatus === "running")
+    && (value.comparisonQueued === undefined || typeof value.comparisonQueued === "boolean")
+    && (value.snapshotImageIndex === undefined || Number.isInteger(value.snapshotImageIndex))
+    && ["snapshotImagePath", "comparisonId", "comparisonSourceId", "comparisonResultRequestId", "snapshotRequestId", "snapshotSourceId", "resultPath", "unavailableModel", "jobId", "clientRequestId", "error", "documentId", "size", "aspectRatio", "submittedInputs", "resultInputs", "cameraId"].every(
       key => value[key] === undefined || typeof value[key] === "string",
     );
 }

@@ -11,6 +11,16 @@ pub(crate) enum ImageProvider {
     Unknown,
 }
 
+impl ImageProvider {
+    pub(crate) fn snapshot_name(self) -> &'static str {
+        match self {
+            Self::OpenAi => "openai",
+            Self::Gemini => "gemini",
+            Self::Unknown => "unresolved",
+        }
+    }
+}
+
 pub(crate) fn provider_for_model(model: &str) -> ImageProvider {
     use crate::model_catalog::ImageProtocol;
     match model_registry::image_model(model).map(|m| m.profile.protocol) {

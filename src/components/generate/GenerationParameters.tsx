@@ -1,7 +1,6 @@
 import { SlidersHorizontal } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
-  IMAGE_MODEL_CATALOG,
   getImageModelCatalogEntry,
   supportsAdvancedImageOptions,
 } from "../../lib/modelCatalog";
@@ -9,13 +8,13 @@ import { image26ValidationError } from "../../lib/image26Options";
 import type {
   ImageBackground,
   ImageInputFidelity,
-  ImageModel,
   ImageModeration,
   ImageOutputFormat,
   ImageQuality,
   ImageSize,
 } from "../../types";
 import type { GenerationComposerProps } from "./GenerationComposer";
+import ConfiguredModelPicker from "./ConfiguredModelPicker";
 import ParameterModules from "./ParameterModules";
 import ImageAdvancedControls from "./ImageAdvancedControls";
 
@@ -37,6 +36,8 @@ type Props = Pick<
   | "onAdvancedOptionsChange"
   | "outputCompression"
   | "onOutputCompressionChange"
+  | "interactionDisabled"
+  | "onConfigureProvider"
   | "providerName"
   | "imageModel"
   | "size"
@@ -66,6 +67,8 @@ export default function GenerationParameters({
   onAdvancedOptionsChange,
   outputCompression,
   onOutputCompressionChange,
+  interactionDisabled,
+  onConfigureProvider,
   providerName,
   imageModel,
   size = "auto",
@@ -129,14 +132,13 @@ export default function GenerationParameters({
     )[modelCatalogEntry.provider] ?? modelCatalogEntry.provider);
   const modelModule = (
     <>
-      <SelectField
+      <ConfiguredModelPicker
         label={t("generate.modelLabel")}
         value={imageModel}
-        onChange={(value) => onModelChange(value as ImageModel)}
-        options={IMAGE_MODEL_CATALOG.map((entry) => ({
-          value: entry.id,
-          label: t(entry.i18nKey),
-        }))}
+        editing={hasEditSources}
+        disabled={interactionDisabled}
+        onChange={onModelChange}
+        onConfigure={onConfigureProvider}
       />
       <dl className="proof-provider">
         <dt>{t("studio.imageProvider", { defaultValue: "Image provider" })}</dt>

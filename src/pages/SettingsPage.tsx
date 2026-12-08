@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Blocks, ScrollText, RotateCcw, SlidersHorizontal } from "lucide-react";
 import { IconButton } from "../components/common/IconButton";
 import { useEffect, useState, useRef } from "react";
@@ -93,6 +94,7 @@ function useSaveConfirmation() {
 }
 
 export default function SettingsPage() {
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const location = useLocation();
   const routeQuery = new URLSearchParams(location.search);
@@ -382,6 +384,7 @@ export default function SettingsPage() {
       modelAtSaveStart,
       stateAtSaveStart,
     );
+    queryClient.setQueryData(["settings", "provider-profiles", modelAtSaveStart], nextState);
     if (imageModelRef.current !== modelAtSaveStart) {
       return;
     }
@@ -403,6 +406,7 @@ export default function SettingsPage() {
       modelAtCreateStart,
       NEW_PROVIDER_NAME,
     );
+    queryClient.setQueryData(["settings", "provider-profiles", modelAtCreateStart], nextState);
     if (imageModelRef.current !== modelAtCreateStart) {
       return;
     }
@@ -430,6 +434,7 @@ export default function SettingsPage() {
       modelAtDeleteStart,
       providerId,
     );
+    queryClient.setQueryData(["settings", "provider-profiles", modelAtDeleteStart], nextState);
     if (imageModelRef.current !== modelAtDeleteStart) {
       return;
     }
@@ -449,6 +454,7 @@ export default function SettingsPage() {
       modelAtActivateStart,
       providerId,
     );
+    queryClient.setQueryData(["settings", "provider-profiles", modelAtActivateStart], nextState);
     if (imageModelRef.current !== modelAtActivateStart) {
       return;
     }

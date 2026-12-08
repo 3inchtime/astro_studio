@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { toAssetUrl } from "../../lib/desktop";
 import { isNodeImageKey, resolveNodeImage } from "./browserImages";
 
-export default function WorkflowImage({ path, alt }: { path: string; alt: string }) {
+export default function WorkflowImage({ path, alt, onAspectRatio }: { path: string; alt: string; onAspectRatio?: (ratio: number) => void }) {
   const { t } = useTranslation();
   const [resolved, setResolved] = useState("");
   const [failed, setFailed] = useState(false);
@@ -18,5 +18,8 @@ export default function WorkflowImage({ path, alt }: { path: string; alt: string
   }, [path]);
   const src = isNodeImageKey(path) ? resolved : toAssetUrl(path);
   if (failed) return <span className="workflow-image-fallback">{t("nodes.unableToLoad")}</span>;
-  return src ? <img src={src} alt={alt} draggable={false} onError={() => setFailed(true)} /> : null;
+  return src ? <img src={src} alt={alt} draggable={false} onError={() => setFailed(true)} onLoad={({ currentTarget }) => {
+    const { naturalWidth, naturalHeight } = currentTarget;
+    if (naturalWidth && naturalHeight) onAspectRatio?.(naturalWidth / naturalHeight);
+  }} /> : null;
 }

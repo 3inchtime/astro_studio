@@ -207,6 +207,21 @@ describe("api model provider profile commands", () => {
     tauriApi.invoke.mockReset();
   });
 
+  it("saves redacted provider reads without echoing operation status fields", async () => {
+    const endpoint_settings = { mode: "base_url", base_url: "https://provider.test/v1", generation_url: "", edit_url: "" };
+    tauriApi.invoke.mockResolvedValue({
+      active_provider_id: "active",
+      profiles: [{ id: "active", name: "Studio", endpoint_settings, api_key_configured: true, generation_available: true, edit_available: false }],
+    });
+    const state = await getModelProviderProfiles("gpt-image-2");
+    expect(state.profiles[0].edit_available).toBe(false);
+    await saveModelProviderProfiles("gpt-image-2", state);
+    expect(tauriApi.invoke).toHaveBeenLastCalledWith("save_model_provider_profiles", {
+      model: "gpt-image-2", activeProviderId: "active",
+      profiles: [{ id: "active", name: "Studio", endpoint_settings, credential_update: { action: "keep" } }],
+    });
+  });
+
   it("wraps model provider profile IPC commands", async () => {
     const state: ModelProviderProfilesState = {
       active_provider_id: "provider-1",

@@ -80,5 +80,35 @@
   "referenceOrigin": {
     "generated": "Referencia generada",
     "capture": "Referencia capturada"
+  },
+  "compare": {
+    "setup": "Comparar modelos",
+    "choose": "Selecciona al menos dos modelos",
+    "estimate": "{{requests}} solicitudes · {{images}} imágenes previstas",
+    "start": "Iniciar comparación",
+    "results": "Resultados de la comparación",
+    "retry": "Reintentar con este modelo",
+    "continue": "Continuar con esta imagen",
+    "reset": "Restablecer vista",
+    "image": "{{model}} · imagen {{n}}",
+    "pan": "Arrastra para desplazar o enfoca una imagen y usa las flechas.",
+    "status": {
+      "queued": "En cola",
+      "running": "Generando",
+      "completed": "Completado",
+      "failed": "Fallido",
+      "uncertain": "Resultado desconocido"
+    }
+  },
+  "editCompare": {
+    "resultMode": "Resultado",
+    "compareMode": "Comparar",
+    "action": "Comparar con el original",
+    "original": "Original",
+    "result": "Imagen editada",
+    "originalNumber": "Original {{n}}",
+    "slider": "Parte visible del original",
+    "loading": "Cargando originales…",
+    "unavailable": "Imagen original no disponible"
   }
 }

@@ -1,8 +1,15 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import type { ReactElement } from "react";
+import { cleanup, fireEvent, render as renderUI, screen, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import NodeCanvas from "./NodeCanvas";
 import { inputSignature, makeNode, resolveInputs, type WorkflowGraph } from "./graph";
+
+function render(ui: ReactElement) { return renderUI(<MemoryRouter>{ui}</MemoryRouter>); }
+vi.mock("../../lib/useConfiguredImageModels", () => ({
+  useConfiguredImageModels: () => ({ models: [{ model: "gpt-image-2", provider: "One" }, { model: "nano-banana-2", provider: "Two" }], loading: false }),
+}));
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({ t: (key: string, args?: Record<string, string>) => args?.name ? key + "/" + args.name : key }),
@@ -73,12 +80,26 @@ describe("node canvas", () => {
     expect(getGraph().nodes).toHaveLength(2);
   });
 
+  it("keeps the saved model until a configured replacement is selected", () => {
+    const { container, getGraph, target, run } = renderCanvas();
+    const card = within(container.querySelectorAll<HTMLElement>(".react-flow__node")[1]);
+    expect(card.getByLabelText("nodes.run")).toBeDisabled();
+    fireEvent.click(card.getByLabelText("nodes.model"));
+    const options = within(screen.getByRole("listbox")).getAllByRole("option");
+    expect(options).toHaveLength(2);
+    expect(getGraph().nodes[1].model).toBe(target.model);
+    fireEvent.click(options[1]);
+    expect(getGraph().nodes[1].model).toBe("nano-banana-2");
+    expect(card.getByLabelText("nodes.run")).toBeEnabled();
+    expect(run).not.toHaveBeenCalled();
+  });
+
   it("starts a variation from a result with an editable prompt and a connected generator", () => {
     const { getGraph, target } = renderCanvas(false, "/output.png");
     fireEvent.click(screen.getByText("nodes.variation"));
     const [prompt, generator] = getGraph().nodes.slice(-2);
     expect(prompt).toMatchObject({ kind: "text", text: "" });
-    expect(generator).toMatchObject({ kind: "generate", model: target.model });
+    expect(generator).toMatchObject({ kind: "generate", model: "gpt-image-2" });
     expect(getGraph().edges).toContainEqual({ source: prompt.id, target: generator.id });
     expect(getGraph().edges).toContainEqual({ source: target.id, target: generator.id });
   });
@@ -151,4 +172,23 @@ describe("node canvas", () => {
     }
     expect(getGraph().nodes.slice(2).map(node => node.kind)).toEqual(["text", "reference", "generate", "model", "canvas"]);
   });
+});
+
+it("opens model selection from the generator and submits the selected models once", () => {
+  const prompt = { ...makeNode("text", 0, 0), text: "Rainy city" };
+  const source = makeNode("generate", 340, 0);
+  const graph: WorkflowGraph = { version: 1, nodes: [prompt,source], edges: [{source:prompt.id,target:source.id}] };
+  const run = vi.fn();
+  render(<NodeCanvas graph={graph} busyIds={new Set()} onChange={vi.fn()} onPick={vi.fn()} onRun={vi.fn()}
+    onCompareRun={run} onCompareRetry={vi.fn()} />);
+  fireEvent.click(screen.getByText("nodes.compare.setup"));
+  const panel = within(screen.getByRole("dialog"));
+  const models = panel.getAllByRole("checkbox");
+  expect(models).toHaveLength(2);
+  expect(models.every(model => !(model as HTMLInputElement).checked)).toBe(true);
+  for (const model of models) fireEvent.click(model);
+  fireEvent.click(panel.getByRole("button", {name:"nodes.compare.start"}));
+  expect(run).toHaveBeenCalledTimes(1);
+  expect(run.mock.calls[0][0]).toBe(source.id);
+  expect(new Set(run.mock.calls[0][1]).size).toBe(2);
 });

@@ -1,3 +1,4 @@
+import type { GenerationJobStatus } from "../generation/commands";
 import type { TFunction } from "i18next";
 import { getGenerationJob, listGenerationJobs, waitGenerationResult } from "../../lib/api";
 import { getGenerationRecipeForRequest } from "../../lib/recipeApi";
@@ -43,11 +44,17 @@ function mergeAssignedDraft(source: WorkflowGraph, assigned: WorkflowGraph): Wor
   return merged;
 }
 
-export function updateNodeJob(job: NodeJob, patch: Partial<WorkflowNode>, conversation = job.conversation) {
+export function updateNodeJob(job: NodeJob, patch: Partial<WorkflowNode>, conversation = job.conversation, status?: GenerationJobStatus) {
   let graph = readSavedGraph(job.scope);
   if (!graph) return;
   const node = graph.nodes.find(n => n.id === job.nodeId && n.clientRequestId === job.requestId);
   if (!node) return;
+  if (node.comparisonRequest) {
+    if (status === "running" || (status === "queued" && node.comparisonStatus !== "running")) {
+      patch = { ...patch, comparisonStatus: status };
+    }
+    if ("clientRequestId" in patch && !patch.clientRequestId) patch = { ...patch, comparisonStatus: undefined };
+  }
   const destination = conversation === job.conversation ? job.scope : conversationDraftKey(job.project, conversation);
   if (destination === job.scope) {
     if ((Object.keys(patch) as (keyof WorkflowNode)[]).every(key => node[key] === patch[key])) return;
@@ -55,9 +62,17 @@ export function updateNodeJob(job: NodeJob, patch: Partial<WorkflowNode>, conver
     const assigned = readSavedGraph(destination);
     if (assigned) graph = mergeAssignedDraft(graph, assigned);
   }
-  graph.nodes = graph.nodes.map(n => n.id === node.id ? { ...n, clientRequestId: job.requestId, ...patch } : n);
+  if (node.comparisonId && patch.resultPath && patch.results?.length && patch.clientRequestId === undefined) {
+    patch = { ...patch, comparisonResultRequestId: job.requestId };
+  }
+  const comparison = node.comparisonRequest && {
+    comparisonRequest: node.comparisonRequest, comparisonId: node.comparisonId,
+    comparisonSourceId: node.comparisonSourceId, comparisonQueued: node.comparisonQueued, comparisonStatus: node.comparisonStatus,
+    submittedInputs: node.submittedInputs,
+  };
+  graph.nodes = graph.nodes.map(n => n.id === node.id ? { ...n, ...comparison, clientRequestId: job.requestId, ...patch } : n);
   if (patch.clientRequestId === undefined && patch.resultPath && patch.results?.length) {
-    graph = appendGenerationOutput(graph, node, patch.results, job.requestId);
+    graph = appendGenerationOutput(graph, { ...node, resultOriginalPaths: patch.resultOriginalPaths }, patch.results, job.requestId);
   }
   saveGraph(destination, graph);
   if (destination !== job.scope) removeGraph(job.scope);
@@ -84,11 +99,11 @@ export async function reconcileNodeJob(job: NodeJob, jobId: string | undefined, 
     return;
   }
   if (!jobId || !job.conversation) {
-    updateNodeJob(job, { jobId: record.id, error: undefined }, record.request.conversation_id);
+    updateNodeJob(job, { jobId: record.id, error: undefined }, record.request.conversation_id, record.status);
     return;
   }
   if (record.status === "queued" || record.status === "running") {
-    updateNodeJob(job, { error: undefined });
+    updateNodeJob(job, { error: undefined }, job.conversation, record.status);
     return;
   }
   if (record.error_code === "provider_outcome_unknown") {
@@ -102,7 +117,7 @@ export async function reconcileNodeJob(job: NodeJob, jobId: string | undefined, 
     const paths = result.images.map(image => image.file_path).filter(Boolean);
     const path = paths[0];
     const node = readSavedGraph(job.scope)?.nodes.find(item => item.clientRequestId === job.requestId);
-    updateNodeJob(job, path ? { ...done, resultPath: path, results: paths, resultInputs: node?.submittedInputs, submittedInputs: undefined, error: undefined } : { ...done, error: t("nodes.errors.noImage") });
+    updateNodeJob(job, path ? { ...done, resultPath: path, results: paths, resultInputs: node?.submittedInputs, resultOriginalPaths: record.request.source_image_paths, submittedInputs: undefined, error: undefined } : { ...done, error: t("nodes.errors.noImage") });
   } else {
     const providerMissing = ["provider_configuration_invalid", "provider_profile_missing"].includes(record.error_code ?? "");
     updateNodeJob(job, { ...done, error: providerMissing ? t("nodes.errors.providerSetup") : record.error_message || t("nodes.errors.generationFailed") });

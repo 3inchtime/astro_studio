@@ -19,11 +19,20 @@ export function continueIteration(graph: WorkflowGraph, sourceId: string): Workf
   return connectNodes(connectNodes(withGenerator, sourceId, generator.id), text.id, generator.id);
 }
 
-function addSnapshot(graph: WorkflowGraph, source: WorkflowNode, paths: string[], requestId?: string) {
+function addSnapshot(graph: WorkflowGraph, source: WorkflowNode, paths: string[], requestId?: string, imageIndex?: number) {
   const reference = placeNode(graph, "reference", source.x + column, source.y);
-  reference.model = source.model;
+  reference.model = source.comparisonRequest?.model ?? source.model;
+  reference.comparisonId = source.comparisonId;
+  if (imageIndex !== undefined) {
+    reference.snapshotImageIndex = imageIndex;
+    reference.snapshotImagePath = paths[0];
+  }
   reference.snapshotSourceId = source.id;
   reference.snapshotRequestId = requestId;
+  if (requestId) {
+    reference.results = [...paths];
+    reference.resultOriginalPaths = source.resultOriginalPaths ?? source.comparisonRequest?.paths;
+  }
   reference.localImages = paths.map((path, index) => ({ id: String(index), path }));
   const next = connectNodes({ ...graph, nodes: [...graph.nodes, reference] }, source.id, reference.id);
   return { graph: next, reference };
@@ -44,5 +53,8 @@ export function publishFrameBranch(graph: WorkflowGraph, source: WorkflowNode, p
 
 export function appendGenerationOutput(graph: WorkflowGraph, source: WorkflowNode, paths: string[], requestId: string) {
   if (graph.nodes.some(node => node.kind === "reference" && node.snapshotSourceId === source.id && node.snapshotRequestId === requestId)) return graph;
+  if (source.comparisonId) {
+    return paths.reduce((current, path, index) => addSnapshot(current, source, [path], requestId, index).graph, graph);
+  }
   return addSnapshot(graph, source, paths, requestId).graph;
 }

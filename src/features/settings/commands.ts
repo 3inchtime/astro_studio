@@ -84,7 +84,12 @@ export async function saveModelProviderProfiles(
   return invoke("save_model_provider_profiles", {
     model,
     activeProviderId: state.active_provider_id,
-    profiles: state.profiles.map(credentialWrite),
+    profiles: state.profiles.map(profile => ({
+      id: profile.id,
+      name: profile.name,
+      endpoint_settings: profile.endpoint_settings,
+      credential_update: credentialWrite(profile).credential_update,
+    })),
   });
 }
 

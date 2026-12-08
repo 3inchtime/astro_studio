@@ -4,15 +4,18 @@ import {
   type Connection, type Edge, type NodeChange, type Viewport, type XYPosition,
 } from "@xyflow/react";
 import { Unplug, X } from "lucide-react";
-import { useEffect, useRef, useState, type DragEvent, type RefObject } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { useDialogFocus } from "../../hooks/useDialogFocus";
 import { connectedImageSource, connectNodes, GraphError, inputSignature, isGenerator, makeNode, orderedImages, resolveInputs, type NodeKind, type WorkflowGraph, type WorkflowNode } from "./graph";
+import { useConfiguredImageModels } from "../../lib/useConfiguredImageModels";
+import { getImageModelCatalogEntry } from "../../lib/modelCatalog";
+import type { ImageModel } from "../../types";
+import { ComparisonResultsDialog, ComparisonSetupDialog, type ComparisonRun } from "./ComparisonDialogs";
+import { comparisonParameters, continueComparisonImage } from "./graphComparison";
 import { continueIteration } from "./graphComposition";
-import WorkflowImage from "./WorkflowImage";
+import NodeImagePreview from "./NodeImagePreview";
 import WorkflowCard, { type CardNode, type Port } from "./WorkflowCard";
-import NodeToolbar, { dragFormat, fitOptions, kinds } from "./NodeToolbar";
+import NodeToolbar, { fitOptions } from "./NodeToolbar";
 import "@xyflow/react/dist/style.css";
 import "./nodes.css";
 
@@ -23,6 +26,8 @@ type Props = {
   onChange: (graph: WorkflowGraph) => boolean | void;
   onEditFrame?: (node: WorkflowNode) => void;
   onRun: (id: string) => void;
+  onCompareRun?: (id: string, models: ImageModel[]) => string | undefined;
+  onCompareRetry?: (id: string) => void;
   onPick: (id: string) => void;
   onDetach?: (id: string) => void;
   busyIds: ReadonlySet<string>;
@@ -32,7 +37,10 @@ type Layout = Pick<CardNode, "measured" | "selected"> & { position?: XYPosition 
 const nodeTypes = { workflow: WorkflowCard };
 const edgeId = (edge: Pick<Edge, "source" | "target">) => JSON.stringify([edge.source, edge.target]);
 
-function Canvas({ viewportRef, inputErrors, graph, onChange, onRun, onPick, onEditFrame, onDetach, busyIds }: Props) {
+// The first native receipt can remount the canvas in the newly assigned conversation.
+let openComparison: string | null = null;
+
+function Canvas({ viewportRef, inputErrors, graph, onChange, onRun, onPick, onEditFrame, onDetach, onCompareRun, onCompareRetry, busyIds }: Props) {
   const { t } = useTranslation();
   const { screenToFlowPosition, getZoom, setCenter, fitView } = useReactFlow();
   const [initialViewport] = useState(() => viewportRef?.current ?? undefined);
@@ -53,8 +61,43 @@ function Canvas({ viewportRef, inputErrors, graph, onChange, onRun, onPick, onEd
   const [selectedEdge, setSelectedEdge] = useState<string | null>(null);
   const [pending, setPending] = useState<Port | null>(null);
   const [notice, setNotice] = useState("");
-  const [preview, setPreview] = useState("");
-  const dialog = useDialogFocus({ open: Boolean(preview), onClose: () => setPreview("") });
+  const [preview, setPreview] = useState<{ nodeId: string; path: string } | null>(null);
+  const [setupId, setSetupId] = useState<string | null>(null);
+  const [comparisonId, setComparisonId] = useState(() =>
+    graph.nodes.some(node => node.comparisonId === openComparison) ? openComparison : null);
+  const setupNode = setupId ? graph.nodes.find(node => node.id === setupId) : undefined;
+  const generationModels = useConfiguredImageModels(false);
+  const editingModels = useConfiguredImageModels(true);
+  const referenceCount = setupNode ? orderedImages(graph, setupNode).length : 0;
+  const comparisonModels = referenceCount || setupNode?.kind === "imageToImage" ? editingModels : generationModels;
+  function viewComparison(id: string | null) {
+    openComparison = id;
+    setComparisonId(id);
+  }
+  const runs = new Map<string, ComparisonRun>();
+  const outputs = new Map<string, WorkflowNode[]>();
+  if (comparisonId) {
+    for (const node of graph.nodes) {
+      if (node.comparisonId !== comparisonId || !node.comparisonRequest) continue;
+      runs.set(node.id, {
+        retryDisabled: !(node.comparisonRequest.paths.length ? editingModels : generationModels).models.some(option => option.model === node.comparisonRequest!.model),
+        id: node.id, model: node.comparisonRequest.model, images: [], error: node.error, hasOriginal: node.comparisonRequest.paths.length > 0,
+        status: node.error ? (node.clientRequestId ? "uncertain" : "failed")
+          : node.comparisonResultRequestId ? "completed" : node.comparisonStatus ?? "queued",
+      });
+    }
+    for (const ref of graph.nodes) {
+      if (ref.comparisonId !== comparisonId || !ref.snapshotSourceId || !ref.snapshotImagePath) continue;
+      const id = ref.snapshotSourceId;
+      // Generated references remain usable even after their generator is removed.
+      const run = runs.get(id) ?? { id, model: ref.model, hasOriginal: Boolean(ref.resultOriginalPaths?.length), status: "completed" as const, images: [] };
+      runs.set(id, run);
+      run.images.push(ref.snapshotImagePath);
+      const refs = outputs.get(id) ?? [];
+      refs.push(ref);
+      outputs.set(id, refs);
+    }
+  }
 
   function commit(next: WorkflowGraph) {
     if (onChange(next) === false) return false;
@@ -185,6 +228,14 @@ function Canvas({ viewportRef, inputErrors, graph, onChange, onRun, onPick, onEd
     const source = next.nodes.find(node => node.id === id);
     if (!source || busyIds.has(id)) return;
     const branch = continueIteration(next, source.id);
+    focusIteration(next, branch);
+  }
+
+  function focusIteration(next: WorkflowGraph, branch: WorkflowGraph) {
+    const generator = branch.nodes[branch.nodes.length - 1];
+    if (generator && branch !== next && editingModels.models.length && !editingModels.models.some(option => option.model === generator.model)) {
+      branch = { ...branch, nodes: branch.nodes.map(node => node === generator ? { ...node, model: editingModels.models[0].model } : node) };
+    }
     const prompt = branch.nodes[branch.nodes.length - 2];
     if (!prompt || branch === next || !commit(branch)) return;
     setRemoved(null);
@@ -209,6 +260,8 @@ function Canvas({ viewportRef, inputErrors, graph, onChange, onRun, onPick, onEd
     const anchor = next.nodes[next.nodes.length - 1];
     const position = point ?? (anchor ? placeBeside(anchor, next.nodes, kind) : { x: center.x - 136, y: center.y - 96 });
     const node = makeNode(kind, position.x, position.y);
+    const options = kind === "generate" || kind === "textToImage" ? generationModels.models : editingModels.models;
+    if (kind !== "text" && options.length && !options.some(option => option.model === node.model)) node.model = options[0].model;
     if (!commit({ ...next, nodes: [...next.nodes, node] })) return;
     setRemoved(null);
     selectNewNode(node);
@@ -218,12 +271,11 @@ function Canvas({ viewportRef, inputErrors, graph, onChange, onRun, onPick, onEd
     }
   }
 
-  function drop(event: DragEvent) {
-    const kind = event.dataTransfer.getData(dragFormat) as NodeKind;
-    if (kinds.includes(kind)) {
-      event.preventDefault();
-      add(kind, screenToFlowPosition({ x: event.clientX, y: event.clientY }));
-    }
+  function dropNode(kind: NodeKind, screenPoint: XYPosition) {
+    const rect = container.current?.getBoundingClientRect();
+    if (!rect || screenPoint.x < rect.left || screenPoint.x >= rect.right
+      || screenPoint.y < rect.top || screenPoint.y >= rect.bottom) return;
+    add(kind, screenToFlowPosition(screenPoint));
   }
 
   function changeNodes(changes: NodeChange<CardNode>[]) {
@@ -269,16 +321,21 @@ function Canvas({ viewportRef, inputErrors, graph, onChange, onRun, onPick, onEd
   }
 
   const publishedSources = new Set(graph.nodes.map(node => node.snapshotSourceId).filter(Boolean));
-  const nodes: CardNode[] = graph.nodes.map(node => ({
-    id: node.id, type: "workflow", ...layout[node.id], position: layout[node.id]?.position ?? { x: node.x, y: node.y },
-    ariaLabel: t(`nodes.types.${node.kind}`), dragHandle: ".workflow-card-header", draggable: !busyIds.has(node.id),
-    data: { node, published: publishedSources.has(node.id),
-      referenceOrigin: node.kind === "reference" && node.snapshotSourceId
-        ? (node.snapshotRequestId ? "generated" : "capture") : undefined,
-      inputsChanged: inputsChanged(node), imageInputs: orderedImages(graph, node),
-      removeInput, editFrame: onEditFrame, inputError: inputErrors?.get(node.id), busy: busyIds.has(node.id), removable: !protectedNodes.has(node.id), pending, update, remove,
-      port: selectPort, run: onRun, pick: onPick, preview: setPreview, variation, detach: onDetach },
-  }));
+  const nodes: CardNode[] = graph.nodes.map(node => {
+    const imageInputs = orderedImages(graph, node);
+    const options = node.kind === "imageToImage" || imageInputs.length ? editingModels : generationModels;
+    return {
+      id: node.id, type: "workflow", ...layout[node.id], position: layout[node.id]?.position ?? { x: node.x, y: node.y },
+      ariaLabel: t(`nodes.types.${node.kind}`), dragHandle: ".workflow-card-header", draggable: !busyIds.has(node.id),
+      data: { node, published: publishedSources.has(node.id),
+        referenceOrigin: node.kind === "reference" && node.snapshotSourceId
+          ? (node.snapshotRequestId ? "generated" : "capture") : undefined,
+        inputsChanged: inputsChanged(node), imageInputs,
+        modelAvailable: !node.unavailableModel && options.models.some(option => option.model === node.model),
+        removeInput, editFrame: onEditFrame, inputError: inputErrors?.get(node.id), busy: busyIds.has(node.id), removable: !protectedNodes.has(node.id), pending, update, remove,
+        port: selectPort, compare: onCompareRun ? setSetupId : undefined, viewComparison, run: onRun, pick: onPick, preview: path => setPreview({ nodeId: node.id, path }), variation, detach: onDetach },
+    };
+  });
   const titles = new Map(nodes.map(node => [node.id, node.ariaLabel]));
   const edges = graph.edges.map(edge => ({
     ...edge, id: edgeId(edge), selected: selectedEdge === edgeId(edge), interactionWidth: 22,
@@ -309,7 +366,7 @@ function Canvas({ viewportRef, inputErrors, graph, onChange, onRun, onPick, onEd
       }
     }}>
     <div className="workflow-deck">
-    <NodeToolbar onAdd={add} onUndo={undoRemoval} undoAvailable={undoAvailable} undoButton={undoButton} />
+    <NodeToolbar onAdd={add} onDropNode={dropNode} onUndo={undoRemoval} undoAvailable={undoAvailable} undoButton={undoButton} />
     <div className="workflow-viewport" ref={container}>
       <ReactFlow<CardNode> nodes={nodes} edges={edges} nodeTypes={nodeTypes} onNodesChange={changeNodes}
         onEdgesChange={changes => {
@@ -319,13 +376,10 @@ function Canvas({ viewportRef, inputErrors, graph, onChange, onRun, onPick, onEd
         }}
         defaultViewport={initialViewport} fitView={!initialViewport}
         onViewportChange={viewport => { if (viewportRef) viewportRef.current = viewport; }}
-        fitViewOptions={fitOptions} minZoom={0.2} maxZoom={2} zoomOnDoubleClick={false}
+        fitViewOptions={fitOptions} minZoom={fitOptions.minZoom} maxZoom={2} zoomOnDoubleClick={false}
         deleteKeyCode={null} multiSelectionKeyCode={null} selectionKeyCode={null}
         connectOnClick={false} onConnect={connect}
         onPaneClick={() => { setPending(null); setNotice(""); }}
-        onDragOver={event => {
-          if (event.dataTransfer.types.includes(dragFormat)) { event.preventDefault(); event.dataTransfer.dropEffect = "copy"; }
-        }} onDrop={drop}
         aria-label={t("nodes.canvas")} ariaLabelConfig={{
           "node.a11yDescription.default": t("nodes.nodeKeyboard"), "edge.a11yDescription.default": t("nodes.edgeKeyboard"),
           "node.a11yDescription.ariaLiveMessage": ({ x, y }) => t("nodes.nodeMoved", { x, y }),
@@ -352,16 +406,37 @@ function Canvas({ viewportRef, inputErrors, graph, onChange, onRun, onPick, onEd
       </ReactFlow>
     </div>
     </div>
-    {preview && createPortal(<div className="workflow-preview-backdrop studio-modal-backdrop" onClick={() => setPreview("")}>
-      <div ref={dialog} className="workflow-preview-dialog" role="dialog" aria-modal="true"
-        aria-label={t("nodes.result")} onClick={event => event.stopPropagation()}>
-        <header className="workflow-preview-heading">
-          <h2>{t("nodes.result")}</h2>
-          <IconButton icon={X} label={t("nodes.close")} size={19} className="workflow-icon-button" onClick={() => setPreview("")} />
-        </header>
-        <WorkflowImage key={preview} path={preview} alt={t("nodes.result")} />
-      </div>
-    </div>, document.body)}
+    {setupNode && onCompareRun && <ComparisonSetupDialog key={setupNode.id} initialModels={setupNode.unavailableModel ? [] : [setupNode.model]}
+      settingsModel={setupNode.model} loading={comparisonModels.loading}
+      options={comparisonModels.models.map(({ model, provider }) => ({
+        model, provider, imageCount: comparisonParameters(setupNode, model).imageCount,
+        disabledReason: referenceCount > (getImageModelCatalogEntry(model).maxReferenceImages ?? 16)
+          ? t("nodes.errors.tooManyImages") : undefined,
+      }))}
+      onClose={() => setSetupId(null)}
+      onStart={models => {
+        const ordered = models.includes(setupNode.model)
+          ? [setupNode.model, ...models.filter(model => model !== setupNode.model)] : models;
+        const id = onCompareRun(setupNode.id, ordered);
+        setSetupId(null);
+        if (id) viewComparison(id);
+      }} />}
+    {comparisonId && runs.size > 0 && <ComparisonResultsDialog key={comparisonId} runs={[...runs.values()]}
+      onClose={() => viewComparison(null)} onRetry={id => onCompareRetry?.(id)}
+      onInspect={(id, path) => {
+        const ref = outputs.get(id)?.find(node => node.snapshotImagePath === path);
+        setPreview({ nodeId: ref?.id ?? id, path });
+      }}
+      onContinue={(id, path) => {
+        const reference = outputs.get(id)?.find(ref => ref.snapshotImagePath === path);
+        if (reference?.snapshotImageIndex === undefined) return;
+        const next = current.current;
+        const updated = continueComparisonImage(next, reference.id, reference.snapshotImageIndex);
+        viewComparison(null);
+        focusIteration(next, updated);
+      }} />}
+    {preview && <NodeImagePreview key={JSON.stringify([preview.nodeId, preview.path])} graph={graph}
+      node={graph.nodes.find(node => node.id === preview.nodeId)} path={preview.path} onClose={() => setPreview(null)} />}
   </div>;
 }
 

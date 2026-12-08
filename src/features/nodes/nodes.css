@@ -402,3 +402,15 @@
 }
 .workflow-model-dialog::backdrop { background: #10131a80; }
 .workflow-model-dialog .model-dialog-close { margin-inline-start: auto; flex-shrink: 0; }
+
+.workflow-comparison-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.workflow-comparison-actions > button { flex: 1 1 auto; }
+
+.workflow-palette .workflow-add-node { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.workflow-palette .workflow-add-node:active { cursor: grabbing; }
+.workflow-drag-preview {
+  position: fixed; z-index: 1000; pointer-events: none; transform: translate(12px, 12px);
+  display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: var(--radius-input);
+  background: var(--color-surface-elevated); color: var(--color-foreground);
+  border: 1px solid var(--color-border); box-shadow: var(--shadow-card); font-size: var(--text-xs);
+}

@@ -4,11 +4,13 @@ import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { ROUTES } from "../../app/routes/contracts";
 import { useLayoutContext } from "../../components/layout/AppLayout";
-import { enqueueGeneration, hasTauriRuntime, importCanvasAsset, onGenerationJob, pickSourceImages } from "../../lib/api";
+import { hasTauriRuntime, importCanvasAsset, onGenerationJob, pickSourceImages } from "../../lib/api";
 import { generationErrorMessage } from "../../lib/generationMessages";
-import { buildEditParams, buildGenerationParams } from "../../lib/generationRequests";
-import { defaultParameters } from "../generation/composerParameters";
-import { GraphError, initialGraph, inputSignature, isGenerator, loadGraph, orderedImages, resolveInputs, saveGraph, type WorkflowGraph, type WorkflowNode } from "./graph";
+import { useConfiguredImageModels } from "../../lib/useConfiguredImageModels";
+import type { ImageModel } from "../../types";
+import { createModelComparison, forkComparisonBranch } from "./graphComparison";
+import { dispatchComparison, submitNodeJob } from "./submitNodeJob";
+import { GraphError, initialGraph, inputSignature, isGenerator, loadGraph, readSavedGraph, orderedImages, resolveInputs, saveGraph, type WorkflowGraph, type WorkflowNode } from "./graph";
 import { awaitingReceipt, graphChangeListeners, reconcileNodeJob, updateNodeJob, type GraphChange, type NodeJob } from "./nodeJobs";
 import { persistNodeImage } from "./browserImages";
 import NodeCanvas from "./NodeCanvas";
@@ -22,8 +24,9 @@ interface WorkspaceProps {
   activeConversationId: string | null;
 }
 
-function JobTracker({ scope, project, conversation, nodeId, requestId, jobId, onStorageFailure }: NodeJob & {
+function JobTracker({ scope, project, conversation, nodeId, requestId, jobId, comparison, onStorageFailure }: NodeJob & {
   jobId?: string;
+  comparison: boolean;
   onStorageFailure: () => void;
 }) {
   const { t } = useTranslation();
@@ -58,7 +61,7 @@ function JobTracker({ scope, project, conversation, nodeId, requestId, jobId, on
 
     const subscription = onGenerationJob(event => {
       if (event.client_request_id !== requestId || (jobId && event.job_id !== jobId)) return;
-      if (event.status !== "queued" && event.status !== "running") void check();
+      if (comparison || (event.status !== "queued" && event.status !== "running")) void check();
     });
     // Read after registration to cover events committed before the listener was ready.
     // Poll independently if registration is slow or the desktop event bridge is unavailable.
@@ -71,7 +74,7 @@ function JobTracker({ scope, project, conversation, nodeId, requestId, jobId, on
       window.removeEventListener("focus", check);
       void subscription.then(release => release()).catch(() => {});
     };
-  }, [scope, project, conversation, nodeId, requestId, jobId, t, onStorageFailure]);
+  }, [scope, project, conversation, nodeId, requestId, jobId, comparison, t, onStorageFailure]);
   return null;
 }
 
@@ -79,11 +82,17 @@ export default function NodeWorkspace({ viewportRef, scope, activeProjectId: pro
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { setActiveConversationId, refreshConversations } = useLayoutContext();
+  const generationModels = useConfiguredImageModels(false);
+  const editingModels = useConfiguredImageModels(true);
   const [initial] = useState(() => {
-    try { return { graph: loadGraph(scope), failed: false }; }
+    try {
+      const saved = readSavedGraph(scope);
+      return { graph: saved ?? initialGraph(), fresh: !saved, failed: false };
+    }
     catch { return { graph: initialGraph(), failed: true }; }
   });
   const [graph, setGraph] = useState(initial.graph);
+  const [actionError, setActionError] = useState<{ id: string; message: string } | null>(null);
   const [invalidTargets, setInvalidTargets] = useState<ReadonlySet<string>>(() => new Set());
   const [storageFailed, setStorageFailed] = useState(initial.failed);
   const [modelTarget, setModelTarget] = useState<{ scope: string; nodeId: string } | null>(null);
@@ -92,6 +101,24 @@ export default function NodeWorkspace({ viewportRef, scope, activeProjectId: pro
     if (modelTarget) modelDialog.current?.showModal();
   }, [modelTarget]);
   const liveGraph = useRef(graph);
+  const fresh = useRef(initial.fresh);
+  useEffect(() => {
+    if (!fresh.current || generationModels.loading) return;
+    const first = generationModels.models[0];
+    if (!first) return;
+    fresh.current = false;
+    const generator = initial.graph.nodes.find(node => isGenerator(node.kind));
+    if (!generator || generationModels.models.some(option => option.model === generator.model)) return;
+    const current = liveGraph.current;
+    const next = { ...current, nodes: current.nodes.map(node => node.id === generator.id && node.model === generator.model
+      ? { ...node, model: first.model } : node) };
+    if (current !== initial.graph) {
+      try { saveGraph(scope, next); }
+      catch { setStorageFailed(true); return; }
+    }
+    liveGraph.current = next;
+    setGraph(next);
+  }, [generationModels, initial.graph, scope]);
   const mounted = useRef(false);
   const picking = useRef(new Set<string>());
   const onStorageFailure = useCallback(() => setStorageFailed(true), []);
@@ -113,9 +140,19 @@ export default function NodeWorkspace({ viewportRef, scope, activeProjectId: pro
     return () => { mounted.current = false; graphChangeListeners.delete(receive); };
   }, [scope, project, navigate, setActiveConversationId]);
 
+  const dispatchContext = useCallback(() => ({
+    scope, project, conversation, t, refreshConversations,
+    onStorageFailure: () => { if (mounted.current) onStorageFailure(); },
+  }), [scope, project, conversation, t, refreshConversations, onStorageFailure]);
+
+  useEffect(() => {
+    if (graph.nodes.some(node => node.comparisonQueued)) dispatchComparison(dispatchContext());
+  }, [graph, dispatchContext]);
+
   function changeGraph(next: WorkflowGraph) {
     try {
       saveGraph(scope, next);
+      setActionError(null);
       liveGraph.current = next;
       setGraph(next);
       setStorageFailed(false);
@@ -133,7 +170,7 @@ export default function NodeWorkspace({ viewportRef, scope, activeProjectId: pro
 
   function detach(id: string) {
     const node = liveGraph.current.nodes.find(n => n.id === id);
-    if (node?.clientRequestId && node.error && patchNode(id, { clientRequestId: undefined, jobId: undefined, error: undefined })) {
+    if (node?.clientRequestId && node.error && patchNode(id, { clientRequestId: undefined, jobId: undefined, comparisonStatus: undefined, error: node.comparisonRequest ? node.error : undefined })) {
       awaitingReceipt.delete(node.clientRequestId);
     }
   }
@@ -186,15 +223,59 @@ export default function NodeWorkspace({ viewportRef, scope, activeProjectId: pro
     setModelTarget(null);
   }
 
+  function showActionError(node: WorkflowNode, message: string) {
+    if (node.comparisonRequest) setActionError({ id: node.id, message });
+    else patchNode(node.id, { error: message });
+  }
+
+  function compare(id: string, models: ImageModel[]) {
+    const current = liveGraph.current;
+    const source = current.nodes.find(node => node.id === id);
+    if (!source || source.clientRequestId || source.comparisonQueued || (!conversation && current.nodes.some(n => n.clientRequestId))) return;
+    if (!hasTauriRuntime()) {
+      setActionError({ id, message: t("nodes.errors.desktopOnly") });
+      return;
+    }
+    try {
+      const options = source.kind === "imageToImage" || orderedImages(current, source).length ? editingModels : generationModels;
+      if (models.some(model => !options.models.some(option => option.model === model))) {
+        setActionError({ id, message: t("nodes.errors.providerSetup") });
+        return;
+      }
+      const comparison = createModelComparison(current, id, models);
+      if (!changeGraph(comparison.graph)) return;
+      dispatchComparison(dispatchContext());
+      return comparison.comparisonId;
+    } catch (error) {
+      if (!(error instanceof GraphError)) throw error;
+      setActionError({ id, message: t(`nodes.errors.${error.code}`) });
+    }
+  }
+
+  function retryComparison(id: string) {
+    const node = liveGraph.current.nodes.find(item => item.id === id);
+    if (!node?.comparisonRequest || !node.error || node.comparisonQueued || node.clientRequestId) return;
+    if (!hasTauriRuntime()) {
+      setActionError({ id, message: t("nodes.errors.desktopOnly") });
+      return;
+    }
+    if (patchNode(id, { comparisonQueued: true, comparisonStatus: undefined, error: undefined })) dispatchComparison(dispatchContext());
+  }
+
   async function run(id: string) {
     const current = liveGraph.current;
-    const node = current.nodes.find(n => n.id === id);
-    if (!node || !isGenerator(node.kind) || node.clientRequestId || (!conversation && current.nodes.some(n => n.clientRequestId))) return;
+    const source = current.nodes.find(n => n.id === id);
+    if (!source || !isGenerator(source.kind) || source.clientRequestId || source.comparisonQueued
+      || (!conversation && current.nodes.some(n => n.clientRequestId))) return;
+    const fork = source.comparisonRequest ? forkComparisonBranch(current, id) : undefined;
+    const node = fork?.branch ?? source;
+    const next = fork?.graph ?? current;
     let inputs;
-    try { inputs = resolveInputs(current, id); }
+    try { inputs = resolveInputs(next, node.id); }
     catch (error) {
       if (!(error instanceof GraphError)) throw error;
-      setInvalidTargets(previous => new Set(previous).add(id));
+      if (fork) setActionError({ id, message: t(`nodes.errors.${error.code}`) });
+      else setInvalidTargets(previous => new Set(previous).add(id));
       return;
     }
     if (invalidTargets.has(id)) setInvalidTargets(previous => {
@@ -203,41 +284,16 @@ export default function NodeWorkspace({ viewportRef, scope, activeProjectId: pro
       return next;
     });
     if (!hasTauriRuntime()) {
-      patchNode(id, { error: t("nodes.errors.desktopOnly") });
+      showActionError(source, t("nodes.errors.desktopOnly"));
       return;
     }
 
     const requestId = crypto.randomUUID();
-    const request = {
-      ...defaultParameters(node.model),
-      ...(node.aspectRatio && { aspectRatio: node.aspectRatio }),
-      ...(node.size && { size: node.size }),
-      ...(node.imageCount && { imageCount: node.imageCount }),
-      prompt: inputs.prompt, model: node.model, clientRequestId: requestId,
-      projectId: project, conversationId: conversation,
-      editSources: inputs.paths.map(path => ({ id: path, label: path, path })),
-    };
-    const params = inputs.paths.length ? buildEditParams(request) : buildGenerationParams(request);
-    const job = { scope, project, conversation, nodeId: id, requestId };
-    if (!patchNode(id, { submittedInputs: inputSignature(node, inputs), clientRequestId: requestId, jobId: undefined, error: undefined })) return;
-    awaitingReceipt.set(requestId, Date.now());
-    try {
-      const receipt = await enqueueGeneration(params);
-      try { updateNodeJob(job, { jobId: receipt.job_id, error: undefined }, receipt.conversation_id); }
-      catch { if (mounted.current) onStorageFailure(); }
-      refreshConversations();
-    } catch (error) {
-      const kind = error && typeof error === "object" && "kind" in error ? error.kind : undefined;
-      const providerMissing = kind === "ApiKeyNotSet" || kind === "ProviderProfileNotFound" || kind === "CredentialUnavailable";
-      const rejected = providerMissing || kind === "Validation";
-      try {
-        updateNodeJob(job, {
-          clientRequestId: rejected ? undefined : requestId,
-          error: providerMissing ? t("nodes.errors.providerSetup") : rejected
-            ? generationErrorMessage(error) || t("nodes.errors.generationFailed") : t("nodes.errors.uncertain"),
-        });
-      } catch { if (mounted.current) onStorageFailure(); }
-    } finally { awaitingReceipt.delete(requestId); }
+    const job = { scope, project, conversation, nodeId: node.id, requestId };
+    const submitted = { ...node, submittedInputs: inputSignature(node, inputs), clientRequestId: requestId, jobId: undefined, error: undefined };
+    if (!changeGraph({ ...next, nodes: next.nodes.map(item => item.id === node.id ? submitted : item) })) return;
+    try { await submitNodeJob(dispatchContext(), job, node, inputs); }
+    catch { if (mounted.current) onStorageFailure(); }
   }
 
   // Derive validation from the current connections. Only job and provider errors belong in the saved graph.
@@ -250,11 +306,12 @@ export default function NodeWorkspace({ viewportRef, scope, activeProjectId: pro
       inputErrors.set(node.id, t(`nodes.errors.${error.code}`));
     }
   }
+  if (actionError) inputErrors.set(actionError.id, actionError.message);
   const pending = graph.nodes.filter(n => n.clientRequestId);
-  const busyIds = new Set((!conversation && pending.length ? graph.nodes.filter(n => isGenerator(n.kind) || n.kind === "canvas" || n.kind === "model") : pending).map(n => n.id));
+  const busyIds = new Set((!conversation && pending.length ? graph.nodes.filter(n => isGenerator(n.kind) || n.kind === "canvas" || n.kind === "model") : [...pending, ...graph.nodes.filter(n => n.comparisonQueued)]).map(n => n.id));
   return <div className="relative flex min-h-0 flex-1 flex-col">
     {storageFailed && <p role="alert" className="px-4 py-2 text-sm text-error">{t("nodes.errors.saveFailed")}</p>}
-    <NodeCanvas viewportRef={viewportRef} inputErrors={inputErrors} graph={graph} busyIds={busyIds} onChange={changeGraph} onRun={run} onPick={pick} onEditFrame={editFrame} onDetach={detach} />
+    <NodeCanvas viewportRef={viewportRef} inputErrors={inputErrors} graph={graph} busyIds={busyIds} onChange={changeGraph} onRun={run} onCompareRun={compare} onCompareRetry={retryComparison} onPick={pick} onEditFrame={editFrame} onDetach={detach} />
     {modelTarget && <dialog ref={modelDialog} className="workflow-model-dialog" aria-label={t("nav.modeling")}
       onCancel={event => { event.preventDefault(); closeModel(); }}>
       <Suspense fallback={<button type="button" onClick={closeModel}>{t("nodes.close")}</button>}>
@@ -262,6 +319,6 @@ export default function NodeWorkspace({ viewportRef, scope, activeProjectId: pro
       </Suspense>
     </dialog>}
     {pending.map(n => <JobTracker key={n.clientRequestId} scope={scope} project={project} conversation={conversation}
-      nodeId={n.id} requestId={n.clientRequestId!} jobId={n.jobId} onStorageFailure={onStorageFailure} />)}
+      nodeId={n.id} requestId={n.clientRequestId!} jobId={n.jobId} comparison={Boolean(n.comparisonRequest)} onStorageFailure={onStorageFailure} />)}
   </div>;
 }

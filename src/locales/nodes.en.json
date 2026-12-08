@@ -80,5 +80,35 @@
   "referenceOrigin": {
     "generated": "Generated reference",
     "capture": "Captured reference"
+  },
+  "compare": {
+    "setup": "Compare models",
+    "choose": "Select at least two models",
+    "estimate": "{{requests}} requests · {{images}} expected images",
+    "start": "Run comparison",
+    "results": "Comparison results",
+    "retry": "Retry this model",
+    "continue": "Continue with this image",
+    "reset": "Reset view",
+    "image": "{{model}} · image {{n}}",
+    "pan": "Drag to pan, or focus an image and use the arrow keys.",
+    "status": {
+      "queued": "Queued",
+      "running": "Running",
+      "completed": "Completed",
+      "failed": "Failed",
+      "uncertain": "Outcome unknown"
+    }
+  },
+  "editCompare": {
+    "resultMode": "Result",
+    "compareMode": "Compare",
+    "action": "Compare with original",
+    "original": "Original",
+    "result": "Edited image",
+    "originalNumber": "Original {{n}}",
+    "slider": "Original image visibility",
+    "loading": "Loading original images…",
+    "unavailable": "Original image unavailable"
   }
 }
