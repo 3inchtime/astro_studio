@@ -1,5 +1,5 @@
 import { MemoryRouter } from "react-router-dom";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import ConversationList from "./ConversationList";
 import { ROUTES } from "../../app/routes/contracts";
@@ -44,6 +44,32 @@ vi.mock("../../lib/api", () => ({
 }));
 
 describe("ConversationList", () => {
+  it("scopes unassigned conversations and ignores a late response from the previous project", async () => {
+    const items = await getConversations();
+    let finishPrevious!: (items: unknown[]) => void;
+    getConversations.mockReset().mockImplementation((_query, project) => project === "project-1"
+      ? new Promise(resolve => { finishPrevious = resolve; })
+      : Promise.resolve([{ ...items[0], id: "unassigned", project_id: "default", title: "Unassigned chat" }]));
+    const callbacks = { activeConversationId: "selected", refreshKey: 0, onSelectProject: vi.fn(), onProjectCreated: vi.fn(), onSelectConversation: vi.fn(), onInitialConversation: vi.fn(), onClearActiveConversation: vi.fn(), onNewConversation: vi.fn() };
+    const view = render(<MemoryRouter><ConversationList {...callbacks} activeProjectId="project-1" /></MemoryRouter>);
+    await waitFor(() => expect(getConversations).toHaveBeenCalledWith(undefined, "project-1", false));
+    view.rerender(<MemoryRouter><ConversationList {...callbacks} activeProjectId={null} /></MemoryRouter>);
+    await screen.findByText("Unassigned chat");
+    expect(getConversations).toHaveBeenCalledWith(undefined, "default", false);
+    await act(async () => { finishPrevious(items); });
+    expect(screen.queryByText("Homepage hero direction")).not.toBeInTheDocument();
+    expect(screen.getByText("Unassigned chat")).toBeInTheDocument();
+  });
+
+  it("hides the previous project's conversations while the next project loads", async () => {
+    const callbacks = { activeConversationId: null, refreshKey: 0, onSelectProject: vi.fn(), onProjectCreated: vi.fn(), onSelectConversation: vi.fn(), onInitialConversation: vi.fn(), onClearActiveConversation: vi.fn(), onNewConversation: vi.fn() };
+    const view = render(<MemoryRouter><ConversationList {...callbacks} activeProjectId="project-1" /></MemoryRouter>);
+    await screen.findByText("Homepage hero direction");
+    getConversations.mockImplementation(() => new Promise(() => {}));
+    view.rerender(<MemoryRouter><ConversationList {...callbacks} activeProjectId="project-2" /></MemoryRouter>);
+    expect(screen.queryByText("Homepage hero direction")).not.toBeInTheDocument();
+  });
+
   beforeEach(() => {
     getProjects.mockReset();
     getConversations.mockReset();
@@ -192,6 +218,33 @@ describe("ConversationList", () => {
 
     expect(activeRow).toHaveClass("bg-accent/8", "border-accent/25");
     expect(activeRow?.querySelector("button[aria-current=page]")).toHaveAccessibleName();
+  });
+
+  it("dismisses conversation actions by the trigger, an outside click, or Escape", async () => {
+    render(<MemoryRouter><ConversationList
+      activeProjectId="project-1" activeConversationId="conversation-1" refreshKey={0}
+      onSelectProject={vi.fn()} onProjectCreated={vi.fn()} onSelectConversation={vi.fn()}
+      onInitialConversation={vi.fn()} onClearActiveConversation={vi.fn()} onNewConversation={vi.fn()}
+    /></MemoryRouter>);
+    const trigger = await screen.findByRole("button", { name: "sidebar.conversationActions" });
+    const action = () => screen.getByRole("button", { name: "sidebar.rename" });
+
+    fireEvent.click(trigger);
+    expect(action()).toBeVisible();
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(trigger);
+    fireEvent.pointerDown(action());
+    expect(action()).toBeVisible();
+    fireEvent.pointerDown(screen.getByRole("searchbox"));
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(trigger);
+    action().focus();
+    fireEvent.keyDown(action(), { key: "Escape" });
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(trigger).toHaveFocus();
   });
 
   it("renames a conversation using the shared in-app dialog", async () => {

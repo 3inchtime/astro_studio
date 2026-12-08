@@ -124,17 +124,17 @@ export default function AppLayout() {
   const switchThemeLabel = t("theme.switchTo", { name: nextThemeName });
   const ThemeIcon = nextTheme === "pure-black" ? Moon : Sun;
   const { widths, onHandleDown, setPanelWidth } = useResizable(PANEL_CONFIGS);
-  const [compact, setCompact] = useState(() => window.matchMedia("(max-width: 1439px)").matches);
+  const [compact, setCompact] = useState(() => window.matchMedia("(max-width: 959px)").matches);
   const [activeWorkspaceDrawer, setWorkspaceDrawer] = useState<"context" | "parameters" | null>(null);
   const sidebarOpen = activeWorkspaceDrawer === "context";
   const setSidebarOpen = (value: boolean | ((open: boolean) => boolean)) => {
     setWorkspaceDrawer(current => (typeof value === "function" ? value(current === "context") : value) ? "context" : null);
   };
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
-    try { return localStorage.getItem("astro-sidebar-collapsed-v1") !== "false"; } catch { return false; }
+    try { return localStorage.getItem("astro-sidebar-collapsed-v1") === "true"; } catch { return false; }
   });
   useEffect(() => {
-    const media = window.matchMedia("(max-width: 1439px)");
+    const media = window.matchMedia("(max-width: 959px)");
     const update = () => { setCompact(media.matches); setSidebarOpen(false); };
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
@@ -386,7 +386,7 @@ export default function AppLayout() {
     <LayoutContext.Provider
       value={{
         toggleContextSidebar: toggleSidebar,
-        contextSidebarCollapsed: sidebarCollapsed,
+        contextSidebarCollapsed: compact ? !sidebarOpen : sidebarCollapsed,
         activeWorkspaceDrawer,
         setWorkspaceDrawer,
         activeProjectId: workspaceProject,

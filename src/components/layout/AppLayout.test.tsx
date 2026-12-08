@@ -99,6 +99,12 @@ function CheckUpdateFixture() {
 }
 
 describe("AppLayout", () => {
+  it("expands the desktop conversation sidebar by default", () => {
+    localStorage.clear();
+    const { container } = render(<MemoryRouter initialEntries={[ROUTES.generate]}><AppLayout /></MemoryRouter>);
+    expect(container.querySelector("#workspace-sidebar")).toHaveAttribute("data-collapsed", "false");
+  });
+
   beforeEach(() => {
     setNativeTheme.mockClear();
     checkForUpdate.mockReset();

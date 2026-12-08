@@ -59,6 +59,34 @@ function props(
 }
 
 describe("GenerationComposer workbench", () => {
+  it("keeps one configuration action in the composer and preserves draft controls", () => {
+    const onConfigureProvider = vi.fn();
+    render(<GenerationComposer {...props({ onConfigureProvider, imageModel: "gpt-image-2.6-flare" })} />);
+    expect(screen.queryByText("modelPicker.settings")).not.toBeInTheDocument();
+    expect(screen.getByRole("textbox")).toHaveValue("A quiet mountain lake");
+    fireEvent.click(screen.getByRole("button", { name: "generate.configureProvider" }));
+    expect(onConfigureProvider).toHaveBeenCalledOnce();
+  });
+
+  it("closes advanced settings with Escape and returns focus to its trigger", () => {
+    render(<GenerationComposer {...props()} />);
+    const trigger = screen.getByLabelText("Advanced settings");
+    const details = trigger.closest("details")!;
+    fireEvent.click(trigger);
+    screen.getByLabelText("generate.qualityLabel").focus();
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    expect(details.open).toBe(false);
+    expect(trigger).toHaveFocus();
+  });
+
+  it("places parameter choices below the prompt inside the composer", () => {
+    render(<GenerationComposer {...props()} />);
+    const surface = screen.getByTestId("generation-command-surface");
+    const toolbar = screen.getByRole("toolbar");
+    expect(surface).toContainElement(toolbar);
+    expect(screen.getByRole("textbox").compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("submits with Cmd/Ctrl+Enter while preserving ordinary Enter and IME composition", () => {
     const onGenerate = vi.fn();
     render(<GenerationComposer {...props({ onGenerate })} />);
@@ -128,21 +156,19 @@ describe("GenerationComposer workbench", () => {
       screen.getByRole("button", { name: "generate.submit" }).parentElement,
     ).not.toHaveClass("absolute");
   });
-  it("keeps parameter disclosures mounted outside the prompt surface", () => {
-    const target = document.createElement("div");
-    document.body.append(target);
-    const config = props({ parametersTarget: target });
+  it("keeps inline parameter disclosures mounted when the prompt changes", () => {
+    const config = props();
     const { rerender, unmount } = render(<GenerationComposer {...config} />);
     const model = screen.getByLabelText("generate.modelLabel");
-    expect(target).toContainElement(model);
+    expect(screen.getByTestId("generation-command-surface")).toContainElement(model);
     const details = screen.getByLabelText("Advanced settings").closest("details")!;
     details.open = true;
     rerender(<GenerationComposer {...config} prompt="Changed draft" />);
     expect(screen.getByRole("textbox")).toHaveValue("Changed draft");
     expect(screen.getByLabelText("Advanced settings").closest("details")).toBe(details);
     expect(details.open).toBe(true);
-    expect(screen.getByTestId("generation-command-surface")).not.toContainElement(model);
-    unmount(); target.remove();
+    expect(screen.getByTestId("generation-command-surface")).toContainElement(model);
+    unmount();
   });
 
 });

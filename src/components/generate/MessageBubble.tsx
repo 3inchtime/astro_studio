@@ -56,7 +56,7 @@ export default function MessageBubble({
       ? `${Math.round(chatViewportHeight * 0.8)}px`
       : undefined;
   const previewHeight = chatViewportHeight
-    ? Math.max(160, Math.min(520, chatViewportHeight - 96))
+    ? Math.max(160, Math.min(520, chatViewportHeight - 192))
     : undefined;
   const hasSourceImages = Boolean(message?.sourceImages?.length);
 
@@ -161,15 +161,16 @@ export default function MessageBubble({
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.18 }}
         data-message-role="user"
-        className="flex justify-start"
+        className="flex justify-center"
       >
-        <div className="proof-prompt-record group w-full min-w-0 bg-transparent text-foreground selection:bg-primary/15">
-          <div className="proof-prompt-heading mb-1 flex min-h-8 items-center gap-3">
+        <div className="proof-prompt-record group min-w-0 bg-transparent text-foreground selection:bg-primary/15">
+          <div className="proof-prompt-heading flex min-h-7 items-center gap-2">
             <span className="text-xs font-medium text-foreground">
               {t("studio.prompt", { defaultValue: "Prompt" })}
             </span>
             <time
               dateTime={message.createdAt}
+              title={formatLocalDateTime(message.createdAt)}
               className="min-w-0 truncate text-xs tabular-nums text-muted"
             >
               {formatLocalDateTime(message.createdAt)}
@@ -216,43 +217,47 @@ export default function MessageBubble({
               </div>
             )}
           </div>
-          <p
-            className={`${promptIsLong && !promptExpanded ? "line-clamp-3" : ""} whitespace-pre-wrap break-words text-sm leading-6 text-foreground`}
-          >
-            {message.content}
-          </p>
-          {promptIsLong && (
-            <IconButton
-              icon={promptExpanded ? ChevronUp : ChevronDown}
-              label={t(promptExpanded ? "studio.collapsePrompt" : "studio.expandPrompt", {
-                defaultValue: promptExpanded ? "Show less" : "Show full prompt",
-              })}
-              aria-expanded={promptExpanded}
-              onClick={() => setPromptExpanded(!promptExpanded)}
-              className="focus-ring mt-2 min-h-8 rounded-lg text-xs font-medium text-primary"
-            />
-          )}
-          {hasSourceImages && (
-            <div className="mt-3 flex flex-wrap gap-2">
-              {message.sourceImages?.map((image, index) => (
-                <div
-                  key={`${image.path}-${index}`}
-                  className="overflow-hidden rounded-lg border border-border-subtle bg-surface"
-                >
-                  <img
-                    src={toAssetUrl(image.thumbnailPath || image.path)}
-                    alt=""
-                    className="block h-16 w-auto max-w-32 object-contain"
-                    style={
-                      sourceImageMaxHeight
-                        ? { maxHeight: sourceImageMaxHeight }
-                        : undefined
-                    }
-                  />
-                </div>
-              ))}
+          <div className="proof-prompt-content">
+            <div className="min-w-0">
+              <p
+                className={`${promptIsLong && !promptExpanded ? "line-clamp-3" : ""} whitespace-pre-wrap break-words text-sm leading-6 text-foreground`}
+              >
+                {message.content}
+              </p>
+              {promptIsLong && (
+                <IconButton
+                  icon={promptExpanded ? ChevronUp : ChevronDown}
+                  label={t(promptExpanded ? "studio.collapsePrompt" : "studio.expandPrompt", {
+                    defaultValue: promptExpanded ? "Show less" : "Show full prompt",
+                  })}
+                  aria-expanded={promptExpanded}
+                  onClick={() => setPromptExpanded(!promptExpanded)}
+                  className="focus-ring mt-2 min-h-8 rounded-lg text-xs font-medium text-primary"
+                />
+              )}
             </div>
-          )}
+            {hasSourceImages && (
+              <div className="proof-prompt-references">
+                {message.sourceImages?.map((image, index) => (
+                  <div
+                    key={`${image.path}-${index}`}
+                    className="overflow-hidden rounded-lg border border-border-subtle bg-surface"
+                  >
+                    <img
+                      src={toAssetUrl(image.thumbnailPath || image.path)}
+                      alt=""
+                      className="block h-8 w-auto max-w-12 object-contain"
+                      style={
+                        sourceImageMaxHeight
+                          ? { maxHeight: sourceImageMaxHeight }
+                          : undefined
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </motion.div>
     );
@@ -360,18 +365,18 @@ export default function MessageBubble({
         {message.generationId &&
           message.status !== "processing" &&
           onReuseRecipe && (
-            <div className="mt-3 flex flex-wrap justify-center gap-2">
+            <div className="mt-1 flex flex-wrap justify-center gap-1">
               <IconButton
                 icon={SlidersHorizontal}
                 label={t("recipe.useParameters")}
                 onClick={() => onReuseRecipe(message.generationId!, "edit")}
-                className="studio-control focus-ring min-h-8 rounded-lg px-3 text-xs"
+                className="studio-control-subtle focus-ring rounded-lg text-xs"
               />
               <IconButton
                 icon={RefreshCw}
                 label={t("recipe.regenerate")}
                 onClick={() => onReuseRecipe(message.generationId!, "generate")}
-                className="studio-control focus-ring min-h-8 rounded-lg px-3 text-xs"
+                className="studio-control-subtle focus-ring rounded-lg text-xs"
               />
             </div>
           )}

@@ -123,34 +123,6 @@ describe("ImageGrid", () => {
     );
   });
 
-  it("renders single-image cards larger so portrait images stay wider than the action row", () => {
-    const { container } = render(
-      <ImageGrid
-        images={[
-          {
-            path: "/tmp/portrait-image.png",
-            thumbnail: "/tmp/portrait-thumb.png",
-            imageId: "image-portrait",
-            generationId: "generation-portrait",
-          },
-        ]}
-        onImageClick={vi.fn()}
-      />,
-    );
-
-    const root = container.firstElementChild;
-    const item = container.querySelector('div[class*="w-fit"]');
-    const controls = screen.getByRole("button", {
-      name: "lightbox.copy",
-    }).closest(".proof-image-actions");
-    const imageFrame = screen.getByAltText("Generated").parentElement;
-
-    expect(root).toHaveClass("inline-flex", "flex-col", "items-start");
-    expect(item).toHaveClass("w-fit");
-    expect(controls).toHaveClass("mx-auto", "w-fit");
-    expect(imageFrame).toHaveClass("h-[min(52cqh,520px)]");
-  });
-
   it("keeps image actions visible below the preview", () => {
     render(
       <ImageGrid
@@ -268,7 +240,7 @@ describe("ImageGrid", () => {
       />,
     );
     expect(
-      screen.getByRole("button", { name: "studio.openImage" }),
-    ).toHaveStyle({ height: "220px" });
+      screen.getByAltText("Generated"),
+    ).toHaveStyle({ maxHeight: "220px" });
   });
 });

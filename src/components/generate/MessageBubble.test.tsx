@@ -108,11 +108,11 @@ describe("MessageBubble", () => {
       screen
         .getByText("A cinematic portrait of a fox astronaut")
         .closest("[data-message-role='user']"),
-    ).toHaveClass("justify-start");
+    ).toHaveClass("justify-center");
     expect(
       screen
         .getByText("A cinematic portrait of a fox astronaut")
-        .closest("div"),
+        .closest(".proof-prompt-record"),
     ).toHaveClass("bg-transparent");
   });
 

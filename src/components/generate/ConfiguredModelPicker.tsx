@@ -16,6 +16,7 @@ interface Props {
   unavailableName?: string;
   label: string;
   onConfigure?: () => void;
+  configurationActionElsewhere?: boolean;
 }
 
 function SettingsLink({ model, text }: { model: ImageModel; text: string }) {
@@ -32,7 +33,7 @@ export function ImageModelSettingsLink({ model, text }: { model: ImageModel; tex
     : <a className="model-picker-settings focus-ring" href={`/settings?tab=model&model=${model}`}>{label}</a>;
 }
 
-export default function ConfiguredModelPicker({ value, editing, onChange, disabled, unavailableName, label, onConfigure }: Props) {
+export default function ConfiguredModelPicker({ value, editing, onChange, disabled, unavailableName, label, onConfigure, configurationActionElsewhere }: Props) {
   const { t } = useTranslation();
   const { models, loading } = useConfiguredImageModels(editing);
   const id = useId();
@@ -126,8 +127,8 @@ export default function ConfiguredModelPicker({ value, editing, onChange, disabl
       }}>
       <span>{status}</span><ChevronDown size={14} aria-hidden />
     </button>
-    {!loading && !models.length && <span className="model-picker-empty" role="status">{t("modelPicker.empty")}</span>}
-    {!selected && !loading && !disabled && (onConfigure
+    {!configurationActionElsewhere && !loading && !models.length && <span className="model-picker-empty" role="status">{t("modelPicker.empty")}</span>}
+    {!configurationActionElsewhere && !selected && !loading && !disabled && (onConfigure
       ? <button type="button" onClick={onConfigure} className="model-picker-settings focus-ring">{configureText}</button>
       : <ImageModelSettingsLink model={value} text={configureText} />)}
     {expanded && createPortal(<div ref={list} role="listbox" aria-label={label} id={id + "-list"}

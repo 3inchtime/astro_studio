@@ -94,7 +94,7 @@ export default function GenerationFeed({
       data-testid="generation-feed"
       className="proof-feed relative min-h-full w-full bg-canvas px-5 py-5"
     >
-      <div className="relative mx-auto flex min-h-full w-full max-w-[1200px] flex-col gap-3">
+      <div className="relative mx-auto flex min-h-full w-full generation-column flex-col gap-3">
         <AnimatePresence initial={false}>
           {groupTurns(messages).map(turn => (
             <article key={turn[0].id} className={turn.length === 2 ? "proof-turn proof-turn-pair" : "proof-turn"}>

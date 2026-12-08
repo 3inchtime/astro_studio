@@ -1636,7 +1636,7 @@ describe("GeneratePage", () => {
     expect(screen.getByRole("option", { name: "Transparent" })).toBeDisabled();
   });
 
-  it("keeps common generation parameters in a responsive grid", async () => {
+  it("keeps common generation parameters in a wrapping composer row", async () => {
     render(<GeneratePage />, { wrapper: TestWrapper });
 
     await waitFor(() => {
@@ -1650,9 +1650,7 @@ describe("GeneratePage", () => {
       screen.getByRole("toolbar", { name: "Generation parameters" }),
     ).not.toHaveClass("overflow-x-auto");
     expect(screen.getByTestId("generation-parameter-row")).toHaveClass(
-      "grid",
-      "min-w-0",
-      "grid-cols-2",
+      "composer-output-choices",
     );
     expect(screen.getByTestId("generation-parameter-row")).not.toHaveClass(
       "w-max",
@@ -1676,10 +1674,10 @@ describe("GeneratePage", () => {
       "[data-testid='generation-command-surface']",
     );
 
-    expect(document.getElementById("generation-parameters")).toContainElement(
+    expect(commandSurface).toContainElement(
       toolbar,
     );
-    expect(commandSurface).not.toContainElement(screen.getByLabelText("Model"));
+    expect(commandSurface).toContainElement(screen.getByLabelText("Model"));
     expect(promptInput).toHaveClass("studio-input");
   });
 
@@ -1697,8 +1695,8 @@ describe("GeneratePage", () => {
       .getByPlaceholderText("Describe the image you want to generate...")
       .closest("[data-testid='generation-command-surface']");
 
-    expect(toolbar).toHaveAttribute("data-variant", "parameter-rail");
-    expect(document.getElementById("generation-parameters")).toContainElement(
+    expect(toolbar).toHaveAttribute("data-variant", "composer");
+    expect(commandSurface).toContainElement(
       toolbar,
     );
   });

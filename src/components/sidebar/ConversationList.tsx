@@ -1,3 +1,4 @@
+import { useDialogFocus } from "../../hooks/useDialogFocus";
 import { IconButton } from "../common/IconButton";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
@@ -63,6 +64,8 @@ export default function ConversationList({
   const navigate = useNavigate();
   const [projects, setProjects] = useState<Project[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [loadedProjectId, setLoadedProjectId] = useState<string | null | undefined>(undefined);
+  const visibleConversations = loadedProjectId === activeProjectId ? conversations : [];
   const [query, setQuery] = useState("");
   const [openMenu, setOpenMenu] = useState<ActionMenu>(null);
   const [renameTarget, setRenameTarget] = useState<Conversation | null>(null);
@@ -88,6 +91,7 @@ export default function ConversationList({
         false,
       );
       if (version !== conversationRead.current) return;
+      setLoadedProjectId(activeProjectId);
       setConversations(items);
       if (!q && !activeConversationId && items.length > 0) {
         onInitialConversation(items[0].id);
@@ -232,7 +236,7 @@ export default function ConversationList({
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-4">
-        {conversations.length === 0 ? (
+        {visibleConversations.length === 0 ? (
           <div className="px-2 pt-6 text-center">
             <p className="text-xs text-muted">
               {query ? t("sidebar.noResults") : t("sidebar.noConversations")}
@@ -240,7 +244,7 @@ export default function ConversationList({
           </div>
         ) : (
           <div className="flex flex-col gap-1.5">
-            {conversations.map((conv) => (
+            {visibleConversations.map((conv) => (
               <ConversationRow
                 key={conv.id}
                 conversation={conv}
@@ -249,6 +253,7 @@ export default function ConversationList({
                   openMenu?.type === "conversation" && openMenu.id === conv.id
                 }
                 onSelect={() => onSelectConversation(conv.id)}
+                onCloseMenu={() => setOpenMenu(null)}
                 onToggleMenu={() =>
                   setOpenMenu((current) =>
                     current?.type === "conversation" && current.id === conv.id
@@ -302,6 +307,7 @@ function ConversationRow({
   menuOpen,
   onSelect,
   onToggleMenu,
+  onCloseMenu,
   onAction,
   projects,
 }: {
@@ -310,15 +316,40 @@ function ConversationRow({
   menuOpen: boolean;
   onSelect: () => void;
   onToggleMenu: () => void;
+  onCloseMenu: () => void;
   onAction: (action: string) => void;
   projects: Project[];
 }) {
   const { t } = useTranslation();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const rowRef = useDialogFocus({
+    open: menuOpen,
+    modal: false,
+    onClose: () => {
+      onCloseMenu();
+      triggerRef.current?.focus();
+    },
+  });
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    function dismissOutside(event: PointerEvent) {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (triggerRef.current?.contains(target) || popoverRef.current?.contains(target)) return;
+      onCloseMenu();
+    }
+    document.addEventListener("pointerdown", dismissOutside, true);
+    return () => document.removeEventListener("pointerdown", dismissOutside, true);
+  }, [menuOpen, onCloseMenu]);
+
 
   return (
     <motion.div
+      ref={rowRef}
       data-active-conversation={active ? "true" : "false"}
-      className={`group relative rounded-xl border transition-colors ${
+      className={`group relative rounded-xl border transition-colors ${menuOpen ? "z-20" : ""} ${
         active
           ? "border-accent/25 bg-accent/8"
           : "border-transparent hover:bg-subtle"
@@ -376,8 +407,11 @@ function ConversationRow({
         </div>
       </div>
       <button
+        type="button"
+        ref={triggerRef}
         onClick={(event) => {
           event.stopPropagation();
+          if (!menuOpen) event.currentTarget.focus();
           onToggleMenu();
         }}
         className={`absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-[8px] text-muted transition-opacity hover:bg-subtle hover:text-foreground ${
@@ -392,7 +426,7 @@ function ConversationRow({
         <MoreHorizontal size={14} />
       </button>
       {menuOpen && (
-        <ActionPopover>
+        <ActionPopover panelRef={popoverRef}>
           <ActionButton
             icon={<Pencil size={13} />}
             label={t("sidebar.rename")}
@@ -458,9 +492,9 @@ function ConversationRow({
   );
 }
 
-function ActionPopover({ children }: { children: ReactNode }) {
+function ActionPopover({ children, panelRef }: { children: ReactNode; panelRef: React.Ref<HTMLDivElement> }) {
   return (
-    <div className="absolute right-0 top-7 z-20 flex w-max max-w-full max-h-60 flex-col gap-1 overflow-y-auto rounded-md border border-border bg-surface p-1 shadow-float">
+    <div ref={panelRef} className="absolute right-1.5 top-[calc(50%+20px)] z-20 flex w-max max-w-full max-h-60 flex-col gap-1 overflow-y-auto rounded-md border border-border bg-surface p-1 shadow-float">
       {children}
     </div>
   );

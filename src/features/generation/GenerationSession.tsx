@@ -894,7 +894,7 @@ export default function GenerationSession({ scope, activeProjectId, activeConver
       if (activeProjectId) search.set("project", activeProjectId);
       navigate(ROUTES.canvas + "?" + search);
     }}>
-      {(parametersTarget, drawerOpen) => mode === "nodes" ? (
+      {(drawerOpen) => mode === "nodes" ? (
         <Suspense fallback={<p role="status" className="p-5 text-sm text-muted">{t("nodes.loading")}</p>}>
           <NodeWorkspace viewportRef={nodeViewport} scope={scope} activeProjectId={activeProjectId} activeConversationId={activeConversationId} />
         </Suspense>
@@ -951,7 +951,6 @@ export default function GenerationSession({ scope, activeProjectId, activeConver
             blank={blank}
             previewShowsSources={!hasHistory && composerMode === "direct"}
             onConfigureProvider={needsProviderSetup ? openProviderSettings : undefined}
-            parametersTarget={parametersTarget}
             interactionDisabled={drawerOpen}
             advancedOptions={advancedOptions}
             onAdvancedOptionsChange={(value) => {

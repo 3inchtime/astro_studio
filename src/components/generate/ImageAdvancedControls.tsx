@@ -67,7 +67,9 @@ export default function ImageAdvancedControls({
           <Settings2 size={17} aria-hidden="true" />
         </summary>
       )}
-      <div className="grid grid-cols-1 gap-4 @min-[400px]:grid-cols-2 @min-[640px]:grid-cols-3">
+      <div className={embedded
+        ? "grid grid-cols-1 gap-3 @min-[320px]:grid-cols-2"
+        : "grid grid-cols-1 gap-4 @min-[400px]:grid-cols-2 @min-[640px]:grid-cols-3"}>
         <label className={label}>
           {t("generate.advanced.complexity")}
           <select

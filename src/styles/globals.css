@@ -811,7 +811,7 @@ button:disabled,
   .studio-context-toggle { display: none; }
   .studio-context-panel[data-collapsed="true"] { display: none; }
   .studio-context-toggle[data-collapsed="true"] { display: flex; }
-  @media (max-width: 1439px) {
+  @media (max-width: 959px) {
     .studio-context-toggle { display: flex; }
     .studio-context-panel { position: absolute; left: 0; top: 0; bottom: 0; z-index: 40; width: min(320px, calc(100% - 40px)); box-shadow: var(--shadow-float); }
     .studio-context-panel[data-open="false"] { display: none; }
@@ -821,7 +821,7 @@ button:disabled,
 
 /* Visibility must win over Tailwind display utilities on the same element. */
 .studio-context-panel[data-collapsed="true"] { display: none; }
-@media (max-width: 1439px) {
+@media (max-width: 959px) {
   .studio-context-panel[data-open="false"] { display: none; }
 }
 

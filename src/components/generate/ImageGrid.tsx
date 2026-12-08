@@ -30,9 +30,11 @@ interface ImageGridProps {
 function ImagePreview({
   image,
   isMultiImage,
+  maxImageHeight,
 }: {
   image: ImageItem;
   isMultiImage: boolean;
+  maxImageHeight?: number;
 }) {
   const primarySrc = useMemo(() => {
     if (isMultiImage) {
@@ -46,11 +48,10 @@ function ImagePreview({
     <img
       src={toAssetUrl(src)}
       alt="Generated"
-      className={`block h-full rounded-lg ${
-        isMultiImage
-          ? "w-full object-contain"
-          : "w-auto max-w-full object-contain object-center"
+      className={`block rounded-lg ${
+        isMultiImage ? "h-full w-full object-contain" : "proof-single-image"
       }`}
+      style={!isMultiImage && maxImageHeight ? { maxHeight: maxImageHeight } : undefined}
       loading="lazy"
       onError={() => {
         if (!isMultiImage && image.thumbnail && src !== image.thumbnail) {
@@ -132,7 +133,7 @@ function ImageActions({
               event.stopPropagation();
               onEditImage(img);
             }}
-            className="focus-ring mr-auto inline-flex min-h-8 items-center gap-1.5 rounded px-2 text-xs font-medium text-primary hover:bg-subtle"
+            className="focus-ring inline-flex min-h-8 items-center gap-1.5 rounded px-2 text-xs font-medium text-primary hover:bg-subtle"
           />
         )}
         <details className="proof-image-more">
@@ -151,7 +152,6 @@ function ImageActions({
         </button>
           </div>
         </details>
-        <div className="w-px h-5 bg-border mx-1" />
         <div onClick={(event) => event.stopPropagation()}>
           <FavoriteButton
             imageId={img.imageId}
@@ -197,11 +197,11 @@ export default function ImageGrid({
       className={
         isMultiImage
           ? "proof-image-sheet grid w-full grid-cols-2 gap-3"
-          : "inline-flex flex-col items-start"
+          : "min-w-0 max-w-full"
       }
     >
       {images.map((img, i) => (
-        <div key={img.path} className={isMultiImage ? "min-w-0" : "w-fit"}>
+        <div key={img.path} className={isMultiImage ? "min-w-0" : "w-fit max-w-full"}>
           <div className="relative overflow-hidden rounded-md border border-border bg-surface">
             <button
               type="button"
@@ -209,32 +209,25 @@ export default function ImageGrid({
                 defaultValue: "Open image {{number}}",
                 number: i + 1,
               })}
-              title={t("studio.openImage", {
-                defaultValue: "Open image {{number}}",
-                number: i + 1,
-              })}
-              style={
-                !isMultiImage && maxImageHeight
-                  ? { height: `${maxImageHeight}px` }
-                  : undefined
-              }
               data-preview-image-id={img.imageId}
               onClick={() => onImageClick(images, i)}
               className={`focus-ring relative flex cursor-pointer items-center justify-center overflow-hidden bg-canvas ${
                 isMultiImage
                   ? "h-60 w-full"
-                  : "inline-block h-[min(52cqh,520px)] w-fit max-w-full"
+                  : "block max-w-full"
               }`}
             >
-              <ImagePreview image={img} isMultiImage={isMultiImage} />
+              <ImagePreview image={img} isMultiImage={isMultiImage} maxImageHeight={maxImageHeight} />
             </button>
               {isMultiImage && <span aria-hidden className="pointer-events-none absolute left-2 top-2 z-10 bg-surface px-1.5 py-0.5 text-xs font-medium text-foreground">{i + 1}</span>}
-            <ImageActions
-              img={img}
-              onDelete={onDelete}
-              onEditImage={onEditImage}
-              onFavoriteClick={onFavoriteClick}
-            />
+            <div className={isMultiImage ? undefined : "proof-single-actions"}>
+              <ImageActions
+                img={img}
+                onDelete={onDelete}
+                onEditImage={onEditImage}
+                onFavoriteClick={onFavoriteClick}
+              />
+            </div>
           </div>
         </div>
       ))}
