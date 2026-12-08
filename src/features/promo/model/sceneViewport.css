@@ -1,0 +1,28 @@
+.model-frame.model-full-viewport {
+  overflow: hidden;
+  outline: none;
+  box-shadow: none;
+}
+
+.model-output-frame {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  outline: 1px solid rgb(255 255 255 / 78%);
+  box-shadow: 0 0 0 2px rgb(19 29 31 / 26%), 0 0 0 100vmax rgb(16 23 25 / 16%);
+  pointer-events: none;
+}
+
+.model-output-frame::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  --mark: linear-gradient(rgb(255 255 255 / 94%) 0 0);
+  background:
+    var(--mark) left top / 12px 2px, var(--mark) left top / 2px 12px,
+    var(--mark) right top / 12px 2px, var(--mark) right top / 2px 12px,
+    var(--mark) left bottom / 12px 2px, var(--mark) left bottom / 2px 12px,
+    var(--mark) right bottom / 12px 2px, var(--mark) right bottom / 2px 12px;
+  background-repeat: no-repeat;
+}

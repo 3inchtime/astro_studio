@@ -9,6 +9,12 @@ import {
 } from "react";
 import {
   ACESFilmicToneMapping,
+  AxesHelper,
+  GridHelper,
+  Mesh,
+  type Matrix4,
+  MOUSE,
+  TOUCH,
   Box3,
   Color,
   DirectionalLight,
@@ -55,13 +61,25 @@ import type {
 } from "./types";
 import type { ModelStrings } from "./strings";
 
-type Camera = OrthographicCamera | PerspectiveCamera;
+import { centeredFrame, fitCameraToBounds, viewportCamera, type ShotCamera as Camera } from "./viewportCamera";
+import "./sceneViewport.css";
+
+export type ScenePreset = "front" | "rear" | "side" | "left" | "top" | "bottom" | "iso";
+type WireMaterial = { wireframe: boolean };
 interface Engine {
   renderer: WebGLRenderer;
   scene: Scene;
   root: Group;
   camera: Camera;
   controls: OrbitControls;
+  displayCamera?: Camera;
+  syncOrientation?: (view: Matrix4) => void;
+  scaleX: number;
+  scaleY: number;
+  grid: GridHelper;
+  axes: AxesHelper;
+  wireMaterials: Set<WireMaterial>;
+  wireframe: boolean;
   ready: boolean;
   loadedDraft?: ModelDraft;
   fittedView?: object;
@@ -73,6 +91,8 @@ interface Engine {
   fill: HemisphereLight;
 }
 export interface SceneApi {
+  fitModel: () => void;
+  setView: (view: ScenePreset) => void;
   captureReview: () => string;
   captureInspectionView: (view: ReferenceView) => string;
   capture: (
@@ -83,6 +103,13 @@ export interface SceneApi {
 }
 interface Props {
   freeViewport?: boolean;
+  fullViewport?: boolean;
+  onCameraOrientation?: (view: Matrix4) => void;
+  showFrame?: boolean;
+  navigationMode?: "orbit" | "pan";
+  showGrid?: boolean;
+  showAxes?: boolean;
+  wireframe?: boolean;
   draft: ModelDraft;
   width: number;
   height: number;
@@ -118,7 +145,25 @@ function lightSettings(engine: Engine, light: CameraRecipe["light"]) {
   engine.fill.intensity = light === "evening" ? 1.25 : 1.9;
 }
 function draw(engine: Engine) {
-  engine.renderer.render(engine.scene, engine.camera);
+  if (engine.syncOrientation) {
+    engine.camera.updateMatrixWorld();
+    engine.syncOrientation(engine.camera.matrixWorldInverse);
+  }
+  if (engine.scaleX === 1 && engine.scaleY === 1 && !engine.wireframe && !engine.grid.visible && !engine.axes.visible) {
+    engine.displayCamera = undefined;
+    engine.renderer.render(engine.scene, engine.camera);
+    return;
+  }
+  engine.camera.updateMatrixWorld();
+  const camera = viewportCamera(engine.camera, engine.scaleX, engine.scaleY, engine.displayCamera);
+  engine.displayCamera = camera;
+  camera.layers.enable(1);
+  if (engine.wireframe) for (const material of engine.wireMaterials) material.wireframe = true;
+  try {
+    engine.renderer.render(engine.scene, camera);
+  } finally {
+    if (engine.wireframe) for (const material of engine.wireMaterials) material.wireframe = false;
+  }
 }
 function readReviewRender<T>(
   engine: Engine | null,
@@ -175,15 +220,17 @@ export const SceneView = forwardRef<SceneApi, Props>(
     const [renderError, setRenderError] = useState("");
     const [size, setSize] = useState({ width: 360, height: 280 });
     const [version, setVersion] = useState(0);
+    const fullViewport = !!props.fullViewport && !props.review;
     const sourceSize = props.review
       ? orientedSize(props.review)
-      : props.freeViewport ? [size.width, size.height] : [props.width, props.height];
+      : props.freeViewport && !fullViewport ? [size.width, size.height] : [props.width, props.height];
+    const frame = centeredFrame(size.width, size.height, sourceSize[0], sourceSize[1]);
     const fit = Math.min(
       size.width / sourceSize[0],
       size.height / sourceSize[1],
     );
-    const width = Math.max(1, Math.round(sourceSize[0] * fit)),
-      height = Math.max(1, Math.round(sourceSize[1] * fit));
+    const width = Math.max(1, Math.round(fullViewport ? size.width : sourceSize[0] * fit)),
+      height = Math.max(1, Math.round(fullViewport ? size.height : sourceSize[1] * fit));
     useLayoutEffect(() => {
       if (!shell.current) return;
       const shellEl = shell.current,
@@ -219,7 +266,13 @@ export const SceneView = forwardRef<SceneApi, Props>(
         root = new Group();
       const key = new DirectionalLight(),
         fill = new HemisphereLight(0xffffff, 0x6e7370);
-      scene.add(root, key, fill);
+      const grid = new GridHelper(1, 30, 0x82928f, 0xa3aaa8);
+      const axes = new AxesHelper(1);
+      for (const helper of [grid, axes]) {
+        helper.layers.set(1);
+        helper.visible = false;
+      }
+      scene.add(root, key, fill, grid, axes);
       const controls = new OrbitControls(camera, renderer.domElement);
       const e: Engine = {
         scene,
@@ -229,6 +282,9 @@ export const SceneView = forwardRef<SceneApi, Props>(
         controls,
         key,
         fill,
+        syncOrientation: latest.current.onCameraOrientation,
+        scaleX: 1, scaleY: 1,
+        grid, axes, wireMaterials: new Set(), wireframe: false,
         ready: false,
         groundOffset: 0,
       };
@@ -258,7 +314,7 @@ export const SceneView = forwardRef<SceneApi, Props>(
         }
         if (!p.onSelect) return;
         const ray = new Raycaster();
-        ray.setFromCamera(new Vector2(x * 2 - 1, 1 - y * 2), e.camera);
+        ray.setFromCamera(new Vector2(x * 2 - 1, 1 - y * 2), e.displayCamera ?? e.camera);
         const hit = ray.intersectObjects(e.root.children, true)[0];
         if (typeof hit?.object.userData.partId === "string")
           p.onSelect(hit.object.userData.partId);
@@ -280,6 +336,8 @@ export const SceneView = forwardRef<SceneApi, Props>(
         controls.removeEventListener("change", change);
         controls.removeEventListener("end", moved);
         controls.dispose();
+        grid.dispose();
+        axes.dispose();
         disposeObject(root);
         e.studioEnvironment?.dispose();
         renderer.dispose();
@@ -293,6 +351,7 @@ export const SceneView = forwardRef<SceneApi, Props>(
       let active = true;
       e.ready = false;
       e.loadedDraft = undefined;
+      e.wireMaterials.clear();
       latest.current.readyChange(false);
       setRenderError("");
       for (const item of [...e.root.children]) {
@@ -333,6 +392,16 @@ export const SceneView = forwardRef<SceneApi, Props>(
           const prepared = orientedModel(object, props.draft);
           e.groundOffset = prepared.groundOffset;
           e.root.add(prepared.object);
+          prepared.object.traverse(child => {
+            if (!(child instanceof Mesh)) return;
+            const materials = Array.isArray(child.material) ? child.material : [child.material];
+            for (const material of materials) {
+              if (material.wireframe === false) e.wireMaterials.add(material);
+            }
+          });
+          const span = Math.max(0.001, new Box3().setFromObject(prepared.object).getSize(new Vector3()).length());
+          e.grid.scale.setScalar(span * 3);
+          e.axes.scale.setScalar(span * 0.4);
         } catch (error) {
           disposeObject(object);
           throw error;
@@ -414,6 +483,9 @@ export const SceneView = forwardRef<SceneApi, Props>(
             height: sourceSize[1],
           });
         }
+        if (fullViewport && !props.saved) {
+          fitCameraToBounds(camera, bounds, camera.position.clone().sub(bounds.getCenter(new Vector3())));
+        }
         e.camera = camera;
         e.controls.object = camera;
         e.controls.target.fromArray(recipe.cameraTarget);
@@ -447,23 +519,38 @@ export const SceneView = forwardRef<SceneApi, Props>(
       props.lockOrbit,
       props.marking,
       props.fov,
+      fullViewport,
       sourceSize[0],
       sourceSize[1],
     ]);
     useEffect(() => {
       const e = engine.current;
       if (!e) return;
+      e.scaleX = fullViewport ? frame.width / width : 1;
+      e.scaleY = fullViewport ? frame.height / height : 1;
+      e.controls.panSpeed = 1 / e.scaleY;
+      e.controls.mouseButtons.LEFT = props.navigationMode === "pan" ? MOUSE.PAN : MOUSE.ROTATE;
+      e.controls.touches.ONE = props.navigationMode === "pan" ? TOUCH.PAN : TOUCH.ROTATE;
+      e.grid.visible = !!props.showGrid && !props.review;
+      e.axes.visible = !!props.showAxes && !props.review;
+      e.wireframe = !!props.wireframe && !props.review;
       e.renderer.setSize(width, height, false);
       lightSettings(e, props.light);
       e.renderer.setClearColor(
         props.saved?.background ?? "#e5e3df",
-        props.freeViewport || props.review || !hasDraftGeometry(props.draft) ? 0 : 1,
+        (props.freeViewport && !fullViewport) || props.review || !hasDraftGeometry(props.draft) ? 0 : 1,
       );
       draw(e);
-    }, [width, height, props.light, props.review, props.saved, props.draft, props.freeViewport, version]);
+    }, [width, height, frame.width, frame.height, fullViewport, props.navigationMode, props.showGrid, props.showAxes, props.wireframe, props.light, props.review, props.saved, props.draft, props.freeViewport, version]);
     useImperativeHandle(
       ref,
       () => ({
+        fitModel() {
+          frameModel();
+        },
+        setView(view) {
+          frameModel(view);
+        },
         captureReview() {
           return readReviewRender(
             engine.current,
@@ -524,7 +611,7 @@ export const SceneView = forwardRef<SceneApi, Props>(
           try {
             r.setPixelRatio(1);
             r.setSize(w, h, false);
-            const shootingCamera = exact ? restoreCamera(exact) : e.camera;
+            const shootingCamera = restoreCamera(camera);
             lightSettings(e, camera.light);
             r.setClearColor(camera.background, 1);
             r.render(e.scene, shootingCamera);
@@ -544,6 +631,25 @@ export const SceneView = forwardRef<SceneApi, Props>(
       }),
       [],
     );
+    function frameModel(preset?: ScenePreset) {
+      const e = engine.current;
+      if (!e?.ready || latest.current.review) return;
+      const bounds = new Box3().setFromObject(e.root);
+      const camera = e.camera;
+      const dir = camera.position.clone().sub(e.controls.target).normalize();
+      if (preset === "front") dir.set(0, 0, 1);
+      if (preset === "rear") dir.set(0, 0, -1);
+      if (preset === "left") dir.set(-1, 0, 0);
+      if (preset === "bottom") dir.set(0, -1, 0.000001).normalize();
+      if (preset === "side") dir.set(1, 0, 0);
+      if (preset === "top") dir.set(0, 1, 0.000001).normalize();
+      if (preset === "iso") dir.set(1, 1, 1).normalize();
+      if (preset) camera.up.set(0, 1, 0);
+      e.controls.target.copy(fitCameraToBounds(camera, bounds, dir));
+      e.controls.update();
+      draw(e);
+      latest.current.onMove();
+    }
     function keyboardOrbit(event: React.KeyboardEvent) {
       const e = engine.current;
       if (
@@ -641,10 +747,13 @@ export const SceneView = forwardRef<SceneApi, Props>(
             onKeyDown={keyboardOrbit}
           >
             <div
-              className={"model-frame" + (props.marking ? " marking" : "")}
+              className={"model-frame" + (fullViewport ? " model-full-viewport" : "") + (props.marking ? " marking" : "")}
               style={{ width, height }}
             >
               <div className="model-webgl" ref={host} />
+              {fullViewport && props.showFrame !== false && (
+                <div aria-hidden="true" className="model-output-frame" style={frame} />
+              )}
               {props.review && difference && !renderError && (
                 <DifferenceOverlay
                   view={props.review}

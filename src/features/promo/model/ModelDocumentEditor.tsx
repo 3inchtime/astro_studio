@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Box, Camera, RotateCcw, Upload } from "lucide-react";
+import { Box, Camera, Focus, Hand, Orbit, RotateCcw, Scan, SlidersHorizontal, Upload } from "lucide-react";
 import { useProductionCopy } from "../productionCopy";
 import { useVariantEditor } from "../useVariantEditor";
 import { savePromoImage } from "../commands";
@@ -10,6 +10,7 @@ import type { PromoVariant } from "../types";
 import { generationErrorMessage } from "../../../lib/generationMessages";
 import { toAssetUrl } from "../../../lib/desktop";
 import { SceneView, type SceneApi } from "./SceneView";
+import { cubeTransform } from "./viewportCamera";
 import { pickGlb } from "./modelAssets";
 import { attachModel, chooseView, frameModel } from "./viewerDocument";
 import { createSubject } from "./types";
@@ -47,8 +48,14 @@ export default function ModelDocumentEditor({ session, documentId, variant, init
   const formats = new Map([[natural.join("×"), natural.join(" × ")], ["1024×1024", "1:1"],
     ["1024×1280", "4:5"], ["1920×1080", "16:9"], ["1080×1920", "9:16"]]);
   if (!formats.has(size.join("×"))) formats.set(size.join("×"), size.join(" × "));
+  const cube = useRef<HTMLDivElement>(null);
   const scene = useRef<SceneApi>(null);
   const [poseKey, setPoseKey] = useState(0);
+  const [navigationMode, setNavigationMode] = useState<"orbit" | "pan">("orbit");
+  const [showFrame, setShowFrame] = useState(true);
+  const [showGrid, setShowGrid] = useState(false);
+  const [showAxes, setShowAxes] = useState(false);
+  const [wireframe, setWireframe] = useState(false);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
@@ -108,6 +115,8 @@ export default function ModelDocumentEditor({ session, documentId, variant, init
       </button>
       <span className="model-viewer-filename">{draft.source?.name ?? (geometry ? variant.label : "GLB · Three.js JSON")}</span>
       {geometry && <>
+        <button type="button" title={words.showFrame} aria-label={words.showFrame} aria-pressed={showFrame}
+          onClick={() => setShowFrame(!showFrame)}><Scan size={17} /></button>
         <select aria-label={t("generate.aspectRatioLabel")} value={size.join("×")} disabled={busy}
           onChange={e => setSize(e.target.value.split("×").map(Number))}>
           {Array.from(formats, ([key, value]) => <option key={key} value={key}>{value}</option>)}
@@ -123,11 +132,51 @@ export default function ModelDocumentEditor({ session, documentId, variant, init
     </div>
     {error && <p role="alert" className="promo-error">{words[error as keyof typeof words] ?? error}</p>}
     {geometry ? <>
-      <SceneView ref={scene} draft={draft} width={size[0]} height={size[1]} saved={camera}
-        fov={camera?.fov ?? 36} light={camera?.light ?? "studio"} opacity={1} poseKey={poseKey}
-        onMove={() => {}} onError={setError} readyChange={setReady} words={words} />
+      <div className="model-viewer-stage">
+        <SceneView fullViewport onCameraOrientation={view => {
+          if (cube.current) cube.current.style.transform = cubeTransform(view);
+        }} showFrame={showFrame} navigationMode={navigationMode}
+          showGrid={showGrid} showAxes={showAxes} wireframe={wireframe} ref={scene} draft={draft} width={size[0]} height={size[1]} saved={camera}
+          fov={camera?.fov ?? 36} light={camera?.light ?? "studio"} opacity={1} poseKey={poseKey}
+          onMove={() => {}} onError={setError} readyChange={setReady} words={words} />
+        <div className="model-viewer-navigation">
+          {([{ mode: "orbit", label: words.orbitMode, Icon: Orbit }, { mode: "pan", label: words.panMode, Icon: Hand }] as const)
+            .map(({ mode, label, Icon }) => <button key={mode} type="button" title={label} aria-label={label}
+              aria-pressed={navigationMode === mode} onClick={() => setNavigationMode(mode)}><Icon size={18} /></button>)}
+          <button type="button" title={words.fit} aria-label={words.fit} disabled={!ready} onClick={() => scene.current?.fitModel()}>
+            <Focus size={18} />
+          </button>
+          <details className="model-viewer-display" onBlur={event => {
+            if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+          }} onKeyDown={event => {
+            if (event.key !== "Escape" || !event.currentTarget.open) return;
+            event.preventDefault();
+            event.stopPropagation();
+            event.currentTarget.open = false;
+            event.currentTarget.querySelector("summary")?.focus();
+          }}>
+            <summary title={words.displayOptions} aria-label={words.displayOptions}><SlidersHorizontal size={17} /></summary>
+            <div className="model-viewer-display-options">
+              <label><input type="checkbox" checked={showGrid} onChange={event => setShowGrid(event.target.checked)} />{words.floorGrid}</label>
+              <label><input type="checkbox" checked={showAxes} onChange={event => setShowAxes(event.target.checked)} />{words.coordinateAxes}</label>
+              <label><input type="checkbox" checked={wireframe} onChange={event => setWireframe(event.target.checked)} />{words.wireframe}</label>
+            </div>
+          </details>
+        </div>
+        <div className="model-viewer-cube">
+          <div className="model-viewer-cube-body" ref={cube}>
+          {([{ view: "front", axis: "Z", name: words.front }, { view: "side", axis: "X", name: words.right },
+            { view: "top", axis: "Y", name: words.top }, { view: "bottom", axis: "−Y", name: words.bottom },
+            { view: "rear", axis: "−Z", name: words.rear }, { view: "left", axis: "−X", name: words.left }] as const).map(({ view, axis, name }) =>
+            <button type="button" key={view} className={`model-viewer-face face-${view}`} disabled={!ready}
+              aria-label={name} title={name} onClick={() => scene.current?.setView(view)}>{axis}</button>)}
+          </div>
+          <button type="button" className="model-viewer-iso" disabled={!ready} aria-label={words.isometric}
+            title={words.isometric} onClick={() => scene.current?.setView("iso")}><Box size={15} /></button>
+        </div>
+      </div>
       <footer className="model-viewer-footer">
-        <span>{words.browseHelp}</span>
+        <span>{navigationMode === "pan" ? words.panHelp : words.browseHelp}</span>
         {snapshot && <img alt={words.recallFrame} src={toAssetUrl(snapshot.path)} />}
         <span>{size.join(" × ")}</span>
       </footer>

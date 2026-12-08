@@ -327,7 +327,7 @@ function createDeferred<T>() {
 }
 
 describe("GeneratePage", () => {
-  it("keeps the current draft when cancelling an interrupted retry and opens Design from the generation toolbar", async () => {
+  it("keeps the current draft when cancelling an interrupted retry and hides the design mode entry", async () => {
     const view = render(<GeneratePage />, { wrapper: TestWrapper });
     fireEvent.change(await screen.findByPlaceholderText("Describe the image you want to generate..."), { target: { value: "My new draft" } });
     getGenerationRecipe.mockResolvedValue({ version: 1, generation_id: "interrupted", provenance: "legacy",
@@ -341,8 +341,7 @@ describe("GeneratePage", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(screen.getByDisplayValue("My new draft")).toBeInTheDocument();
     expect(screen.getByRole("button", {name: "Generate"})).toBeEnabled();
-    fireEvent.click(screen.getByRole("button", {name: "promoLayout.workspace"}));
-    expect(navigate).toHaveBeenCalledWith("/canvas?promo=layout&project=project-1");
+    expect(screen.queryByRole("button", {name: "promoLayout.workspace"})).not.toBeInTheDocument();
     expect(generateImage).not.toHaveBeenCalled();
     expect(editImage).not.toHaveBeenCalled();
   });

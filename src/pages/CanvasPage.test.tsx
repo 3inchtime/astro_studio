@@ -1,3 +1,4 @@
+import * as designMode from "../features/promo/designMode";
 import {
   act,
   cleanup,
@@ -2116,6 +2117,21 @@ it("flushes a dirty mounted canvas while its autosave timer is pending", async (
     });
   }
 
+  it("opens an existing design document in the regular canvas from a saved design link", async () => {
+    const previous = window.location.href;
+    window.history.replaceState(null, "", "/canvas?document=canvas-1&promo=layout");
+    try {
+      stubTwoPromoRequests("failed");
+      render(<CanvasPage />, { wrapper: TestWrapper });
+      await screen.findByText("Canvas stage");
+      await waitFor(() => expect(getCanvasDocument).toHaveBeenCalledWith("canvas-1"));
+      expect(screen.queryByRole("button", { name: "promoLayout.workspace" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "promoLayout.generate" })).not.toBeInTheDocument();
+    } finally {
+      window.history.replaceState(null, "", previous);
+    }
+  });
+
   function twoPromoRequests(status: "pending" | "failed") {
     stubTwoPromoRequests(status);
     return renderHook(
@@ -2127,7 +2143,9 @@ it("flushes a dirty mounted canvas while its autosave timer is pending", async (
     );
   }
 
-  it("offers settings for the selected model and return document; configured output reaches the job", async () => {
+  it("offers settings for the selected model and return document; configured output reaches the job", async ({ onTestFinished }) => {
+    const toggle = vi.spyOn(designMode, "designModeEnabled").mockReturnValue(true);
+    onTestFinished(() => toggle.mockRestore());
     stubTwoPromoRequests("failed");
     const provider = vi.spyOn(settingsCommands, "getModelProviderProfiles").mockImplementation(async model => ({
       active_provider_id:"studio",
@@ -2213,7 +2231,9 @@ it("flushes a dirty mounted canvas while its autosave timer is pending", async (
     ).toBe("street");
   });
 
-  it("shows queued cancellation on the current variant and replaces it with a retry on acknowledgement", async () => {
+  it("shows queued cancellation on the current variant and replaces it with a retry on acknowledgement", async ({ onTestFinished }) => {
+    const toggle = vi.spyOn(designMode, "designModeEnabled").mockReturnValue(true);
+    onTestFinished(() => toggle.mockRestore());
     stubTwoPromoRequests("pending");
     let cancelled = false;
     getCanvasGenerationStatus.mockImplementation(async (_doc, id) => ({

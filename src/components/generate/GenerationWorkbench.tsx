@@ -1,3 +1,4 @@
+import { designModeEnabled } from "../../features/promo/designMode";
 import { ArrowUpLeft, PanelsTopLeft, Images, PanelLeftOpen, PanelRightClose, Settings2, Waypoints } from "lucide-react";
 import { IconButton } from "../common/IconButton";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -133,7 +134,7 @@ export default function GenerationWorkbench({
             )}
           </div>
           <div className="ml-auto flex items-center gap-2">
-            {onOpenDesign && (
+            {designModeEnabled() && onOpenDesign && (
               <IconButton
                 icon={PanelsTopLeft}
                 label={t("promoLayout.workspace")}

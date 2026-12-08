@@ -1,3 +1,4 @@
+import { designModeEnabled } from "../features/promo/designMode";
 import { useInRouterContext, useLocation } from "react-router-dom";
 import { CanvasNodeControls, CanvasNodeEntry, type CanvasNodeContext } from "../features/canvas/CanvasNodeControls";
 import { readFrameTarget } from "../features/nodes/frameBridge";
@@ -214,9 +215,10 @@ function CanvasEditor({ node }: { node?: CanvasNodeContext }) {
   const [canvasEditError,setCanvasEditError] = useState("");
   const defaultDesignMode = content.promo?.schemaVersion === 1 ||
     Boolean(returnTabAvailable && returnView && (!returnDocument || selectedDocumentId === returnDocument));
-  const promoOpen = workspaceChoice && workspaceChoice.documentId === selectedDocumentId
+  const designAvailable = designModeEnabled() && !node;
+  const promoOpen = designAvailable && (workspaceChoice && workspaceChoice.documentId === selectedDocumentId
     ? workspaceChoice.design
-    : defaultDesignMode;
+    : defaultDesignMode);
   const readOnlyPromo = session.isReadOnlyPromo;
   const activeDocument = documents.find(entry => entry.id === selectedDocumentId);
   const previewPath = activeDocument?.preview_path;
@@ -750,7 +752,7 @@ function CanvasEditor({ node }: { node?: CanvasNodeContext }) {
             {hasSaveConflict ? t("canvas.saveConflict") : saveStatusLabel}
           </span>
           {hasSaveError && <IconButton icon={hasSaveConflict ? CopyPlus : RotateCw} label={t(hasSaveConflict ? "canvas.saveCopy" : "canvas.retrySave")} className="focus-ring rounded-md border border-border px-2 py-1 text-xs font-semibold text-primary" onClick={hasSaveConflict ? () => void handleSaveCopy() : handleRetrySave} />}
-          {!node && <IconButton icon={PanelsTopLeft} label={t("promoLayout.workspace")} size={15} className="studio-control-primary focus-ring inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium" onClick={() => setWorkspaceChoice({ documentId: selectedDocumentId, design: true })} />}
+          {designAvailable && <IconButton icon={PanelsTopLeft} label={t("promoLayout.workspace")} size={15} className="studio-control-primary focus-ring inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium" onClick={() => setWorkspaceChoice({ documentId: selectedDocumentId, design: true })} />}
         </>}
         <button
           ref={inspectorToggleRef}
@@ -1004,7 +1006,7 @@ function CanvasEditor({ node }: { node?: CanvasNodeContext }) {
                     className="studio-control-primary focus-ring inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm"
                     onClick={() => void handleCreateDocument()}
                   />
-                  <IconButton showLabel
+                  {designAvailable && <IconButton showLabel
                     icon={PanelsTopLeft}
                     label={t("promoLayout.workspace")}
                     size={15}
@@ -1014,7 +1016,7 @@ function CanvasEditor({ node }: { node?: CanvasNodeContext }) {
                         if (id) setWorkspaceChoice({ documentId: id, design: true });
                       }).catch(() => {});
                     }}
-                  />
+                  />}
                 </div>
               </div>
             </div>
