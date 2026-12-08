@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Box3, Matrix4, PerspectiveCamera, Vector3 } from "three";
 import { createCameraRecipe, restoreCamera } from "./cameraRecipe";
-import { centeredFrame, cubeTransform, fitCameraToBounds, viewportCamera } from "./viewportCamera";
+import { centeredFrame, cubeTransform, directionLabel, fitCameraToBounds, viewportCamera } from "./viewportCamera";
 
 describe.each(["perspective", "orthographic"] as const)("%s shot frame", projection => {
   it.each([[970, 420, 1080, 1920], [451, 711, 1920, 1080], [409, 412, 1024, 1024]])(
@@ -53,5 +53,16 @@ it("points the CSS cube toward the viewer along the orbit direction and ignores 
     const rotation = new Matrix4().fromArray(css.slice(9, -1).split(",").map(Number));
     const facing = new Vector3(direction.x, -direction.y, direction.z).applyMatrix4(rotation);
     expect(facing.distanceTo(new Vector3(0, 0, 1))).toBeLessThan(1e-10);
+  }
+});
+
+it("labels the actual camera direction between snapped views", () => {
+  const camera = new PerspectiveCamera();
+  for (const [pose, expected] of [
+    [[1,0,0], "right"], [[-1,0,0], "left"], [[0,0,1], "front"], [[0,0,-1], "rear"],
+    [[0,1,0], "top"], [[0,-1,0], "bottom"], [[1,1,1], "isometric"], [[1,2,3], "freeView"],
+  ] as const) {
+    camera.position.fromArray([...pose]); camera.lookAt(0,0,0); camera.updateMatrixWorld();
+    expect(directionLabel(camera.matrixWorldInverse)).toBe(expected);
   }
 });

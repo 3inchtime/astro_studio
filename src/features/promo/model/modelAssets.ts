@@ -92,10 +92,18 @@ export async function pickGlb(): Promise<PickedGlb | null> {
     input.oncancel = () => resolve(null);
     input.click();
   });
-  if (!file) return null;
+  return file ? importDroppedModel(file) : null;
+}
+export async function importDroppedModel(file: File): Promise<PickedGlb> {
+  if (!/\.(glb|json)$/i.test(file.name)) throw new Error("fileRequirements");
   if (file.size > MAX_GLB_BYTES) throw new Error("modelTooLarge");
   const bytes = await file.arrayBuffer();
   const portable = inspectModel(file.name, bytes);
+  if (hasTauriRuntime()) {
+    const format = file.name.toLowerCase().endsWith(".json") ? "json" : "glb";
+    const item = await invoke<FileRecord>("import_dropped_model", bytes, { headers: { "x-model-format": format } });
+    return { modelAssetId: item.id, path: item.file_path, name: file.name, portable };
+  }
   const modelAssetId = crypto.randomUUID();
   await storeBrowserModel("readwrite", (s) => s.put(bytes, modelAssetId));
   return { modelAssetId, path: "", name: file.name, portable };

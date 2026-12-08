@@ -16,6 +16,8 @@ import type { GenerationComposerProps } from "./GenerationComposer";
 import ConfiguredModelPicker from "./ConfiguredModelPicker";
 import { useEffect, useRef, useState } from "react";
 import ImageAdvancedControls from "./ImageAdvancedControls";
+import { createPortal } from "react-dom";
+import CustomSelect from "../common/CustomSelect";
 
 const outputFormatOptions: ImageOutputFormat[] = [
   "png",
@@ -93,6 +95,8 @@ export default function GenerationParameters({
 }: Props) {
   const { t } = useTranslation();
   const advanced = useRef<HTMLDetailsElement>(null);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
   const [panelStyle, setPanelStyle] = useState<React.CSSProperties>({});
   const closeAdvanced = () => {
     if (!advanced.current) return;
@@ -106,7 +110,7 @@ export default function GenerationParameters({
       if (event instanceof KeyboardEvent) {
         if (event.key !== "Escape") return;
         closeAdvanced();
-      } else if (!details.contains(event.target as Node)) details.open = false;
+      } else if (!details.contains(event.target as Node) && !panelRef.current?.contains(event.target as Node) && !(event.target as Element).closest("[data-select-popup]")) details.open = false;
     };
     const resize = () => { if (advanced.current) advanced.current.open = false; };
     document.addEventListener("pointerdown", close);
@@ -161,104 +165,8 @@ export default function GenerationParameters({
       </dl>
     </>
   );
-  const outputModule = (
-    <>
-      <div
-        data-testid="generation-parameter-row"
-        className="composer-output-choices"
-      >
-        <h3 className="sr-only">
-          {t("studio.parameters.output", { defaultValue: "Output" })}
-        </h3>
-        {parameterCapabilities.sizes.length > 1 &&
-          !parameterCapabilities.aspectRatios && (
-            <SelectField
-              label={t("generate.sizeLabel")}
-              showCaption
-              value={
-                parameterCapabilities.sizes.includes(size) ? size : "custom"
-              }
-              onChange={(value) =>
-                value !== "custom" && onSizeChange?.(value as ImageSize)
-              }
-              options={[
-                ...parameterCapabilities.sizes.map((value) => ({
-                  value,
-                  label: value === "auto" ? t("generate.quality.auto") : value,
-                })),
-                ...(!parameterCapabilities.sizes.includes(size)
-                  ? [{ value: "custom", label: size }]
-                  : []),
-              ]}
-            />
-          )}
-        {parameterCapabilities.aspectRatios && (
-          <SelectField
-            label={t("generate.aspectRatioLabel")}
-            showCaption
-            value={aspectRatio ?? "1:1"}
-            onChange={(value) => onAspectRatioChange?.(value)}
-            options={parameterCapabilities.aspectRatios.map((value) => ({
-              value,
-              label: value,
-            }))}
-          />
-        )}
-        {parameterCapabilities.resolutions && (
-          <SelectField
-            label={t("generate.resolutionLabel")}
-            showCaption
-            value={resolution ?? parameterCapabilities.resolutions[0]}
-            onChange={(value) => onResolutionChange?.(value)}
-            options={parameterCapabilities.resolutions.map((value) => ({
-              value,
-              label: value,
-            }))}
-          />
-        )}
-        {showImageCount && (
-          <SelectField
-            label={t("generate.countLabel")}
-            value={String(imageCount)}
-            onChange={(value) => onImageCountChange(Number(value))}
-            options={imageCountOptions
-              .filter((value) =>
-                parameterCapabilities.imageCounts.includes(value),
-              )
-              .map((value) => ({
-                value: String(value),
-                label: t("generate.countValue", { count: value }),
-                disabled: outputFormat === "svg" && value !== 1,
-              }))}
-          />
-        )}
-      </div>
-      {hasAdvancedSettings && (
-        <details ref={advanced} className="composer-advanced group" onToggle={event => {
-          if (!event.currentTarget.open) return;
-          const summary = event.currentTarget.querySelector("summary");
-          if (!summary) return;
-          const rect = summary.getBoundingClientRect();
-          const width = Math.min(416, window.innerWidth - 24);
-          const above = rect.top - 20;
-          const below = window.innerHeight - rect.bottom - 20;
-          const opensUp = above >= Math.min(280, below);
-          setPanelStyle({
-            width,
-            left: Math.max(12, Math.min(rect.right - width, window.innerWidth - width - 12)),
-            maxHeight: Math.min(310, Math.max(0, opensUp ? above : below)),
-            ...(opensUp ? { bottom: window.innerHeight - rect.top + 8 } : { top: rect.bottom + 8 }),
-          });
-        }}>
-          <summary
-            aria-label={t("studio.advancedSettings", { defaultValue: "Advanced settings" })}
-            title={t("studio.advancedSettings", { defaultValue: "Advanced settings" })}
-            className="proof-advanced-toggle focus-ring flex cursor-pointer list-none items-center gap-2 rounded-lg [&::-webkit-details-marker]:hidden"
-          >
-            <SlidersHorizontal size={16} aria-hidden="true" />
-            <span>{t("studio.advancedSettings", { defaultValue: "Advanced settings" })}</span>
-          </summary>
-          <div className="composer-advanced-panel" style={panelStyle}>
+  const advancedPanel = (
+    <div ref={panelRef} className="composer-advanced-panel" style={panelStyle}>
             <div className="composer-advanced-heading">
               <span>{t("studio.advancedSettings", { defaultValue: "Advanced settings" })}</span>
               <button type="button" aria-label={t("studio.closeParameters")} onClick={closeAdvanced}
@@ -373,6 +281,111 @@ export default function GenerationParameters({
               )}
             </div>
           </div>
+  );
+  const outputModule = (
+    <>
+      <div
+        data-testid="generation-parameter-row"
+        className="composer-output-choices"
+      >
+        <h3 className="sr-only">
+          {t("studio.parameters.output", { defaultValue: "Output" })}
+        </h3>
+        {parameterCapabilities.sizes.length > 1 &&
+          !parameterCapabilities.aspectRatios && (
+            <SelectField
+              label={t("generate.sizeLabel")}
+              showCaption
+              value={
+                parameterCapabilities.sizes.includes(size) ? size : "custom"
+              }
+              onChange={(value) =>
+                value !== "custom" && onSizeChange?.(value as ImageSize)
+              }
+              options={[
+                ...parameterCapabilities.sizes.map((value) => ({
+                  value,
+                  label: value === "auto" ? t("generate.quality.auto") : value,
+                })),
+                ...(!parameterCapabilities.sizes.includes(size)
+                  ? [{ value: "custom", label: size }]
+                  : []),
+              ]}
+            />
+          )}
+        {parameterCapabilities.aspectRatios && (
+          <SelectField
+            label={t("generate.aspectRatioLabel")}
+            showCaption
+            value={aspectRatio ?? "1:1"}
+            onChange={(value) => onAspectRatioChange?.(value)}
+            options={parameterCapabilities.aspectRatios.map((value) => ({
+              value,
+              label: value,
+            }))}
+          />
+        )}
+        {parameterCapabilities.resolutions && (
+          <SelectField
+            label={t("generate.resolutionLabel")}
+            showCaption
+            value={resolution ?? parameterCapabilities.resolutions[0]}
+            onChange={(value) => onResolutionChange?.(value)}
+            options={parameterCapabilities.resolutions.map((value) => ({
+              value,
+              label: value,
+            }))}
+          />
+        )}
+        {showImageCount && (
+          <SelectField
+            label={t("generate.countLabel")}
+            value={String(imageCount)}
+            onChange={(value) => onImageCountChange(Number(value))}
+            options={[...imageCountOptions
+              .filter((value) =>
+                parameterCapabilities.imageCounts.includes(value),
+              )
+              .map((value) => ({
+                value: String(value),
+                label: t("generate.countValue", { count: value }),
+                disabled: outputFormat === "svg" && value !== 1,
+              })), ...(!parameterCapabilities.imageCounts.includes(imageCount) ? [{value: String(imageCount), label: String(imageCount), disabled: true}] : [])]}
+          />
+        )}
+      </div>
+      {hasAdvancedSettings && (
+        <details ref={advanced} className="composer-advanced group" onToggle={event => {
+          setAdvancedOpen(event.currentTarget.open);
+          if (!event.currentTarget.open) return;
+          const summary = event.currentTarget.querySelector("summary");
+          if (!summary) return;
+          const rect = summary.getBoundingClientRect();
+          const width = Math.min(416, window.innerWidth - 24);
+          const prompt = summary.closest(".proof-composer")?.querySelector("textarea");
+          const upperAnchor = Math.min(rect.top, prompt?.getBoundingClientRect().top ?? rect.top);
+          const above = upperAnchor - 20;
+          const below = window.innerHeight - rect.bottom - 20;
+          const opensUp = above >= Math.min(280, below);
+          // Right-align panel to button to avoid covering input area
+          const left = Math.max(12, Math.min(rect.right - width, window.innerWidth - width - 12));
+          setPanelStyle({
+            width,
+            left,
+            right: 'auto',
+            maxHeight: Math.min(310, Math.max(0, opensUp ? above : below)),
+            ...(opensUp ? { bottom: window.innerHeight - upperAnchor + 8 } : { top: rect.bottom + 8 }),
+          });
+        }}>
+          <summary
+            aria-label={t("studio.advancedSettings", { defaultValue: "Advanced settings" })}
+            title={t("studio.advancedSettings", { defaultValue: "Advanced settings" })}
+            className="proof-advanced-toggle focus-ring flex cursor-pointer list-none items-center gap-2 rounded-lg [&::-webkit-details-marker]:hidden"
+          >
+            <SlidersHorizontal size={16} aria-hidden="true" />
+            <span>{t("studio.advancedSettings", { defaultValue: "Advanced settings" })}</span>
+          </summary>
+          {advancedOpen ? createPortal(advancedPanel, document.body) : advancedPanel}
         </details>
       )}
     </>
@@ -401,29 +414,16 @@ interface SelectFieldProps {
 
 function SelectField({ label, value, onChange, options, showCaption }: SelectFieldProps) {
   return (
-    <label data-caption={showCaption || undefined} className="composer-parameter-field flex min-w-0 flex-col gap-1.5 text-xs text-muted">
-      <span className="font-medium" title={label}>
-        {label}
-      </span>
-      <select
+    <div data-caption={showCaption || undefined} className="composer-parameter-field flex min-w-0 flex-col gap-1.5">
+      <CustomSelect
+        label={label}
         value={value}
+        options={options}
+        onChange={onChange}
         disabled={options.length === 1}
-        onChange={(e) => onChange(e.target.value)}
-        className="studio-input focus-ring select-control h-9 w-full min-w-0 cursor-pointer truncate rounded-lg px-3 pr-8 text-sm text-foreground"
-      >
-        {!options.some((option) => option.value === value) && (
-          <option value={value} disabled>{value}</option>
-        )}
-        {options.map((option) => (
-          <option
-            key={option.value}
-            value={option.value}
-            disabled={option.disabled}
-          >
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </label>
+        size="sm"
+        className="w-full"
+      />
+    </div>
   );
 }

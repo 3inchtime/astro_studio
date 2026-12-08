@@ -171,14 +171,18 @@ pub(crate) fn import(db: &Database, root: &Path, source: &Path) -> Result<Import
     }
     let mut data = Vec::new();
     file.take(MAX_FILE as u64 + 1).read_to_end(&mut data)?;
+    import_bytes(db, root, original_name, &data)
+}
+
+pub(crate) fn import_bytes(db: &Database, root: &Path, original_name: String, data: &[u8]) -> Result<ImportedModel, AppError> {
     if data.len() > MAX_FILE {
         return Err(invalid("modelTooLarge"));
     }
-    let extension = if source
+    let extension = if Path::new(&original_name)
         .extension()
         .is_some_and(|ext| ext.eq_ignore_ascii_case("json"))
     {
-        let scene: Value = serde_json::from_slice(&data).map_err(|_| invalid("invalidScene"))?;
+        let scene: Value = serde_json::from_slice(data).map_err(|_| invalid("invalidScene"))?;
         if !scene["metadata"]["type"]
             .as_str()
             .is_some_and(|kind| kind.eq_ignore_ascii_case("object"))
@@ -195,7 +199,7 @@ pub(crate) fn import(db: &Database, root: &Path, source: &Path) -> Result<Import
         }
         "json"
     } else {
-        validate(&data).map_err(|error| match error {
+        validate(data).map_err(|error| match error {
             AppError::Validation { message }
                 if message.starts_with("Embed textures")
                     || message.starts_with("Pack geometry") =>
@@ -215,7 +219,7 @@ pub(crate) fn import(db: &Database, root: &Path, source: &Path) -> Result<Import
     let id = uuid::Uuid::new_v4().to_string();
     let path = canonical.join(format!("{id}.{extension}"));
     let file_path = path.to_string_lossy().into_owned();
-    write_new_file(&path, &data)?;
+    write_new_file(&path, data)?;
     let insert = (|| -> Result<(), AppError> {
         db.connection()?.execute(
             "INSERT INTO promo_model_assets(id,file_path) VALUES(?1,?2)",

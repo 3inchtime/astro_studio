@@ -1,5 +1,5 @@
 import { IconButton } from "../../components/common/IconButton";
-import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
+import { Handle, Position, useViewport, type Node, type NodeProps } from "@xyflow/react";
 import {
   Aperture, Box, Frame, Images, Scan,
   GitBranchPlus, Columns2,
@@ -24,6 +24,8 @@ export type Port = { id: string; type: "source" | "target" };
 export type CardNode = Node<{
   node: WorkflowNode;
   inputError?: string;
+  needsPrompt?: boolean;
+  focusPrompt?: (node: WorkflowNode) => void;
   modelAvailable: boolean;
   imageInputs: ImageInput[];
   referenceOrigin?: "generated" | "capture";
@@ -49,6 +51,7 @@ export type CardNode = Node<{
 export default function WorkflowCard({ data }: NodeProps<CardNode>) {
   const { t } = useTranslation();
   const { node, busy } = data;
+  const { zoom } = useViewport();
   const error = data.inputError || node.error;
   const title = data.referenceOrigin ? t(`nodes.referenceOrigin.${data.referenceOrigin}`) : t(`nodes.types.${node.kind}`);
   const Icon = nodeIcons[node.kind];
@@ -80,7 +83,13 @@ export default function WorkflowCard({ data }: NodeProps<CardNode>) {
       }} />;
   }
 
-  return <article className={`workflow-card workflow-card-${node.kind}`}>
+  const summaryStatus = running ? t("nodes.running") : data.needsPrompt ? t("generationDesign.needsPrompt") :
+    error || (generator && !data.modelAvailable) ? t("generationDesign.needsAttention") :
+    path ? t("generationDesign.hasImage") : t(generator || node.text?.trim() ? "generationDesign.ready" : "generationDesign.emptyNode");
+  return <article data-overview={zoom < 0.52 || undefined} className={`workflow-card workflow-card-${node.kind}`}>
+    {zoom < 0.52 && <div aria-hidden className="workflow-overview" style={{fontSize: 12 / zoom}}>
+      <strong>{title}</strong>{summaryStatus && <span>{summaryStatus}</span>}
+    </div>}
     <header className="workflow-card-header">
       <span className="workflow-card-icon"><Icon size={18} aria-hidden="true" /></span>
       <strong>{title}</strong>
@@ -131,16 +140,20 @@ export default function WorkflowCard({ data }: NodeProps<CardNode>) {
               {options.aspectRatios.map(ratio => <option key={ratio}>{ratio}</option>)}
             </select></label> : options.sizes.length > 1 && <label className="workflow-model"><span>{t("gallery.size")}</span>
             <select disabled={busy} value={node.size ?? defaults.size} onChange={event => data.update(node.id, { size: event.target.value as WorkflowNode["size"] })}>
-              {options.sizes.map(size => <option key={size}>{size}</option>)}
+              {options.sizes.map(size => <option key={size} value={size}>{size === "auto" ? t("generate.quality.auto") : size}</option>)}
             </select></label>}
           {options.imageCounts.length > 1 && <label className="workflow-model"><span>{t("gallery.imageCount")}</span>
             <select disabled={busy} value={node.imageCount ?? defaults.imageCount} onChange={event => data.update(node.id, { imageCount: Number(event.target.value) })}>
-              {options.imageCounts.map(count => <option key={count}>{count}</option>)}
+              {options.imageCounts.map(count => <option key={count} value={count}>{t("generate.countValue",{count})}</option>)}
             </select></label>}
         </div>
         {node.clientRequestId && node.error && data.detach
           ? <IconButton icon={Unlink} label={t("nodes.detachRequest")} className="workflow-secondary" onClick={() => data.detach?.(node.id)} />
-          : <button type="button" className="workflow-run" aria-busy={running} disabled={busy || !data.modelAvailable} onClick={() => data.run(node.id)} title={t(running ? "nodes.running" : "nodes.run")} aria-label={t(running ? "nodes.running" : "nodes.run")}>{running ? <LoaderCircle size={15} className="animate-spin motion-reduce:animate-none" /> : <Play size={15} aria-hidden />}<span>{t(running ? "nodes.running" : "nodes.run")}</span></button>}
+          : <button type="button" className="workflow-run" aria-busy={running} disabled={busy || !data.modelAvailable || data.needsPrompt} onClick={() => data.run(node.id)} title={t(running ? "nodes.running" : "nodes.run")} aria-label={t(running ? "nodes.running" : "nodes.run")}>{running ? <LoaderCircle size={15} className="animate-spin motion-reduce:animate-none" /> : <Play size={15} aria-hidden />}<span>{t(running ? "nodes.running" : "nodes.run")}</span></button>}
+        {error && <p className="workflow-error nowheel" role="alert">{error}
+          {data.needsPrompt && <button type="button" className="focus-ring" disabled={busy}
+            onClick={() => data.focusPrompt?.(node)}>{t("generationDesign.writePrompt")}</button>}
+        </p>}
         {data.compare && <div className="workflow-comparison-actions">
           {node.comparisonId && <button type="button" className="workflow-secondary" onClick={() => data.viewComparison(node.comparisonId!)}>
             <Columns2 size={15} aria-hidden />{t("nodes.compare.results")}
@@ -161,7 +174,7 @@ export default function WorkflowCard({ data }: NodeProps<CardNode>) {
       </button>}
       {path && !data.published && <button type="button" className="workflow-secondary" disabled={busy} onClick={() => data.variation(node.id)}>
         <GitBranchPlus size={15} aria-hidden />{t("nodes.variation")}</button>}
-      {error && <p className="workflow-error nowheel" role="alert">{error}</p>}
+      {!generator && error && <p className="workflow-error nowheel" role="alert">{error}</p>}
     </div>
   </article>;
 }

@@ -297,7 +297,7 @@ describe("FavoritesPage", () => {
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: vi.fn().mockRejectedValue(new Error("Denied")) } });
     getPromptFavorites.mockResolvedValue([{ id: "prompt-1", prompt: "A blue moon", updated_at: "2026-01-01T00:00:00Z" }]);
     render(<FavoritesPage />);
-    fireEvent.click(screen.getByRole("button", { name: "favorites.promptsTab" }));
+    fireEvent.click(await screen.findByRole("button", { name: /favorites.promptsTab · 1/ }));
     await screen.findByText("A blue moon");
     fireEvent.click(screen.getByRole("button", { name: "favorites.copyPrompt" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("studio.copyFailed");
@@ -307,8 +307,9 @@ describe("FavoritesPage", () => {
   it("confirms permanent prompt removal before deleting", async () => {
     getPromptFavorites.mockResolvedValue([{ id: "prompt-1", prompt: "A blue moon", updated_at: "2026-01-01T00:00:00Z" }]);
     render(<FavoritesPage />);
-    fireEvent.click(screen.getByRole("button", { name: "favorites.promptsTab" }));
+    fireEvent.click(await screen.findByRole("button", { name: /favorites.promptsTab · 1/ }));
     await screen.findByText("A blue moon");
+    fireEvent.click(screen.getByRole("button", { name: "library.more" }));
     fireEvent.click(screen.getByRole("button", { name: "favorites.deletePrompt" }));
     expect(deletePromptFavorite).not.toHaveBeenCalled();
     const dialog = screen.getByRole("dialog");

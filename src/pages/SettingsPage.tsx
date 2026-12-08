@@ -132,8 +132,10 @@ export default function SettingsPage() {
   const activeTab = SETTINGS_TABS.find(tab => tab.id === routeQuery.get("tab")) ?? SETTINGS_TABS[0];
   const contentRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (contentRef.current) contentRef.current.scrollTop = 0;
-  }, [activeTab.id]);
+    if (activeTab.id === "general" && location.hash === "#trash-retention") {
+      document.getElementById("trash-retention")?.focus();
+    } else if (contentRef.current) contentRef.current.scrollTop = 0;
+  }, [activeTab.id, location.hash]);
 
   function selectSection(id: typeof activeTab.id) {
     if (id === activeTab.id) return;
@@ -604,7 +606,7 @@ export default function SettingsPage() {
               onClick={() => selectSection(id)}
               className="settings-section-link focus-ring"
             >
-              <Icon size={16} aria-hidden="true" />
+              <Icon size={16} aria-hidden="true" /><span>{t(labelKey)}</span>
             </button>
           ))}
         </nav>
@@ -767,6 +769,7 @@ export default function SettingsPage() {
       <ConfirmDialog
         open={clearLogsOpen}
         title={t("log.clearConfirm")}
+        description={t("log.clearScope")}
         confirmLabel={t("log.clearLogs")}
         cancelLabel={t("favorites.cancel")}
         onConfirm={() => void handleConfirmClearLogs()}

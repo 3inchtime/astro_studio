@@ -333,6 +333,7 @@ impl PromotedGenerationFiles {
             .iter()
             .map(|entry| crate::models::GeneratedImage {
                 id: entry.image_id.clone(),
+                variant_number: None,
                 generation_id: self.generation_id.clone(),
                 file_path: entry.final_image_path.to_string_lossy().to_string(),
                 thumbnail_path: entry.final_thumbnail_path.to_string_lossy().to_string(),

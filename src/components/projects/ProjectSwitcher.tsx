@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { createProject, getProjects } from "../../lib/api";
 import type { Project } from "../../types";
+import ProjectMark from "./ProjectMark";
 import ProjectNameDialog from "./ProjectNameDialog";
 
 interface Props {
@@ -64,7 +65,8 @@ export default function ProjectSwitcher({ projectId, onProject, onDirectory, onU
       setBusy(false);
     }
   }
-  const name = projectId ? projects.find(project => project.id === projectId)?.name ?? t("nav.projects") : t("workspace.unassigned");
+  const current = projects.find(project => project.id === projectId);
+  const name = projectId ? current?.name ?? t("nav.projects") : t("workspace.unassigned");
   return <>
     <div ref={root} className="workspace-switcher" onBlur={event => {
       if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
@@ -74,14 +76,14 @@ export default function ProjectSwitcher({ projectId, onProject, onDirectory, onU
       <button ref={trigger} type="button" className="workspace-switch-trigger focus-ring"
         aria-label={t("nav.projects") + " · " + name} aria-expanded={open} aria-controls={open ? "workspace-project-list" : undefined}
         onClick={() => setOpen(value => !value)}>
-        <Folder size={16} /><span>{name}</span><ChevronDown size={14} />
+        {current ? <ProjectMark project={current} /> : <Folder size={16} />}<span>{name}</span><ChevronDown size={14} />
       </button>
       {open && <div id="workspace-project-list" className="workspace-switch-menu">
         <div className="workspace-project-options">
           <button type="button" onClick={() => choose(onUnassigned)}>{t("workspace.unassigned")}{!projectId && <Check size={15} />}</button>
           {loadError && <p role="alert">{t("projects.loadError")}</p>}
           {projects.map(project => <button type="button" key={project.id} onClick={() => choose(() => onProject(project.id))}>
-            <span>{project.name}</span>{project.id === projectId && <Check size={15} />}
+            <ProjectMark project={project} /><span>{project.name}</span>{project.id === projectId && <Check size={15} />}
           </button>)}
         </div>
         <button type="button" onClick={() => choose(() => { setCreateError(false); setCreating(true); })}><Plus size={15} />{t("sidebar.newProject")}</button>

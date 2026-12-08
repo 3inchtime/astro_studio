@@ -239,8 +239,8 @@ export default function CanvasStage({
         return;
       }
       const nextSize = {
-        width: Math.max(320, Math.round(entry.contentRect.width)),
-        height: Math.max(320, Math.round(entry.contentRect.height)),
+        width: Math.max(1, Math.round(entry.contentRect.width)),
+        height: Math.max(1, Math.round(entry.contentRect.height)),
       };
       setStageSize(nextSize);
       onStageSizeChangeRef.current(nextSize);

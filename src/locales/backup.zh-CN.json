@@ -13,7 +13,7 @@
   "restart_required": "资料库已准备好，重启后完成切换。",
   "restart": "立即重启",
   "confirmRestore": "恢复并重启",
-  "restoreWarning": "恢复将替换当前使用的资料库；原资料库会保留，可随时回滚。",
+  "restoreWarning": "恢复将替换当前资料库的项目、图片、画布及引用素材。原资料库会保留，可回滚。",
   "counts": "{{projects}} 个项目 · {{images}} 张图片 · {{canvases}} 个画布",
   "rollbackWarning": "切回上次恢复前保留的资料库并重启。恢复后的资料库仍会保留。",
   "cancelFailed": "暂时无法取消，请检查进度后重试。"

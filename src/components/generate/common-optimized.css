@@ -1,0 +1,352 @@
+/* ============================================
+   Common UI Components - Optimized Styles
+   ============================================ */
+
+/* ============================================
+   Buttons
+   ============================================ */
+
+/* Studio Control - Primary action button */
+.studio-control-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5);
+  min-height: var(--control-primary-height, 40px);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--color-foreground);
+  color: var(--color-background);
+  font-size: var(--text-sm);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: all var(--motion-fast) var(--easing-default);
+  user-select: none;
+}
+
+.studio-control-primary:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.studio-control-primary:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: var(--shadow-sm);
+}
+
+.studio-control-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Studio Control - Secondary button */
+.studio-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  min-height: var(--control-height, 36px);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-foreground);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--motion-instant) var(--easing-default);
+  user-select: none;
+}
+
+.studio-control:hover:not(:disabled) {
+  background: var(--color-surface-muted);
+  border-color: var(--color-control-border);
+  transform: translateY(-1px);
+}
+
+.studio-control:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.studio-control:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Studio Control - Subtle variant */
+.studio-control-subtle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  min-height: 32px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--motion-instant) var(--easing-default);
+  user-select: none;
+}
+
+.studio-control-subtle:hover:not(:disabled) {
+  background: var(--color-surface-muted);
+  color: var(--color-foreground);
+}
+
+.studio-control-subtle:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Icon Button */
+.studio-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  min-width: 32px;
+  min-height: 32px;
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-muted);
+  cursor: pointer;
+  transition: all var(--motion-instant) var(--easing-default);
+  user-select: none;
+}
+
+.studio-icon-button:hover:not(:disabled) {
+  background: var(--color-surface-muted);
+  color: var(--color-foreground);
+}
+
+.studio-icon-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* ============================================
+   Inputs
+   ============================================ */
+
+/* Studio Input - Text/Select */
+.studio-input {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  min-height: var(--control-height, 36px);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-foreground);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  transition: all var(--motion-instant) var(--easing-default);
+}
+
+.studio-input::placeholder {
+  color: var(--color-muted);
+  opacity: 0.6;
+}
+
+.studio-input:hover:not(:disabled):not(:focus) {
+  border-color: var(--color-control-border);
+}
+
+.studio-input:focus {
+  outline: none;
+  border-color: var(--color-signal);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-signal) 10%, transparent);
+}
+
+.studio-input:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background: var(--color-surface-muted);
+}
+
+/* Select specific styles */
+select.studio-input {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg width='12' height='8' viewBox='0 0 12 8' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' stroke='%23606664' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right var(--space-3) center;
+  padding-right: var(--space-8);
+}
+
+/* Textarea */
+textarea.studio-input {
+  resize: vertical;
+  min-height: 80px;
+  line-height: 1.6;
+  font-family: inherit;
+}
+
+/* ============================================
+   Focus Ring
+   ============================================ */
+
+.focus-ring {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  transition: outline-color var(--motion-instant);
+}
+
+.focus-ring:focus-visible {
+  outline-color: var(--color-signal);
+}
+
+/* ============================================
+   Cards
+   ============================================ */
+
+.studio-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  transition: box-shadow var(--motion-instant);
+}
+
+.studio-card:hover {
+  box-shadow: var(--shadow-md);
+}
+
+/* ============================================
+   Hover Effects
+   ============================================ */
+
+.hover-lift {
+  transition: transform var(--motion-fast) var(--easing-default),
+              box-shadow var(--motion-fast) var(--easing-default);
+}
+
+.hover-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.hover-scale {
+  transition: transform var(--motion-fast) var(--easing-spring);
+}
+
+.hover-scale:hover {
+  transform: scale(1.02);
+}
+
+/* ============================================
+   Loading States
+   ============================================ */
+
+.loading-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--color-surface-muted) 0%,
+    var(--color-subtle) 50%,
+    var(--color-surface-muted) 100%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.loading-pulse {
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+/* ============================================
+   Dark Mode Adjustments
+   ============================================ */
+
+:root[data-scheme="dark"] .studio-control-primary {
+  background: var(--color-signal);
+  color: var(--color-on-signal);
+  border-color: var(--color-signal);
+}
+
+:root[data-scheme="dark"] .studio-control:not(.studio-control-primary) {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--color-foreground);
+  border-color: var(--color-border);
+}
+
+:root[data-scheme="dark"] .studio-control:not(.studio-control-primary):hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--color-foreground);
+}
+
+:root[data-scheme="dark"] .studio-icon-button {
+  color: var(--color-foreground);
+}
+
+:root[data-scheme="dark"] .studio-icon-button:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--color-foreground);
+}
+
+:root[data-scheme="dark"] select.studio-input {
+  background-image: url("data:image/svg+xml,%3Csvg width='12' height='8' viewBox='0 0 12 8' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' stroke='%23b3bbb9' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+/* ============================================
+   Reduce Motion Preferences
+   ============================================ */
+
+@media (prefers-reduced-motion: reduce) {
+  .studio-control-primary,
+  .studio-control,
+  .studio-control-subtle,
+  .studio-icon-button,
+  .studio-input,
+  .focus-ring,
+  .hover-lift,
+  .hover-scale {
+    transition: none;
+  }
+
+  .loading-shimmer,
+  .loading-pulse {
+    animation: none;
+  }
+}
+
+[data-reduce-motion="true"] .studio-control-primary,
+[data-reduce-motion="true"] .studio-control,
+[data-reduce-motion="true"] .studio-control-subtle,
+[data-reduce-motion="true"] .studio-icon-button,
+[data-reduce-motion="true"] .studio-input,
+[data-reduce-motion="true"] .focus-ring,
+[data-reduce-motion="true"] .hover-lift,
+[data-reduce-motion="true"] .hover-scale {
+  transition: none;
+}
+
+[data-reduce-motion="true"] .loading-shimmer,
+[data-reduce-motion="true"] .loading-pulse {
+  animation: none;
+}

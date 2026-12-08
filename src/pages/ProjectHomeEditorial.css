@@ -20,7 +20,6 @@
  .project-home .project-recent-list { overflow:auto hidden; padding-block-end:2px; }
  .project-home .project-session { flex:0 1 min(235px,100%); min-inline-size:175px; }
 }
-.studio-workspace-frame:has(.studio-context-panel[data-collapsed="false"][data-open="true"]) .project-home .project-recent { display:none; }
 
 .projects-directory { container: project-directory / inline-size; }
 .projects-directory .proof-heading h1, .project-home .proof-heading h1 {
@@ -28,7 +27,7 @@
   letter-spacing: -.05em;
 }
 .projects-directory .project-totals { justify-content: flex-start; margin-bottom: 0; padding-block: 0 10px; border: 0; gap: 12px; }
-.projects-directory .project-totals > div { flex: 0 1 auto; gap: 6px; padding: 2px 12px 2px 0; }
+.projects-directory .project-totals > div, .projects-directory .project-totals > div:first-child { flex: 0 1 auto; gap: 6px; padding: 2px 12px 2px 0; }
 .projects-directory .project-totals > div + div { padding-inline-start: 12px; }
 .projects-directory .project-totals dt { font-size: var(--text-xs); }
 .projects-directory .project-totals dd { font: 600 var(--text-sm)/1 var(--font-mono); }
@@ -71,3 +70,9 @@
   .projects-directory .project-sheet-grid:has(> :nth-child(2)) > .project-sheet:first-child:has(.project-contact img) { grid-column: span 2; }
   .projects-directory .project-sheet-grid:has(> :nth-child(2)) > .project-sheet:first-child .project-contact:has(img) { aspect-ratio: 3.35; }
 }
+
+.project-no-images .project-mark { position: relative; z-index: 1; font-size: 2rem; }
+.project-home .studio-control-primary { max-width: min(38vw, 24rem); }
+.project-home .studio-control-primary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.project-directory-link[aria-current="page"] { background: var(--color-signal); color: var(--studio-on-signal); }

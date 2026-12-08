@@ -258,29 +258,23 @@ export default function GenerationDetailPanel({
                 </p>
               )}
               {onRestore && (
-                <IconButton
+                <IconButton showLabel
                   disabled={busy}
                   onClick={() => onRestore(generation.id)}
                   className="studio-control focus-ring min-h-9 px-3 rounded-lg hover:studio-control-hover"
                   icon={RotateCcw}
-                  label={restoreLabel || t("trash.restore")}
+                  label={image ? restoreLabel || t("trash.restore") : t("library.restoreRecord")}
                 />
               )}
-              <IconButton
-                disabled={busy}
-                onClick={() => onDelete(generation.id)}
-                className="studio-control-danger focus-ring h-9 w-9 rounded-lg"
-                icon={Trash2}
-                label={deleteLabel || t("gallery.delete")}
-              />
             </div>
             <div className="proof-detail-meta">
               <MetaRow label={t("gallery.model")} value={generation.engine} />
               <MetaRow
                 label={t("gallery.requestKind")}
-                value={generation.request_kind}
+                value={generation.request_kind === "edit" ? t("settings.llm.edit") : generation.request_kind === "generate" ? t("generate.submit") : generation.request_kind}
               />
-              <MetaRow label={t("gallery.size")} value={generation.size} />
+              <MetaRow label={t("library.requestedSize")} value={generation.size === "auto" ? t("generate.auto") : generation.size} />
+              {image && image.width > 0 && image.height > 0 && <MetaRow label={t("library.actualSize")} value={`${image.width} × ${image.height} px`} />}
               {typeof dimensions.aspect_ratio === "string" && (
                 <MetaRow
                   label={t("generate.aspectRatioLabel")}
@@ -295,23 +289,23 @@ export default function GenerationDetailPanel({
               )}
               <MetaRow
                 label={t("gallery.quality")}
-                value={generation.quality}
+                value={generation.quality === "auto" ? t("generate.auto") : t(`generate.quality.${generation.quality}`, { defaultValue: generation.quality })}
               />
               <MetaRow
                 label={t("gallery.background")}
-                value={generation.background}
+                value={generation.background === "auto" ? t("generate.auto") : t(`generate.background.${generation.background}`, { defaultValue: generation.background })}
               />
               <MetaRow
                 label={t("gallery.format")}
-                value={generation.output_format}
+                value={generation.output_format.toUpperCase()}
               />
               <MetaRow
                 label={t("gallery.moderation")}
-                value={generation.moderation}
+                value={generation.moderation === "auto" ? t("generate.auto") : t(`generate.moderation.${generation.moderation}`, { defaultValue: generation.moderation })}
               />
               <MetaRow
                 label={t("gallery.fidelity")}
-                value={generation.input_fidelity}
+                value={t(`generate.inputFidelity.${generation.input_fidelity}`, { defaultValue: generation.input_fidelity })}
               />
               <MetaRow
                 label={t("gallery.imageCount")}
@@ -325,7 +319,7 @@ export default function GenerationDetailPanel({
                 label={t("gallery.compression")}
                 value={String(generation.output_compression)}
               />
-              <MetaRow label={t("gallery.status")} value={generation.status} />
+              <MetaRow label={t("gallery.status")} value={t(`gallery.generationStatus.${generation.status}`, { defaultValue: t("gallery.generationStatus.unknown") })} />
             </div>
             <div className="flex items-center gap-1.5">
               <Calendar size={11} className="text-muted" />
@@ -360,6 +354,10 @@ export default function GenerationDetailPanel({
                 </div>
               </div>
             )}
+            <div className="border-t border-border-subtle pt-4">
+              <IconButton showLabel disabled={busy} onClick={() => onDelete(generation.id)}
+                className="studio-control-danger focus-ring" icon={Trash2} label={deleteLabel || t("gallery.delete")} />
+            </div>
           </div>
 
 

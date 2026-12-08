@@ -4,7 +4,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 
 import { formatLocalDateTime } from "../../lib/utils";
-import { toAssetUrl } from "../../lib/api";
+import HistoryImage from "../common/HistoryImage";
 import type { Message, MessageImage, PromptAgentMessage } from "../../types";
 import CancelGenerationButton from "./CancelGenerationButton";
 import ImageGrid from "./ImageGrid";
@@ -17,6 +17,7 @@ interface MessageBubbleProps {
   onImageClick?: (images: MessageImage[], index: number) => void;
   onDelete?: (generationId: string) => void;
   onEditImage?: (image: MessageImage) => void;
+  onReferenceRelinked?: () => void;
   onEditPrompt?: (message: Message) => void;
   onFavoritePrompt?: (message: Message) => void;
   isPromptFavorited?: boolean;
@@ -26,6 +27,7 @@ interface MessageBubbleProps {
   onAcceptAgentDraft?: (message: PromptAgentMessage) => void;
   onContinueAgentDraft?: (message: PromptAgentMessage) => void;
   onEditAgentDraft?: (message: PromptAgentMessage) => void;
+  compact?: boolean;
   chatViewportHeight?: number;
 }
 
@@ -34,6 +36,7 @@ export default function MessageBubble({
   onImageClick,
   onDelete,
   onEditImage,
+  onReferenceRelinked,
   onEditPrompt,
   onFavoritePrompt,
   isPromptFavorited,
@@ -44,9 +47,12 @@ export default function MessageBubble({
   onAcceptAgentDraft,
   onContinueAgentDraft,
   onEditAgentDraft,
+  compact = false,
   chatViewportHeight,
 }: MessageBubbleProps) {
   const { t } = useTranslation();
+  const [missing, setMissing] = useState<Set<string>>(new Set());
+  const missingCount = message?.sourceImages?.filter(image => missing.has(image.imageId + image.path)).length ?? 0;
   const [promptExpanded, setPromptExpanded] = useState(false);
   const promptIsLong =
     (message?.content.length ?? 0) > 280 ||
@@ -55,8 +61,9 @@ export default function MessageBubble({
     chatViewportHeight && chatViewportHeight > 0
       ? `${Math.round(chatViewportHeight * 0.8)}px`
       : undefined;
+  const compactRecipe = compact && message?.status === "complete" && !!message.images?.length && !!message.generationId && !!onReuseRecipe;
   const previewHeight = chatViewportHeight
-    ? Math.max(160, Math.min(520, chatViewportHeight - 192))
+    ? Math.min(520, Math.max(160, chatViewportHeight - 192) + (compactRecipe ? 36 : 0))
     : undefined;
   const hasSourceImages = Boolean(message?.sourceImages?.length);
 
@@ -237,15 +244,19 @@ export default function MessageBubble({
               )}
             </div>
             {hasSourceImages && (
-              <div className="proof-prompt-references">
+              <div className="proof-reference-group">
+                {missingCount > 0 && <p className="text-xs text-muted">{t("generationDesign.missingReferences",{count:missingCount})}</p>}
+                <div className="proof-prompt-references">
                 {message.sourceImages?.map((image, index) => (
                   <div
                     key={`${image.path}-${index}`}
                     className="overflow-hidden rounded-lg border border-border-subtle bg-surface"
                   >
-                    <img
-                      src={toAssetUrl(image.thumbnailPath || image.path)}
-                      alt=""
+                    <HistoryImage owner="generation" recordId={image.generationId} index={index} compact onUnavailable={() => setMissing(previous => new Set(previous).add(image.imageId + image.path))}
+                      onRelink={() => {
+                        setMissing(previous => { const next = new Set(previous); next.delete(image.imageId + image.path); return next; });
+                        onReferenceRelinked?.();
+                      }} path={image.path} thumbnail={image.thumbnailPath}
                       className="block h-8 w-auto max-w-12 object-contain"
                       style={
                         sourceImageMaxHeight
@@ -255,6 +266,7 @@ export default function MessageBubble({
                     />
                   </div>
                 ))}
+                </div>
               </div>
             )}
           </div>
@@ -302,6 +314,7 @@ export default function MessageBubble({
                 className="flex w-full max-w-full justify-center bg-canvas"
               >
                 <ImageGrid
+                  onReuseRecipe={compactRecipe ? onReuseRecipe : undefined}
                   maxImageHeight={previewHeight}
                   images={message.images.map((image) => ({
                     path: image.path,
@@ -364,8 +377,8 @@ export default function MessageBubble({
           )}
         {message.generationId &&
           message.status !== "processing" &&
-          onReuseRecipe && (
-            <div className="mt-1 flex flex-wrap justify-center gap-1">
+          !compactRecipe && onReuseRecipe && (
+            <div className="proof-turn-actions">
               <IconButton
                 icon={SlidersHorizontal}
                 label={t("recipe.useParameters")}
@@ -373,7 +386,7 @@ export default function MessageBubble({
                 className="studio-control-subtle focus-ring rounded-lg text-xs"
               />
               <IconButton
-                icon={RefreshCw}
+                showLabel icon={RefreshCw}
                 label={t("recipe.regenerate")}
                 onClick={() => onReuseRecipe(message.generationId!, "generate")}
                 className="studio-control-subtle focus-ring rounded-lg text-xs"

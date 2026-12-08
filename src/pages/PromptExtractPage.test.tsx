@@ -208,7 +208,7 @@ describe("PromptExtractPage", () => {
     ).not.toBeInTheDocument();
     fireEvent.change(model, { target: { value: "vision-2" } });
     fireEvent.click(
-      await screen.findByRole("button", { name: "soft daylight portrait" }),
+      await screen.findByRole("button", { name:/soft daylight portrait/ }),
     );
     fireEvent.click(screen.getByRole("button", { name: "Extract prompt" }));
     await waitFor(() =>
@@ -226,7 +226,7 @@ describe("PromptExtractPage", () => {
       .mockResolvedValueOnce(undefined);
     render(<PromptExtractPage />, { wrapper: TestWrapper });
     fireEvent.click(
-      await screen.findByRole("button", { name: "soft daylight portrait" }),
+      await screen.findByRole("button", { name:/soft daylight portrait/ }),
     );
     fireEvent.click(screen.getByRole("button", { name: "Copy" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -248,7 +248,7 @@ describe("PromptExtractPage", () => {
     );
     render(<PromptExtractPage />, { wrapper: TestWrapper });
     fireEvent.click(
-      await screen.findByRole("button", { name: "soft daylight portrait" }),
+      await screen.findByRole("button", { name:/soft daylight portrait/ }),
     );
     fireEvent.click(screen.getByRole("button", { name: "Extract prompt" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -331,10 +331,10 @@ describe("PromptExtractPage", () => {
     extractPromptFromImage.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
     render(<PromptExtractPage />, { wrapper: TestWrapper });
 
-    fireEvent.click(await screen.findByRole("button", { name: "soft daylight portrait" }));
+    fireEvent.click(await screen.findByRole("button", { name:/soft daylight portrait/ }));
     fireEvent.click(screen.getByRole("button", { name: "Extract prompt" }));
     await waitFor(() => expect(extractPromptFromImage).toHaveBeenCalled());
-    fireEvent.click(screen.getByRole("button", { name: "editorial street fashion" }));
+    fireEvent.click(screen.getByRole("button", { name:/editorial street fashion/ }));
     await act(async () => { finish({ prompt: "result for previous image" }); });
 
     expect(screen.getByRole("textbox", { name: "Prompt" })).toHaveValue("editorial street fashion");
@@ -344,13 +344,15 @@ describe("PromptExtractPage", () => {
     getPromptExtractions.mockRejectedValueOnce(new Error("History is unavailable"));
     render(<PromptExtractPage />, { wrapper: TestWrapper });
 
-    const transcript = screen.getByRole("textbox", { name: "Prompt" });
-    fireEvent.change(transcript, { target: { value: "my current draft" } });
+    expect(screen.queryByRole("textbox", {name:"Prompt"})).toBeNull();
     expect(await screen.findByRole("alert")).toHaveTextContent("Could not load extraction history.");
     expect(screen.queryByText("No extraction history yet")).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(await screen.findByRole("button", { name: "soft daylight portrait" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name:/soft daylight portrait/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button",{name:/soft daylight portrait/}));
+    const transcript = screen.getByRole("textbox",{name:"Prompt"});
+    fireEvent.change(transcript,{target:{value:"my current draft"}});
     expect(transcript).toHaveValue("my current draft");
   });
 
@@ -382,6 +384,7 @@ describe("PromptExtractPage", () => {
     expect(
       screen.getByDisplayValue("editorial street fashion"),
     ).toBeInTheDocument();
-    expect(screen.getAllByText("/tmp/history-2.png")).toHaveLength(2);
+    expect(screen.getAllByText("history-2.png")).toHaveLength(2);
+    expect(screen.getByRole("button",{name:/editorial street fashion/})).toHaveAttribute("title","generationDesign.openRecord");
   });
 });

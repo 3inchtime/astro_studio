@@ -68,10 +68,10 @@ function CanvasEditor({ node }: { node?: CanvasNodeContext }) {
   const documentsToggleRef = useRef<HTMLButtonElement>(null);
   const inspectorToggleRef = useRef<HTMLButtonElement>(null);
   const [dockLayout, setDockLayout] = useState(() => ({
-    documents: window.matchMedia("(min-width: 1440px)").matches,
+    documents: window.matchMedia("(min-width: 1200px)").matches,
     inspector: window.matchMedia("(min-width: 1200px)").matches,
   }));
-  const [foldedDock, setFoldedDock] = useState({ documents: Boolean(node), inspector: false });
+  const [foldedDock, setFoldedDock] = useState({ documents: Boolean(node) || !window.matchMedia("(min-width: 1440px)").matches, inspector: false });
   const { widths, setPanelWidth, onHandleDown } = useResizable(dockPanels, "astro-canvas-dock-widths");
   function resizeHandle(index: number, panel: "documents" | "inspector") {
     if (!dockLayout[panel] || foldedDock[panel]) return null;
@@ -101,13 +101,16 @@ function CanvasEditor({ node }: { node?: CanvasNodeContext }) {
       }}
     />;
   }
+  const refitAfterDockResize = useRef(false);
   function togglePanel(panel: "documents" | "inspector") {
     if (dockLayout[panel]) {
+      refitAfterDockResize.current = true;
       setFoldedDock((current) => ({ ...current, [panel]: !current[panel] }));
     } else {
       setCompactPanel((current) => current === panel ? null : panel);
     }
   }
+  const [compactInspector, setCompactInspector] = useState(() => localStorage.getItem("astro-compact-inspector") === "true");
   const [inspectorTab, setInspectorTab] = useState<"properties" | "layers" | "generation">("properties");
   const previousCompactPanel = useRef(compactPanel);
   const drawerOpen = Boolean(compactPanel && !dockLayout[compactPanel]);
@@ -120,17 +123,14 @@ function CanvasEditor({ node }: { node?: CanvasNodeContext }) {
     onClose: () => setCompactPanel(null),
   });
   useEffect(() => {
-    const documents = window.matchMedia("(min-width: 1440px)");
     const inspector = window.matchMedia("(min-width: 1200px)");
     const update = () => {
-      const next = { documents: documents.matches, inspector: inspector.matches };
+      const next = { documents: inspector.matches, inspector: inspector.matches };
       setDockLayout(next);
       setCompactPanel((current) => current && next[current] ? null : current);
     };
-    documents.addEventListener("change", update);
     inspector.addEventListener("change", update);
     return () => {
-      documents.removeEventListener("change", update);
       inspector.removeEventListener("change", update);
     };
   }, []);
@@ -509,7 +509,11 @@ function CanvasEditor({ node }: { node?: CanvasNodeContext }) {
   function handleTransformSelection(rect: CanvasRect) {
     updateContent(scaleCanvasObjects(content, selectedObjectIds, rect));
   }
-  function handleFitAll() {
+  function closePanelAndFit() {
+    setCompactPanel(null);
+    handleFitFrame();
+  }
+  function handleFitAll(size = stageSize) {
     handleViewportChange(
       fitViewportToCanvasRect(
         getCombinedCanvasBounds(
@@ -518,7 +522,7 @@ function CanvasEditor({ node }: { node?: CanvasNodeContext }) {
             .filter((l) => l.visible)
             .flatMap((l) => l.objects.map((o) => o.id)),
         ) ?? content.frame,
-        stageSize,
+        size,
       ),
     );
   }
@@ -556,7 +560,7 @@ function CanvasEditor({ node }: { node?: CanvasNodeContext }) {
     const factor = direction === "in" ? 1.12 : 0.9;
     handleViewportChange({
       ...content.viewport,
-      scale: clampZoom(content.viewport.scale * factor),
+      scale: clampZoom(content.viewport.scale * factor, content.viewport.scale),
     });
   }
 
@@ -773,9 +777,9 @@ function CanvasEditor({ node }: { node?: CanvasNodeContext }) {
         data-documents-folded={dockLayout.documents && foldedDock.documents || undefined}
         data-inspector-folded={dockLayout.inspector && foldedDock.inspector || undefined}
         style={{ gridTemplateColumns: [
-          dockLayout.documents && !foldedDock.documents && `${widths[0]}px`,
+          !node && dockLayout.documents && !foldedDock.documents && `${widths[0]}px`,
           "minmax(0, 1fr)",
-          dockLayout.inspector && !foldedDock.inspector && `${widths[1]}px`,
+          dockLayout.inspector && !foldedDock.inspector && `${compactInspector && inspectorTab === "properties" ? 190 : widths[1]}px`,
         ].filter(Boolean).join(" ") }}
         className="canvas-layout relative grid min-h-0 min-w-0 flex-1 bg-background"
       >
@@ -804,9 +808,11 @@ function CanvasEditor({ node }: { node?: CanvasNodeContext }) {
           hidden={dockLayout.documents && foldedDock.documents}
           data-layout={dockLayout.documents ? "docked" : "drawer"}
           id="canvas-documents"
-          className={`${compactPanel === "documents" ? "block" : "hidden"} absolute inset-y-0 left-0 z-40 w-[220px] max-w-full bg-surface shadow-float min-[1440px]:static min-[1440px]:block min-[1440px]:min-h-0 min-[1440px]:shadow-none`}
+          className={`${compactPanel === "documents" ? "block" : "hidden"} absolute inset-y-0 left-0 z-40 w-[220px] max-w-full bg-surface shadow-float min-[1200px]:static min-[1200px]:block min-[1200px]:min-h-0 min-[1200px]:shadow-none`}
         >
           {resizeHandle(0, "documents")}
+          {drawerOpen && compactPanel === "documents" && isEditorReady &&
+            <button type="button" className="focus-ring px-4 py-2 text-xs" onClick={closePanelAndFit}>{t("canvas.fitFrame")}</button>}
           <CanvasAssetSidebar
             documents={documents}
             selectedDocumentId={selectedDocumentId}
@@ -860,7 +866,13 @@ function CanvasEditor({ node }: { node?: CanvasNodeContext }) {
                   onResetImageAspect={handleResetImageAspect}
                   onSelectionChange={updateSelection}
                   onMoveSelection={handleMoveSelection}
-                  onStageSizeChange={setStageSize}
+                  onStageSizeChange={size => {
+                    setStageSize(size);
+                    if (refitAfterDockResize.current) {
+                      refitAfterDockResize.current = false;
+                      handleFitAll(size);
+                    }
+                  }}
                   onExport={() => exportCanvasFrame(content)}
                 />
                 </div>
@@ -910,7 +922,7 @@ function CanvasEditor({ node }: { node?: CanvasNodeContext }) {
                       setFontSize(value);
                       handleStyle({ fontSize: value });
                     }}
-                    onFitAll={handleFitAll}
+                    onFitAll={() => handleFitAll()}
                     onResetZoom={() =>
                       handleViewportChange({ x: 0, y: 0, scale: 1 })
                     }
@@ -1035,12 +1047,23 @@ function CanvasEditor({ node }: { node?: CanvasNodeContext }) {
           hidden={dockLayout.inspector && foldedDock.inspector}
           data-layout={dockLayout.inspector ? "docked" : "drawer"}
           id="canvas-inspector"
+          data-compact={compactInspector && dockLayout.inspector && inspectorTab === "properties" || undefined}
           aria-label={t("canvas.inspectorLabel")}
           className={`${compactPanel === "inspector" ? "flex" : "hidden"} absolute inset-y-0 right-0 z-40 w-[300px] max-w-full min-h-0 flex-col border-l border-border-subtle bg-surface shadow-float min-[1200px]:static min-[1200px]:flex min-[1200px]:shadow-none`}
         >
-          {resizeHandle(1, "inspector")}
+          {(!compactInspector || inspectorTab !== "properties") && resizeHandle(1, "inspector")}
           <div className="flex min-h-12 shrink-0 items-center justify-between px-4 pt-2">
             <h2 className="text-sm font-semibold">{t("studio.canvas.inspector", { defaultValue: "Inspector" })}</h2>
+            {dockLayout.inspector && inspectorTab === "properties" && <IconButton icon={PanelRight}
+              label={t("canvas.compactInspector")} aria-pressed={compactInspector}
+              className="rounded px-1 aria-pressed:bg-subtle"
+              onClick={() => {
+                refitAfterDockResize.current = true;
+                localStorage.setItem("astro-compact-inspector", String(!compactInspector));
+                setCompactInspector(!compactInspector);
+              }} />}
+            {drawerOpen && compactPanel === "inspector" && isEditorReady &&
+              <button type="button" className="focus-ring px-2 py-2 text-xs" onClick={closePanelAndFit}>{t("canvas.fitFrame")}</button>}
             {drawerOpen && compactPanel === "inspector" && <IconButton icon={X} label={t("studio.canvas.closePanel")} size={16} className="focus-ring flex size-8 items-center justify-center rounded-md text-muted hover:bg-subtle" onClick={() => setCompactPanel(null)} />}
           </div>
           <div role="tablist" aria-label={t("studio.canvas.inspector", { defaultValue: "Inspector" })} className="canvas-inspector-actions">
@@ -1138,7 +1161,17 @@ function CanvasEditor({ node }: { node?: CanvasNodeContext }) {
               </p>
             ) : null}
             <div id="canvas-panel-properties" role="tabpanel" aria-labelledby="canvas-tab-properties" hidden={inspectorTab !== "properties"}>
-            {isEditorReady && selectedObjectIds.length ? (
+            {isEditorReady && activeTool === "brush" ? (
+              <fieldset className="grid min-w-0 gap-3 p-3 text-xs">
+                <legend>{t("canvas.tool.brush")}</legend>
+                <label className="flex items-center justify-between gap-1">{t("canvas.strokeColor")}
+                  <input type="color" value={strokeColor} onChange={e => setStrokeColor(e.target.value)} />
+                </label>
+                <label className="grid gap-2">{t("canvas.strokeWidth")} · {strokeSize} px
+                  <input type="range" min={1} max={32} value={strokeSize} onChange={e => setStrokeSize(Number(e.target.value))} />
+                </label>
+              </fieldset>
+            ) : isEditorReady && selectedObjectIds.length ? (
               <CanvasPropertiesPanel
                 objects={getSelectableCanvasObjects(content)
                   .filter((e) => selectedObjectIds.includes(e.object.id))
@@ -1171,7 +1204,7 @@ function CanvasEditor({ node }: { node?: CanvasNodeContext }) {
             <div id="canvas-panel-layers" role="tabpanel" aria-labelledby="canvas-tab-layers" hidden={inspectorTab !== "layers"}>
             {selectedDocumentId && isEditorReady ? (
               <CanvasLayersPanel
-                layers={content.layers}
+                layers={visualContent.layers}
                 activeLayerId={activeLayerId}
                 onSelectLayer={setActiveLayerId}
                 onAddLayer={handleAddLayer}

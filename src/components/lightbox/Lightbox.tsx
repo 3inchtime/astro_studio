@@ -72,13 +72,17 @@ export default function Lightbox({
   const [actionError, setActionError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const dialogRef = useDialogFocus({ open: images.length > 0, onClose });
-  const [zoom, setZoom] = useState(1);
+  const [manualZoom, setManualZoom] = useState(1);
+  const [showOriginal, setShowOriginal] = useState(false);
+  const [pixelScale, setPixelScale] = useState(1);
+  const zoom = showOriginal ? pixelScale : manualZoom;
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [isPanning, setIsPanning] = useState(false);
   const [showFolderSelector, setShowFolderSelector] = useState(false);
   const lastPoint = useRef({ x: 0, y: 0 });
   const containerRef = useRef<HTMLDivElement>(null);
 
+  const imageElement = useRef<HTMLImageElement>(null);
   const currentImage = images[index];
   const currentPath = currentImage?.path;
   const pinnedIndex = pinnedImageId ? images.findIndex((image) => image.imageId === pinnedImageId) : -1;
@@ -134,13 +138,29 @@ export default function Lightbox({
     };
   }, [currentPath, t]);
 
+  useLayoutEffect(() => {
+    const image = imageElement.current;
+    if (!image) return;
+    function measure() {
+      if (image?.clientWidth && image.clientHeight && image.naturalWidth) {
+        setPixelScale(Math.max(image.naturalWidth / image.clientWidth, image.naturalHeight / image.clientHeight));
+      }
+    }
+    measure();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(image);
+    return () => observer?.disconnect();
+  }, [readyPath, currentPath, pinned, overlay, viewport]);
+
+  const adjustZoom = useCallback((delta: number) => {
+    setShowOriginal(false);
+    setManualZoom(Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom + delta)));
+  }, [zoom]);
+
   const handleWheel = useCallback((e: React.WheelEvent) => {
     e.preventDefault();
-    setZoom((prev) => {
-      const next = prev - e.deltaY * 0.001;
-      return Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, next));
-    });
-  }, []);
+    adjustZoom(-e.deltaY * 0.001);
+  }, [adjustZoom]);
 
   const handleMouseDown = useCallback(
     (e: React.MouseEvent) => {
@@ -168,7 +188,8 @@ export default function Lightbox({
   }, []);
 
   const resetView = useCallback(() => {
-    setZoom(1);
+    setShowOriginal(false);
+    setManualZoom(1);
     setPan({ x: 0, y: 0 });
   }, []);
 
@@ -199,9 +220,9 @@ export default function Lightbox({
   };
 
   const toggleZoom = useCallback(() => {
-    if (zoom === 1) setZoom(2);
-    else resetView();
-  }, [zoom, resetView]);
+    if (showOriginal || manualZoom !== 1) resetView();
+    else setShowOriginal(true);
+  }, [manualZoom, showOriginal, resetView]);
 
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
@@ -295,8 +316,11 @@ export default function Lightbox({
         transition={{ duration: reducedMotion ? 0 : 0.16, ease: transitionEase }}
         className="proof-viewer-header"
       >
-        <span className="inline-flex items-center gap-2 font-semibold"><ImageIcon size={16} aria-hidden />{t("lightbox.preview")}</span>
-        <span className="proof-index">{index + 1} / {images.length}</span>
+        <span className="mr-auto inline-flex min-w-0 items-center gap-2 font-semibold"><ImageIcon size={16} className="shrink-0" aria-hidden />
+          <span className="truncate">{currentImage.title?.trim() || currentPath.split(/[\\/]/).pop()}</span></span>
+        {currentImage.model && <span className="text-sm text-muted">{currentImage.model}</span>}
+        {currentImage.variantNumber && <span className="whitespace-nowrap text-sm text-muted">{t("library.variant", { id: currentImage.variantNumber })}</span>}
+        {images.length > 1 && <span className="proof-index">{index + 1} / {images.length}</span>}
       {/* Navigation arrows */}
       {images.length > 1 && (
         <>
@@ -406,6 +430,7 @@ export default function Lightbox({
                 />
               )}
               <img
+                ref={imageElement}
                 src={toAssetUrl(currentPath)}
                 alt={t("lightbox.preview")}
                 className="proof-current-image max-h-full max-w-full origin-center object-contain select-none will-change-transform"
@@ -477,17 +502,20 @@ export default function Lightbox({
         transition={{ duration: reducedMotion ? 0 : 0.18, ease: transitionEase }}
         className="proof-viewer-tools"
       >
-        <span className="text-xs tabular-nums">{Math.round(zoom * 100)}%</span>
+        <button type="button" className="proof-tool text-xs tabular-nums" onClick={toggleZoom} title={t(!showOriginal && manualZoom === 1 ? "library.original" : "library.fit")}>
+          {showOriginal ? t("library.original") : manualZoom === 1 ? t("library.fit")
+            : t("library.relativeZoom", { percent: Math.round(manualZoom * 100) })}
+        </button>
         {[
           {
             icon: ZoomIn,
             label: t("lightbox.zoomIn"),
-            onClick: () => setZoom((z) => Math.min(MAX_ZOOM, z + 0.25)),
+            onClick: () => adjustZoom(0.25),
           },
           {
             icon: ZoomOut,
             label: t("lightbox.zoomOut"),
-            onClick: () => setZoom((z) => Math.max(MIN_ZOOM, z - 0.25)),
+            onClick: () => adjustZoom(-0.25),
           },
           { icon: RotateCcw, label: t("lightbox.reset"), onClick: resetView },
           { icon: Copy, label: t("lightbox.copy"), onClick: handleCopy },
@@ -500,17 +528,8 @@ export default function Lightbox({
             ? [
                 {
                   icon: Wand2,
-                  label: t("lightbox.edit"),
+                  label: t("gallery.editImage"),
                   onClick: () => onEditImage(currentImage),
-                },
-              ]
-            : []),
-          ...(onDelete
-            ? [
-                {
-                  icon: Trash2,
-                  label: t("lightbox.delete"),
-                  onClick: handleDelete,
                 },
               ]
             : []),
@@ -521,9 +540,9 @@ export default function Lightbox({
             title={label}
             aria-label={label}
             disabled={(Icon === ZoomIn && zoom >= MAX_ZOOM) || (Icon === ZoomOut && zoom <= MIN_ZOOM)}
-            className={Icon === Wand2 ? "proof-edit" : "proof-tool"}
+            className={Icon === Wand2 ? "proof-edit" : Icon === Copy ? "proof-tool proof-start-asset-tools" : "proof-tool"}
           >
-            <Icon size={16} strokeWidth={1.8} />
+            <Icon size={16} strokeWidth={1.8} />{Icon === Wand2 && label}
           </button>
         ))}
         {currentImage?.imageId && (
@@ -535,6 +554,19 @@ export default function Lightbox({
               onClick={() => setShowFolderSelector(true)}
             />
           </div>
+        )}
+        {onDelete && (
+          <>
+            <div className="proof-tool-separator" />
+            <button
+              onClick={handleDelete}
+              title={t("lightbox.delete")}
+              aria-label={t("lightbox.delete")}
+              className="proof-tool"
+            >
+              <Trash2 size={16} strokeWidth={1.8} />
+            </button>
+          </>
         )}
       </motion.div>
       {showFolderSelector && currentImage?.imageId && (

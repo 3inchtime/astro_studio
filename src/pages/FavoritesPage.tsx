@@ -4,12 +4,12 @@ import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import {
-  Copy,
+  ChevronDown, Copy,
   Folder,
   Image as ImageIcon,
   MessageSquareText,
   Search,
-  Trash2, Check, RotateCcw,
+  MoreHorizontal, Trash2, Check, RotateCcw,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
@@ -23,7 +23,8 @@ import { useUIStore, type PreviewSource } from "../lib/store";
 import { useFolders } from "../hooks/useFolders";
 import { usePromptFolders } from "../hooks/usePromptFolders";
 import { useLayoutContext } from "../components/layout/AppLayout";
-import type { GenerationResult, MessageImage, PromptFavorite } from "../types";
+import type { Folder as FavoriteFolder, GenerationResult, MessageImage, PromptFavorite } from "../types";
+import FavoriteFolderLinks from "../components/favorites/FavoriteFolderLinks";
 import FolderSelector from "../components/favorites/FolderSelector";
 import PromptFolderSelector from "../components/favorites/PromptFolderSelector";
 import ConfirmDialog from "../components/common/ConfirmDialog";
@@ -254,8 +255,6 @@ export default function FavoritesPage() {
     [openLightbox],
   );
 
-  const activeTotal =
-    activeKind === "images" ? imageTotal : promptFavorites.length;
   const activeFolderId =
     activeKind === "images" ? selectedImageFolderId : selectedPromptFolderId;
   const activeFolders = activeKind === "images" ? folders : promptFolders;
@@ -282,7 +281,7 @@ export default function FavoritesPage() {
       <div className="flex min-w-0 flex-1 flex-col">
         <form className="shrink-0" role="search" aria-label={t("favorites.title")}
           onSubmit={(event) => { event.preventDefault(); handleSearch(); }}>
-          <CollectionHeading title={t("favorites.title")} total={activeTotal} navigation={
+          <CollectionHeading title={t("favorites.title")} navigation={
             <div className="proof-tabs proof-favorite-switch" role="group" aria-label={t("favorites.title")}>
               <IconButton showLabel
                 type="button"
@@ -293,7 +292,7 @@ export default function FavoritesPage() {
                   setActiveKind("images");
                 }}
                 icon={ImageIcon}
-                label={t("favorites.imagesTab")}
+                label={`${t("favorites.imagesTab")} · ${imageTotal}`}
               />
               <IconButton showLabel
                 type="button"
@@ -304,7 +303,7 @@ export default function FavoritesPage() {
                   setActiveKind("prompts");
                 }}
                 icon={MessageSquareText}
-                label={t("favorites.promptsTab")}
+                label={`${t("favorites.promptsTab")} · ${promptFavorites.length}`}
               />
             </div>
           } actions={activeKind === "images" && <>
@@ -324,7 +323,7 @@ export default function FavoritesPage() {
                 {activeFolders.map((folder) => <option key={folder.id} value={folder.id}>
                   {activeKind === "prompts" ? getPromptFolderDisplayName(folder) : folder.name}
                 </option>)}
-              </select>
+              </select><ChevronDown size={13} aria-hidden className="favorite-filter-chevron" />
             </label>
             <label className="proof-search">
               <Search size={15} />
@@ -375,6 +374,7 @@ export default function FavoritesPage() {
               )) : (
                 <GenerationGrid
                   results={displayedResults}
+                  folderLinks={row => <FavoriteFolderLinks folders={folders} item={row.images} onChoose={handleFolderFilterChange} />}
                   inspectedId={selectedImage?.generation.id}
                   selectedIds={selection.selectedIds}
                   selectionMode={selecting}
@@ -388,7 +388,7 @@ export default function FavoritesPage() {
             </>
           ) : (!isLoadingPrompts && !promptLoadError && (
             <PromptFavoritesList
-              favorites={promptFavorites}
+              favorites={promptFavorites} folders={promptFolders} onChooseFolder={handleFolderFilterChange}
               filtered={filtered}
               copiedPromptId={copiedPromptId}
               onCopy={(favorite) => void handleCopyPrompt(favorite)}
@@ -458,6 +458,8 @@ export default function FavoritesPage() {
 
 interface PromptFavoritesListProps {
   favorites: PromptFavorite[];
+  folders: FavoriteFolder[];
+  onChooseFolder: (id: string) => void;
   filtered: boolean;
   copiedPromptId: string | null;
   onCopy: (favorite: PromptFavorite) => void;
@@ -466,7 +468,7 @@ interface PromptFavoritesListProps {
 }
 
 function PromptFavoritesList({
-  favorites,
+  favorites, folders, onChooseFolder,
   filtered,
   copiedPromptId,
   onCopy,
@@ -489,43 +491,53 @@ function PromptFavoritesList({
   return (
     <div className="prompt-ledger">
       {favorites.map((favorite) => (
-        <article key={favorite.id} className="prompt-record">
-          <p className="prompt-record-text">
-            {favorite.prompt}
-          </p>
-
-          <div className="prompt-record-tools">
-            <span className="min-w-0 truncate text-xs text-muted">
-              {formatLocalDateTime(favorite.updated_at)}
-            </span>
-
-            <div className="flex shrink-0 items-center gap-1">
-              <IconButton
-                onClick={() => onCopy(favorite)}
-                className="studio-control-subtle focus-ring flex h-8 items-center gap-1.5 rounded-[8px] px-2 text-xs font-medium hover:bg-subtle hover:text-foreground"
-                icon={copiedPromptId === favorite.id ? Check : Copy}
-                label={
-                  copiedPromptId === favorite.id ? t("favorites.copiedPrompt") : t("favorites.copyPrompt")
-                }
-              />
-              <IconButton
-                onClick={() => onManageFolders(favorite.id)}
-                className="studio-control-subtle focus-ring flex h-8 items-center gap-1.5 rounded-[8px] px-2 text-xs font-medium hover:bg-subtle hover:text-foreground"
-                icon={Folder}
-                label={t("favorites.manageFolders")}
-              />
-              <button
-                onClick={() => onDelete(favorite.id)}
-                className="studio-control-subtle focus-ring flex h-8 w-8 items-center justify-center rounded-[8px] text-muted transition-colors hover:bg-error/6 hover:text-error"
-                aria-label={t("favorites.deletePrompt")}
-                title={t("favorites.deletePrompt")}
-              >
-                <Trash2 size={13} />
-              </button>
-            </div>
-          </div>
-        </article>
+        <PromptRecord key={favorite.id} favorite={favorite} folders={folders} onChooseFolder={onChooseFolder} copied={copiedPromptId === favorite.id}
+          onCopy={onCopy} onDelete={onDelete} onManageFolders={onManageFolders} />
       ))}
     </div>
   );
+}
+
+function PromptRecord({ favorite, folders, onChooseFolder, copied, onCopy, onDelete, onManageFolders }:
+  Pick<PromptFavoritesListProps, "folders" | "onChooseFolder" | "onCopy" | "onDelete" | "onManageFolders"> & { favorite: PromptFavorite; copied: boolean }) {
+  const { t } = useTranslation();
+  const [expanded, setExpanded] = useState(false);
+  const [overflowing, setOverflowing] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const summary = useRef<HTMLParagraphElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const node = summary.current;
+    if (!node || expanded) return;
+    const measure = () => setOverflowing(node.scrollHeight > node.clientHeight + 1);
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [favorite.prompt, expanded]);
+  return <article className="prompt-record">
+    <div className="min-w-0">
+      <p ref={summary} className="prompt-record-text" data-expanded={expanded}>{favorite.prompt}</p>
+      {(expanded || overflowing) && <button type="button" className="focus-ring mt-1 text-sm underline" aria-expanded={expanded}
+        onClick={() => setExpanded(value => !value)}>{t(expanded ? "studio.collapsePrompt" : "studio.expandPrompt")}</button>}
+      <FavoriteFolderLinks item={favorite.id} folders={folders} onChoose={onChooseFolder} />
+    </div>
+    <div className="prompt-record-tools">
+      <time dateTime={favorite.updated_at} className="text-xs text-muted">{formatLocalDateTime(favorite.updated_at)}</time>
+      <div className="flex items-center gap-1">
+        <IconButton showLabel icon={copied ? Check : Copy} label={t(copied ? "favorites.copiedPrompt" : "favorites.copyPrompt")}
+          onClick={() => onCopy(favorite)} />
+        <div className="relative" onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setMenuOpen(false); }}
+          onKeyDown={event => { if (event.key === "Escape") { setMenuOpen(false); trigger.current?.focus(); } }}>
+          <button ref={trigger} type="button" className="studio-icon-button focus-ring" aria-label={t("library.more")}
+            aria-expanded={menuOpen} onClick={() => setMenuOpen(open => !open)}><MoreHorizontal size={18} /></button>
+          {menuOpen && <div className="prompt-overflow-menu">
+            <IconButton showLabel icon={Folder} label={t("favorites.manageFolders")} onClick={() => { setMenuOpen(false); onManageFolders(favorite.id); }} />
+            <IconButton showLabel icon={Trash2} label={t("favorites.deletePrompt")} onClick={() => { setMenuOpen(false); onDelete(favorite.id); }} />
+          </div>}
+        </div>
+      </div>
+    </div>
+  </article>;
 }

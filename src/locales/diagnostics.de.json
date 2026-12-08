@@ -10,7 +10,7 @@
   "completed": "Testbild in einem separaten Test-Chat gespeichert.",
   "unknownOutcome": "Kein fertiges Bild erhalten. Das Ergebnis ist möglicherweise unbekannt und Kosten können entstanden sein. Prüfen Sie den Test-Chat und die Anbieternutzung vor einem neuen Versuch. Kein automatischer Wiederholungsversuch.",
   "openConversation": "Test-Chat öffnen",
-  "confirmTitle": "Ein Verbindungstestbild erzeugen?",
+  "confirmTitle": "Ein möglicherweise kostenpflichtiges Testbild senden?",
   "cost": "Eine echte Bildanfrage wird gesendet und kann Kosten verursachen. Der Anbieter bestimmt den Preis. Das Ergebnis wird in einem separaten Test-Chat gespeichert.",
   "provider": "Anbieter / Modell",
   "parameters": "Testparameter",

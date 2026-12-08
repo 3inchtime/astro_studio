@@ -922,6 +922,7 @@ export default function GenerationSession({ scope, activeProjectId, activeConver
               onImageClick={handleImageClick}
               onDelete={handleRequestDeleteGeneration}
               onEditImage={handleUseImageAsSource}
+              onReferenceRelinked={() => { void reload().catch(() => {}); }}
               onEditPrompt={handleEditPrompt}
               onFavoritePrompt={(value) =>
                 void handleTogglePromptFavorite(value)

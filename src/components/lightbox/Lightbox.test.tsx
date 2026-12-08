@@ -20,7 +20,7 @@ vi.mock("react-i18next", () => {
       "lightbox.reset": "Reset",
       "lightbox.copy": "Copy",
       "lightbox.download": "Download",
-      "lightbox.edit": "Edit",
+      "gallery.editImage": "Edit this image",
       "lightbox.delete": "Delete",
       "favorites.addToFolder": "Add to folder",
     })[key] ?? key;
@@ -72,7 +72,10 @@ describe("Lightbox", () => {
     rerender(
       <Lightbox images={[images[0]]} initialIndex={0} onClose={onClose} />,
     );
-    expect(screen.getByText("1 / 1")).toBeInTheDocument();
+    expect(screen.queryByText("1 / 1")).not.toBeInTheDocument();
+    expect(screen.getByText("image-1.png")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "library.fit" }));
+    expect(screen.getByRole("button", { name: "library.original" })).toBeInTheDocument();
     expect(errorSpy).not.toHaveBeenCalled();
     errorSpy.mockRestore();
   });
@@ -88,7 +91,7 @@ describe("Lightbox", () => {
     const strip = screen.getByRole("group", { name: "Preview" });
     fireEvent.click(within(strip).getAllByRole("button")[2]);
     expect(screen.getByText("3 / 3")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Edit this image" }));
     expect(onEditImage).toHaveBeenCalledWith(third);
     fireEvent.click(compare);
     expect(screen.queryByRole("img", { name: "Preview 1" })).not.toBeInTheDocument();

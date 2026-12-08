@@ -144,7 +144,8 @@ function renderSettingsPageWithUpdatesUnsupported() {
   );
 }
 
-async function clickModelCard(name: string) {
+async function clickGoogleModel(name: string) {
+  fireEvent.click(await screen.findByRole("button", { name: "Google" }));
   const card = await screen.findByRole("button", { name });
   await act(async () => {
     fireEvent.click(card);
@@ -250,6 +251,21 @@ describe("SettingsPage logs", () => {
     await waitFor(()=>expect(getModelProviderProfiles).toHaveBeenCalledWith("nano-banana"));
     expect(await screen.findByRole("button",{name:"Nano Banana"})).toHaveAttribute("aria-pressed","true");
     expect(screen.getByRole("button",{name:"generate.returnToDraft"})).toBeInTheDocument();
+  });
+
+  it("focuses retention days when opened from the trash link", async () => {
+    renderWithProviders(<SettingsPage />, "/settings?tab=general#trash-retention");
+    expect(await screen.findByRole("spinbutton", { name: "settings.trashRetention" })).toHaveFocus();
+  });
+
+  it("summarizes a missing local asset and retains the original path", async () => {
+    const message = "File does not exist at path: /Users/example/Downloads/sample.png";
+    getRuntimeLogs.mockResolvedValue([{ sequence: 3, level: "error", timestamp: "2026-12-08", target: "tauri::protocol::asset", message }]);
+    renderWithProviders(<SettingsPage />, "/settings?tab=logs");
+    const detail = (await screen.findByText(message)).closest("details");
+    expect(detail).not.toHaveAttribute("open");
+    fireEvent.click(screen.getByText("log.missingAsset"));
+    expect(detail).toHaveAttribute("open");
   });
 
   it("shows the newest runtime logs at the top", async () => {
@@ -422,11 +438,17 @@ describe("SettingsPage logs", () => {
     });
   });
 
-  it("shows Nano Banana models as direct selection cards", async () => {
+  it("browses Google models without changing or saving the selected model", async () => {
     renderSettingsPage();
 
     fireEvent.click(screen.getByRole("button", { name: "settings.modelConfig" }));
 
+    expect(await screen.findByRole("button", { name: "OpenAI" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("button", { name: "Nano Banana" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Google" }));
+    expect(screen.queryByRole("button", { name: "GPT Image 2" })).toBeNull();
+    expect(getModelProviderProfiles).not.toHaveBeenCalledWith("nano-banana");
+    expect(saveImageModel).not.toHaveBeenCalled();
     expect(
       await screen.findByRole("button", { name: "Nano Banana" }),
     ).toBeInTheDocument();
@@ -488,6 +510,7 @@ describe("SettingsPage logs", () => {
     fireEvent.click(screen.getByRole("button", { name: "settings.modelConfig" }));
 
     expect(await screen.findByRole("button", { name: "GPT Image 2" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "test-provider" }));
     expect(
       screen.getByRole("button", { name: "Catalog Test Model" }),
     ).toBeInTheDocument();
@@ -556,7 +579,7 @@ describe("SettingsPage logs", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "settings.modelConfig" }));
 
-    await clickModelCard("Nano Banana");
+    await clickGoogleModel("Nano Banana");
 
     await act(async () => {
       geminiProfiles.resolve(geminiProviderState);
@@ -601,7 +624,7 @@ describe("SettingsPage logs", () => {
     fireEvent.click(screen.getByRole("button", { name: "settings.showKey" }));
     expect(screen.getByDisplayValue("openai-key")).toBeInTheDocument();
 
-    await clickModelCard("Nano Banana");
+    await clickGoogleModel("Nano Banana");
 
     expect(screen.getByDisplayValue("Default")).toBeInTheDocument();
     expect(
@@ -754,7 +777,7 @@ describe("SettingsPage logs", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "settings.modelConfig" }));
 
-    await clickModelCard("Nano Banana");
+    await clickGoogleModel("Nano Banana");
 
     await waitFor(() => {
       expect(getModelProviderProfiles).toHaveBeenCalledWith("nano-banana");
@@ -791,7 +814,7 @@ describe("SettingsPage logs", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "settings.saveProvider" }));
 
-    await clickModelCard("Nano Banana");
+    await clickGoogleModel("Nano Banana");
 
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "Nano Banana" })).toHaveAttribute("aria-pressed", "true");

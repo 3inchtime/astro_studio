@@ -130,7 +130,7 @@ describe("ModelSettingsPanel provider profiles", () => {
     expect(onClear).toHaveBeenCalledOnce();
   });
 
-  it("renders provider rows and the selected provider editor", () => {
+  it("renders provider rows and the selected provider editor", async () => {
     renderPanel();
 
     expect(screen.getByText("settings.providers")).toBeInTheDocument();
@@ -141,6 +141,8 @@ describe("ModelSettingsPanel provider profiles", () => {
     expect(screen.queryByRole("button", { name: "Use Company Gateway provider" })).not.toBeInTheDocument();
     expect(screen.getByDisplayValue("OpenAI Official")).toBeInTheDocument();
     expect(screen.getByDisplayValue("https://api.openai.com/v1")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("https://api.openai.com/v1/images/generations")).toBeVisible());
+    expect(screen.getByText("https://api.openai.com/v1/images/edits")).toBeVisible();
   });
 
   it("shows image generation and prompt optimization as aligned configuration blocks", async () => {
@@ -165,7 +167,7 @@ describe("ModelSettingsPanel provider profiles", () => {
       expect(screen.getAllByText("Prompt Helper").length).toBeGreaterThan(0);
     });
     expect(screen.getByLabelText("settings.llm.formModel")).toHaveValue("gpt-4o");
-    expect(screen.getByText("settings.llm.optimizerOff")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "settings.llm.enableOptimizer" })).toHaveTextContent("settings.llm.optimizerOff");
     expect(screen.getByRole("button", { name: "settings.llm.enableOptimizer" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "settings.llm.saveConfig" })).toBeEnabled();
     expect(screen.queryByRole("button", { name: "settings.llm.save" })).not.toBeInTheDocument();
@@ -203,7 +205,7 @@ describe("ModelSettingsPanel provider profiles", () => {
 
     expect(screen.getByRole("button", { name: "settings.llm.saveConfig" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "settings.llm.disableOptimizer" })).toBeInTheDocument();
-    expect(screen.getByText("settings.llm.optimizerOn")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "settings.llm.disableOptimizer" })).toHaveTextContent("settings.llm.optimizerOn");
   });
 
   it("routes provider actions through callbacks", () => {

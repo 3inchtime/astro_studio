@@ -981,7 +981,7 @@ describe("CanvasPage", () => {
     expect(editor).toHaveValue("A quiet mountain lake");
   });
 
-  it("docks the inspector at 1200px while documents remain a drawer until 1440px", async () => {
+  it("reserves space for documents when opened beside the inspector at 1200px", async () => {
     const original = window.matchMedia;
     const mediaSpy = vi
       .spyOn(window, "matchMedia")
@@ -997,7 +997,7 @@ describe("CanvasPage", () => {
     );
     expect(document.getElementById("canvas-documents")).toHaveAttribute(
       "data-layout",
-      "drawer",
+      "docked",
     );
     const resize = screen.getByRole("separator", { name: "studio.canvas.inspector" });
     fireEvent.keyDown(resize, { key: "ArrowLeft" });
@@ -1009,9 +1009,18 @@ describe("CanvasPage", () => {
     fireEvent.click(
       screen.getByRole("button", { name: "studio.canvas.documents" }),
     );
-    expect(
-      screen.getByRole("dialog", { name: "studio.canvas.documents" }),
-    ).toHaveAttribute("aria-modal", "true");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByLabelText("Canvas workspace")).toHaveStyle({ gridTemplateColumns: "220px minmax(0, 1fr) 264px" });
+    fireEvent.click(screen.getByRole("button", { name: "canvas.compactInspector" }));
+    expect(screen.getByLabelText("Canvas workspace")).toHaveStyle({ gridTemplateColumns: "220px minmax(0, 1fr) 190px" });
+    fireEvent.click(screen.getByRole("button", { name: "Brush" }));
+    const properties = document.getElementById("canvas-panel-properties")!;
+    const slider = within(properties).getByRole("slider");
+    fireEvent.change(slider, { target: { value: "14" } });
+    expect(properties).toHaveTextContent("14 px");
+    const color = properties.querySelector('input[type="color"]')!;
+    fireEvent.change(color, { target: { value: "#ff7700" } });
+    expect(color).toHaveValue("#ff7700");
     mediaSpy.mockRestore();
   });
 

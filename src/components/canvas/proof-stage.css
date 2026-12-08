@@ -211,3 +211,11 @@
   .canvas-document-identity > svg { display: none; }
   .canvas-empty-proof { padding: 18px 15px; }
 }
+
+.canvas-document-thumbnail[data-has-preview="true"] {
+  background: repeating-conic-gradient(var(--color-border-subtle) 0 25%, var(--color-surface) 0 50%) 0 0 / 10px 10px;
+}
+.canvas-frame-record { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+.canvas-frame-record > div { display: inline-flex; align-items: baseline; gap: 4px; background: none; padding: 0; }
+#canvas-inspector[data-compact] .canvas-inspector-tab span { display: none; }
+#canvas-inspector[data-compact] .canvas-frame-record { font-size: var(--text-xs); }

@@ -3,6 +3,8 @@ import { IconButton } from "../common/IconButton";
 import LibraryBackupPanel from "./LibraryBackupPanel";
 import RecoveryNotice from "../generate/RecoveryNotice";
 
+import { useEffect, useState } from "react";
+import { searchGenerations } from "../../features/collections/commands";
 import type { TFunction } from "i18next";
 import type { AppFontSize, TrashSettings } from "../../types";
 import { APP_FONT_SIZE_OPTIONS } from "../../lib/fontSize";
@@ -56,6 +58,14 @@ export function GeneralSettingsPanel({
   onCheckUpdate,
   updateChecking,
 }: GeneralSettingsPanelProps) {
+  const [trashCount, setTrashCount] = useState<number | null>(null);
+  useEffect(() => {
+    let active = true;
+    void searchGenerations(undefined, 1, true)
+      .then(result => { if (active) setTrashCount(result.total); })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
   return (
     <div className="settings-general">
       <section aria-labelledby="settings-theme-heading" className="settings-theme-sheet">
@@ -81,7 +91,7 @@ export function GeneralSettingsPanel({
           <div role="group" aria-label={t("settings.fontSize")} className="settings-font-size-options inline-grid w-fit grid-cols-3">
             {APP_FONT_SIZE_OPTIONS.map((option) => (
               <IconButton
-                icon={Type}
+                showLabel icon={Type}
                 label={t(fontSizeLabelKeys[option])}
                 size={option === "small" ? 14 : option === "large" ? 22 : 18}
                 key={option}
@@ -100,14 +110,15 @@ export function GeneralSettingsPanel({
 
       <LibraryBackupPanel />
       <RecoveryNotice />
-      <section className="settings-preference">
-        <div className="mb-3">
+      <section className="settings-preference settings-retention">
+        <div>
           <h2 className="text-base font-semibold text-foreground">{t("settings.trashRetention")}</h2>
           <p className="mt-1 text-xs leading-relaxed text-muted">{t("settings.trashRetentionDesc")}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="studio-input flex h-9 min-w-0 items-center gap-2 rounded-lg px-3">
+        <div className="grid justify-items-start gap-3">
+          <div className="flex flex-wrap items-center gap-2"><label className="studio-input flex h-9 min-w-0 items-center gap-2 rounded-lg px-3">
             <input
+              id="trash-retention"
               type="number"
               aria-label={t("settings.trashRetention")}
               min={1}
@@ -119,14 +130,15 @@ export function GeneralSettingsPanel({
             <span className="text-xs text-muted">{t("settings.days")}</span>
           </label>
           <IconButton
-            icon={trashSaved ? Check : Save}
+            showLabel icon={trashSaved ? Check : Save}
             label={trashSaved ? t("settings.saved") : t("settings.saveTrashRetention")}
             onClick={onSaveTrashRetention}
             className="studio-control-primary focus-ring inline-flex h-9 items-center justify-center gap-1.5 rounded-lg px-4 text-sm font-medium"
           />
-          <IconButton
+          </div>
+          <IconButton showLabel
             icon={Trash2}
-            label={t("settings.openTrash")}
+            label={trashCount === null ? t("settings.openTrash") : t("settings.openTrashCount", { count: trashCount })}
             onClick={onOpenTrash}
             className="studio-control focus-ring h-9 rounded-lg px-3 text-sm"
           />

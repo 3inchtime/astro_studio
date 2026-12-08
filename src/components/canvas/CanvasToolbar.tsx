@@ -303,7 +303,7 @@ export default function CanvasToolbar(props: CanvasToolbarProps) {
                 event.stopPropagation();
                 items[(index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
               }}
-              className="absolute bottom-11 left-1/2 z-40 grid w-max grid-cols-2 gap-1 -translate-x-1/2 rounded-xl border border-border-subtle bg-surface p-1.5 shadow-float"
+              className="absolute bottom-11 left-1/2 z-40 grid w-max grid-cols-1 gap-1 -translate-x-1/2 rounded-xl border border-border-subtle bg-surface p-1.5 shadow-float"
             >
               {([
                 ["canvas.fitFrame", Maximize2, props.onFitFrame],
@@ -315,6 +315,7 @@ export default function CanvasToolbar(props: CanvasToolbarProps) {
                   action && (
                     <IconButton
                       icon={Icon}
+                      showLabel
                       label={t(label)}
                       key={label}
                       role="menuitem"
@@ -323,7 +324,7 @@ export default function CanvasToolbar(props: CanvasToolbarProps) {
                         setPalette(null);
                         opener.current?.focus();
                       }}
-                      className="size-9 hover:bg-subtle"
+                      className="min-h-9 justify-start px-3 hover:bg-subtle"
                     />
                   ),
               )}
@@ -333,7 +334,8 @@ export default function CanvasToolbar(props: CanvasToolbarProps) {
         {button("canvas.tool.zoomIn", props.onZoomIn, Plus)}
         <span className="mx-1 h-4 w-px bg-border-subtle" />
         <IconButton
-          icon={Maximize2}
+          showLabel
+          icon={Scan}
           label={t("canvas.fitFrame")}
           size={15}
           onClick={props.onFitFrame}

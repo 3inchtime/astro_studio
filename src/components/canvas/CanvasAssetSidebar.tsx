@@ -72,6 +72,7 @@ export default function CanvasAssetSidebar({
                   title={document.name}
                   aria-label={document.name}
                   aria-current={selectedDocumentId === document.id ? "true" : undefined}
+                  data-has-preview={Boolean(document.preview_path)}
                   className="canvas-document-thumbnail focus-ring after:absolute after:inset-0 after:rounded-[inherit]"
                 >
                   {document.preview_path
@@ -79,7 +80,7 @@ export default function CanvasAssetSidebar({
                     : <FileImage size={16} strokeWidth={1.5} />}
                 </button>
                 <span className="canvas-document-meta">
-                  <span className="truncate font-medium">{document.name}</span>
+                  <span className="line-clamp-2 break-all font-medium">{document.name}</span>
                   <span className="text-xs tabular-nums text-muted">{document.width} × {document.height}</span>
                 </span>
               </div>

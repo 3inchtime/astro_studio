@@ -4,11 +4,10 @@ import { useCollectionPages } from "../features/collections/useCollectionPages";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { AnimatePresence } from "framer-motion";
-import { ChevronDown, Plus, MessageSquare, MoreHorizontal, Pin, RotateCcw } from "lucide-react";
+import { ChevronDown, ArrowRight, MessageSquare, MoreHorizontal, Pin, RotateCcw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
   archiveProject,
-  deleteGeneration,
   deleteProject,
   getProjects,
   getConversations,
@@ -34,9 +33,11 @@ import ProjectActionsMenu from "../components/projects/ProjectActionsMenu";
 import ProjectContextToggle from "../components/projects/ProjectContextToggle";
 import ProjectNameDialog from "../components/projects/ProjectNameDialog";
 import ConfirmDialog from "../components/common/ConfirmDialog";
+import GenerationDeleteDialog from "../components/gallery/GenerationDeleteDialog";
 import GenerationDetailPanel from "../components/gallery/GenerationDetailPanel";
 import Lightbox from "../components/lightbox/Lightbox";
 import FolderSelector from "../components/favorites/FolderSelector";
+import { useLayoutContext } from "../components/layout/AppLayout";
 import { ROUTES } from "../app/routes/contracts";
 
 export default function ProjectHomePage() {
@@ -45,7 +46,10 @@ export default function ProjectHomePage() {
   const { projectId = "" } = useParams();
   const [project, setProject] = useState<Project | null>(null);
   const [conversations, setConversations] = useState<Conversation[]>([]);
-  const [recentOpen, setRecentOpen] = useState(true);
+  const { contextSidebarCollapsed } = useLayoutContext();
+  const [recentOverride, setRecentOpen] = useState<boolean | null>(null);
+  const recentOpen = recentOverride ?? contextSidebarCollapsed;
+  useEffect(() => setRecentOpen(null), [contextSidebarCollapsed, projectId]);
   const [conversationsLoading, setConversationsLoading] = useState(true);
   const [conversationsError, setConversationsError] = useState(false);
   const conversationRequestId = useRef(0);
@@ -56,7 +60,7 @@ export default function ProjectHomePage() {
     try {
       const items = await getConversations(undefined, projectId, false);
       if (requestId !== conversationRequestId.current) return;
-      setConversations(items.filter((item) => !item.archived_at && !item.deleted_at)
+      setConversations(items.filter((item) => item.project_id === projectId && !item.archived_at && !item.deleted_at)
         .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
         .slice(0, 3));
     } catch {
@@ -66,6 +70,7 @@ export default function ProjectHomePage() {
     }
   }, [projectId]);
   const { results, total, page, pageSize, loading: imagesLoading, loadError: imagesError, loadPage, resetResults } = useCollectionPages();
+  const [deleteImageTarget, setDeleteImageTarget] = useState<string | null>(null);
   const [selectedImage, setSelectedImage] = useState<GenerationResult | null>(
     null,
   );
@@ -152,6 +157,7 @@ export default function ProjectHomePage() {
     setLoading(true);
     setLoadError(false);
     setProject(null);
+    setDeleteImageTarget(null);
     resetResults();
     setConversations([]);
     void loadConversations();
@@ -297,9 +303,7 @@ export default function ProjectHomePage() {
     }
   }
 
-  async function handleDeleteImage(id: string) {
-    const epoch = projectEpoch.current;
-    await deleteGeneration(id);
+  async function reloadAfterImageDeletion(id: string, epoch: number) {
     if (epoch !== projectEpoch.current) return;
     await loadImages(
       activeSearch.current.query,
@@ -367,6 +371,11 @@ export default function ProjectHomePage() {
     );
   }
 
+  const renderedEpoch = projectEpoch.current;
+  const recentTitle = conversations[0]?.title.trim() ?? "";
+  const characters = Array.from(recentTitle);
+  const shortTitle = characters.length > 12 ? characters.slice(0, 12).join("") + "…" : recentTitle;
+  const continueLabel = t("studio.project.continue");
   return (
     <div className="proof-page flex h-full min-w-0 overflow-hidden">
       <div className="project-home flex min-w-0 flex-1 flex-col">
@@ -375,17 +384,16 @@ export default function ProjectHomePage() {
           title={project.name}
           subtitle={<div className="flex flex-wrap items-center gap-x-4 gap-y-1">
             {project.pinned_at && <span className="inline-flex items-center gap-1 text-primary"><Pin size={13} />{t("projects.pinned")}</span>}
-            <span>{t("projects.imageCountValue", { count: project.image_count })}</span>
             <span>{t("studio.project.sessions", { defaultValue: "{{count}} conversations", count: project.conversation_count })}</span>
           </div>}
           actions={<>
             <IconButton showLabel
-              onClick={() => navigate(ROUTES.projectChat(project.id))}
+              onClick={() => navigate(ROUTES.projectChat(project.id, conversations[0]?.id))}
               className="studio-control-primary focus-ring flex h-9 items-center gap-2 rounded-lg px-4 text-sm font-medium"
-              icon={Plus}
-              label={t("studio.project.continue", {
-                defaultValue: "Continue creating",
-              })}
+              icon={ArrowRight}
+              label={[continueLabel, shortTitle].filter(Boolean).join(" · ")}
+              title={[continueLabel, recentTitle].filter(Boolean).join(" · ")}
+              data-control-hint={recentTitle || undefined}
             />
             <div ref={actionsContainerRef} className="relative">
               <button
@@ -441,7 +449,7 @@ export default function ProjectHomePage() {
           <section aria-label={t("studio.project.recentConversations", { defaultValue: "Recent conversations" })} className="project-recent">
             <h2 className="text-sm font-semibold text-foreground">
               <button className="project-recent-toggle focus-ring" type="button" aria-expanded={recentOpen}
-                aria-controls="project-recent-items" onClick={() => setRecentOpen(open => !open)}>
+                aria-controls="project-recent-items" onClick={() => setRecentOpen(!recentOpen)}>
                 <MessageSquare size={16} aria-hidden />
                 {t("studio.project.recentConversations", { defaultValue: "Recent conversations" })}
                 <ChevronDown size={15} aria-hidden />
@@ -510,7 +518,7 @@ export default function ProjectHomePage() {
             result={selectedImage}
             title={t("projects.imagesTitle")}
             onClose={() => setSelectedImage(null)}
-            onDelete={(id) => void handleDeleteImage(id)}
+            onDelete={setDeleteImageTarget}
             onEditImage={handleEditImage}
             onPreview={(imageIndex, source) =>
               openResultLightbox(selectedImage, imageIndex, source)
@@ -529,11 +537,13 @@ export default function ProjectHomePage() {
             initialIndex={lightbox.index}
             onClose={closeLightbox}
             onEditImage={handleEditLightboxImage}
-            onDelete={(id) => void handleDeleteImage(id)}
+            onDelete={setDeleteImageTarget}
           />
         )}
       </AnimatePresence>
 
+      {deleteImageTarget && <GenerationDeleteDialog generationId={deleteImageTarget} onClose={() => setDeleteImageTarget(null)}
+        onDeleted={id => void reloadAfterImageDeletion(id, renderedEpoch)} />}
       {/* Folder Selector */}
       {folderSelectorImageId && (
         <FolderSelector

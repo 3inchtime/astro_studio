@@ -92,6 +92,7 @@ interface Engine {
 }
 export interface SceneApi {
   fitModel: () => void;
+  matchesCamera: (saved: CameraRecipe) => boolean;
   setView: (view: ScenePreset) => void;
   captureReview: () => string;
   captureInspectionView: (view: ReferenceView) => string;
@@ -545,6 +546,15 @@ export const SceneView = forwardRef<SceneApi, Props>(
     useImperativeHandle(
       ref,
       () => ({
+        matchesCamera(saved) {
+          const e = engine.current;
+          if (!e) return true;
+          const tolerance = 1e-7 * Math.max(1, e.camera.position.distanceTo(e.controls.target));
+          const near = (vector: Vector3, tuple: Vec3) => vector.distanceTo(new Vector3(...tuple)) <= tolerance;
+          return near(e.camera.position, saved.position) && near(e.controls.target, saved.cameraTarget) &&
+            (e.camera instanceof PerspectiveCamera ||
+              Math.abs((e.camera.top - e.camera.bottom) / e.camera.zoom - saved.orthoHeight) <= tolerance);
+        },
         fitModel() {
           frameModel();
         },

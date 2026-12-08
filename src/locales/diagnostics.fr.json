@@ -10,7 +10,7 @@
   "completed": "Image de test enregistrée dans une conversation distincte.",
   "unknownOutcome": "Aucune image complète reçue. Le résultat peut être inconnu et des frais peuvent s’appliquer. Vérifiez la conversation et la consommation du fournisseur avant de réessayer. Aucune nouvelle tentative automatique.",
   "openConversation": "Ouvrir la conversation de test",
-  "confirmTitle": "Générer une image de test ?",
+  "confirmTitle": "Envoyer une image de test potentiellement payante ?",
   "cost": "Une requête réelle sera envoyée et peut être facturée. Le fournisseur fixe le prix. Le résultat est enregistré dans une conversation distincte.",
   "provider": "Fournisseur / modèle",
   "parameters": "Paramètres du test",

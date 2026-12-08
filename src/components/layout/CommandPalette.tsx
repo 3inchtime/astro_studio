@@ -43,10 +43,14 @@ export default function CommandPalette({ commands, onClose }: { commands: Studio
         <button type="button" className="studio-icon-button focus-ring" aria-label={t("update.close")} onClick={onClose}><X size={16} /></button>
       </div>
       <div id="studio-command-results" className="orbit-command-list" role="listbox" aria-label={t("interface.commands")}>
-        {matches.map((cmd, i) => <button role="option" aria-selected={i === index} type="button" tabIndex={-1}
+        {(["navigation","actions"] as const).map(group => {
+          const items = matches.filter(cmd => (cmd.id === "theme" ? "actions" : "navigation") === group);
+          if (!items.length) return null;
+          const label = t("generationDesign." + group);
+          return <div key={group} role="group" aria-label={label}><p className="px-3 pt-2 text-xs text-muted">{label}</p>{items.map(cmd => <button role="option" aria-selected={cmd === active} type="button" tabIndex={-1}
           key={cmd.id} id={"command-" + cmd.id} onMouseDown={e => e.preventDefault()} onClick={() => execute(cmd)}>
           <cmd.icon size={18} aria-hidden="true" /><span>{cmd.label}</span><ArrowUpRight size={15} aria-hidden="true" />
-        </button>)}
+        </button>)}</div>; })}
       </div>
       {!matches.length && <p role="status">{t("interface.noCommands")}</p>}
     </div>

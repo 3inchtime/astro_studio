@@ -326,6 +326,15 @@ function createDeferred<T>() {
   return { promise, resolve, reject };
 }
 
+function chooseParameter(label: string, value: string) {
+  const trigger = screen.getByRole("button", { name: label, hidden: true });
+  fireEvent.mouseDown(trigger);
+  fireEvent.click(trigger);
+  const option = screen.getAllByRole("option").find(element => element.getAttribute("value") === value);
+  if (!option) throw new Error(`Missing ${label} option ${value}`);
+  fireEvent.click(option);
+}
+
 describe("GeneratePage", () => {
   it("keeps the current draft when cancelling an interrupted retry and hides the design mode entry", async () => {
     const view = render(<GeneratePage />, { wrapper: TestWrapper });
@@ -931,9 +940,9 @@ describe("GeneratePage", () => {
       expect(getConversationGenerations).toHaveBeenCalledWith("conversation-1");
     });
 
-    fireEvent.change(screen.getByLabelText("Size"), {
-      target: { value: "1536x1024" },
-    });
+    fireEvent.click(screen.getByRole("button", {name:"Size"}));
+    fireEvent.change(screen.getByRole("textbox",{name:"sidebar.search"}),{target:{value:"1536"}});
+    fireEvent.click(screen.getByRole("option",{name:"1536x1024"}));
     fireEvent.change(
       screen.getByPlaceholderText("Describe the image you want to generate..."),
       { target: { value: "A quiet moonlit observatory" } },
@@ -1141,12 +1150,8 @@ describe("GeneratePage", () => {
       screen.getByPlaceholderText("Describe the image you want to generate..."),
       { target: { value: "A luminous glass observatory" } },
     );
-    fireEvent.change(screen.getByLabelText("Background"), {
-      target: { value: "transparent" },
-    });
-    fireEvent.change(screen.getByLabelText("Format"), {
-      target: { value: "webp" },
-    });
+    chooseParameter("Background", "transparent");
+    chooseParameter("Format", "webp");
     expect(screen.queryByLabelText("Moderation")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Compression")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Generate" }));
@@ -1385,15 +1390,9 @@ describe("GeneratePage", () => {
     });
 
     expect(screen.getByLabelText("Size")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Quality"), {
-      target: { value: "high" },
-    });
-    fireEvent.change(screen.getByLabelText("Background"), {
-      target: { value: "transparent" },
-    });
-    fireEvent.change(screen.getByLabelText("Format"), {
-      target: { value: "webp" },
-    });
+    chooseParameter("Quality", "high");
+    chooseParameter("Background", "transparent");
+    chooseParameter("Format", "webp");
     expect(screen.queryByLabelText("Moderation")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Upload Source" }));
 
@@ -1472,12 +1471,8 @@ describe("GeneratePage", () => {
     await waitFor(() => {
       expect(screen.getByText("Editing 1 source image")).toBeInTheDocument();
     });
-    fireEvent.change(screen.getByLabelText("Quality"), {
-      target: { value: "high" },
-    });
-    fireEvent.change(screen.getByLabelText("Background"), {
-      target: { value: "transparent" },
-    });
+    chooseParameter("Quality", "high");
+    chooseParameter("Background", "transparent");
     fireEvent.change(
       screen.getByPlaceholderText(
         "Describe how you want to edit these source images...",
@@ -1622,17 +1617,13 @@ describe("GeneratePage", () => {
       expect(getConversationGenerations).toHaveBeenCalledWith("conversation-1");
     });
 
-    fireEvent.change(screen.getByLabelText("Background"), {
-      target: { value: "transparent" },
-    });
+    chooseParameter("Background", "transparent");
+    fireEvent.click(screen.getByRole("button",{name:"Format",hidden:true}));
     expect(screen.getByRole("option", { name: "JPEG" })).toBeDisabled();
 
-    fireEvent.change(screen.getByLabelText("Background"), {
-      target: { value: "auto" },
-    });
-    fireEvent.change(screen.getByLabelText("Format"), {
-      target: { value: "jpeg" },
-    });
+    chooseParameter("Background", "auto");
+    chooseParameter("Format", "jpeg");
+    fireEvent.click(screen.getByRole("button",{name:"Background",hidden:true}));
     expect(screen.getByRole("option", { name: "Transparent" })).toBeDisabled();
   });
 
@@ -1793,9 +1784,7 @@ describe("GeneratePage", () => {
       expect(getConversationGenerations).toHaveBeenCalledWith("conversation-1"),
     );
     await chooseModel("gpt-image-2.5-flare");
-    fireEvent.change(screen.getByLabelText("Quality"), {
-      target: { value: "max" },
-    });
+    chooseParameter("Quality", "max");
     fireEvent.change(
       screen.getByPlaceholderText("Describe the image you want to generate..."),
       { target: { value: "A lighthouse" } },
@@ -1811,12 +1800,8 @@ describe("GeneratePage", () => {
     );
     await chooseModel("gemini-nano-banana-2.1");
     expect(screen.queryByLabelText("Quality")).toBeNull();
-    fireEvent.change(screen.getByLabelText("Resolution"), {
-      target: { value: "2K" },
-    });
-    fireEvent.change(screen.getByLabelText("Aspect ratio"), {
-      target: { value: "16:9" },
-    });
+    chooseParameter("Resolution", "2K");
+    chooseParameter("Aspect ratio", "16:9");
     fireEvent.change(
       screen.getByPlaceholderText("Describe the image you want to generate..."),
       { target: { value: "An ocean" } },
@@ -1837,9 +1822,7 @@ describe("GeneratePage", () => {
     await waitFor(() => expect(getImageModel).toHaveBeenCalled());
     await chooseModel("gpt-image-2.6-flare");
     fireEvent.click(screen.getByLabelText("generate.advanced.stream"));
-    fireEvent.change(screen.getByLabelText("Format"), {
-      target: { value: "gif" },
-    });
+    chooseParameter("Format", "gif");
     fireEvent.change(screen.getByLabelText("generate.advanced.complexity"), {
       target: { value: "low" },
     });
@@ -1849,9 +1832,7 @@ describe("GeneratePage", () => {
     fireEvent.change(screen.getByLabelText("generate.advanced.frameDuration"), {
       target: { value: "100" },
     });
-    fireEvent.change(screen.getByLabelText("Count"), {
-      target: { value: "10" },
-    });
+    chooseParameter("Count", "10");
     fireEvent.change(
       screen.getByPlaceholderText("Describe the image you want to generate..."),
       { target: { value: "A looping sunrise" } },
@@ -1880,13 +1861,9 @@ describe("GeneratePage", () => {
     render(<GeneratePage />, { wrapper: TestWrapper });
     await waitFor(() => expect(getImageModel).toHaveBeenCalled());
     await chooseModel("gpt-image-2.6-sunburst");
-    fireEvent.change(screen.getByLabelText("Count"), {
-      target: { value: "4" },
-    });
-    fireEvent.change(screen.getByLabelText("Format"), {
-      target: { value: "svg" },
-    });
-    expect(screen.getByLabelText("Count")).toHaveValue("1");
+    chooseParameter("Count", "4");
+    chooseParameter("Format", "svg");
+    expect(screen.getByRole("button",{name:"Count"})).toHaveTextContent("1");
     fireEvent.change(
       screen.getByPlaceholderText("Describe the image you want to generate..."),
       { target: { value: "A vector logo" } },

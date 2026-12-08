@@ -113,6 +113,7 @@ fn generation_filters_to_sql(
 
 pub(crate) fn row_to_image(row: &rusqlite::Row) -> rusqlite::Result<GeneratedImage> {
     Ok(GeneratedImage {
+        variant_number: None,
         id: row.get("id")?,
         generation_id: row.get("generation_id")?,
         file_path: row.get("file_path")?,
@@ -153,11 +154,18 @@ fn images_for_generations(
         return Ok(image_map);
     }
 
-    let placeholders: Vec<&str> = gen_ids.iter().map(|_| "?").collect();
+    let placeholders = (1..=gen_ids.len())
+        .map(|index| format!("?{index}"))
+        .collect::<Vec<_>>()
+        .join(",");
     let sql = format!(
-        "SELECT id, generation_id, file_path, thumbnail_path, width, height, file_size \
-         FROM images WHERE generation_id IN ({}) ORDER BY created_at ASC",
-        placeholders.join(",")
+        "WITH ranked AS (
+           SELECT i.id, i.generation_id, ROW_NUMBER() OVER (PARTITION BY g.prompt ORDER BY i.rowid) AS variant_number
+           FROM images i JOIN generations g ON g.id=i.generation_id
+           WHERE g.prompt IN (SELECT prompt FROM generations WHERE id IN ({placeholders}))
+         )
+         SELECT i.*, r.variant_number FROM ranked r JOIN images i ON i.id=r.id
+         WHERE r.generation_id IN ({placeholders}) ORDER BY i.created_at ASC, i.rowid ASC"
     );
     let params: Vec<&dyn rusqlite::types::ToSql> = gen_ids
         .iter()
@@ -165,7 +173,11 @@ fn images_for_generations(
         .collect();
     let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
     let images = stmt
-        .query_map(params.as_slice(), row_to_image)
+        .query_map(params.as_slice(), |row| {
+            let mut image = row_to_image(row)?;
+            image.variant_number = Some(row.get("variant_number")?);
+            Ok(image)
+        })
         .map_err(|e| e.to_string())?
         .filter_map(|r| r.ok());
 
@@ -347,6 +359,61 @@ pub(crate) fn get_favorite_images(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn variant_numbers_survive_query_order_and_filter_changes() {
+        let db = crate::db::Database::open(std::path::Path::new(":memory:")).unwrap();
+        db.run_migrations().unwrap();
+        let conn = db.conn.lock().unwrap();
+        conn.execute_batch("INSERT INTO generations(id,prompt,engine) VALUES('first','Night sky','engine-a'),('other','Still life','engine-a'),('last','Night sky','engine-b');
+           INSERT INTO images(id,generation_id,file_path,thumbnail_path) VALUES('img1','first','1','1'),('img2','other','2','2'),('img3','last','3','3'),('img4','last','4','4');").unwrap();
+        let all = search_generations(&conn, None, None, None, None, None).unwrap();
+        let mut reverse = all
+            .generations
+            .into_iter()
+            .map(|row| row.generation)
+            .collect::<Vec<_>>();
+        reverse.reverse();
+        let reordered = generation_results_with_images(&conn, reverse).unwrap();
+        let numbers = |row: &GenerationResult| {
+            row.images
+                .iter()
+                .map(|image| image.variant_number.unwrap())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            numbers(
+                reordered
+                    .iter()
+                    .find(|r| r.generation.id == "other")
+                    .unwrap()
+            ),
+            vec![1]
+        );
+        assert_eq!(
+            numbers(
+                reordered
+                    .iter()
+                    .find(|r| r.generation.id == "last")
+                    .unwrap()
+            ),
+            vec![2, 3]
+        );
+        let filtered = search_generations(
+            &conn,
+            Some("Night".into()),
+            None,
+            None,
+            Some(GenerationSearchFilters {
+                model: Some("engine-b".into()),
+                ..Default::default()
+            }),
+            None,
+        )
+        .unwrap();
+        assert_eq!(filtered.generations.len(), 1);
+        assert_eq!(numbers(&filtered.generations[0]), vec![2, 3]);
+    }
 
     #[test]
     fn generation_filters_to_sql_adds_project_scope_clause() {

@@ -83,6 +83,8 @@ export default function CanvasGenerationPanel({
                       : (frame?.aspect ?? "1:1")
                   }
                   onChange={(e) => onFrameAspectChange(e.target.value)}
+                  className="studio-input w-full rounded-lg p-2"
+                  style={{ minHeight: '32px' }}
                 >
                   {[
                     "1:1",
@@ -131,6 +133,7 @@ export default function CanvasGenerationPanel({
                 {t("generate.formatLabel")}
                 <select
                   className="studio-input mt-1 w-full rounded-lg p-2"
+                  style={{ minHeight: '32px' }}
                   value={parameters.outputFormat ?? "png"}
                   onChange={(e) =>
                     onParametersChange({
@@ -240,7 +243,8 @@ export default function CanvasGenerationPanel({
         <button
           type="button"
           onClick={onGenerate}
-          disabled={disabled}
+          disabled={disabled || !prompt.trim()}
+          aria-describedby={!prompt.trim() ? "canvas-prompt-required" : undefined}
           aria-busy={isGenerating}
           className="studio-control-primary focus-ring inline-flex items-center justify-center gap-2 h-9 rounded-lg px-4 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50" title={t(isGenerating ? "canvas.generating" : "canvas.generate")} aria-label={t(isGenerating ? "canvas.generating" : "canvas.generate")}
         >{isGenerating ? (
@@ -252,7 +256,10 @@ export default function CanvasGenerationPanel({
             />
           ) : (
             <Sparkles size={15} strokeWidth={1.8} />
-          )}</button>
+          )}
+          {t(isGenerating ? "canvas.generating" : "canvas.generate")}
+        </button>
+        {!prompt.trim() && <p id="canvas-prompt-required" className="text-xs text-muted">{t("canvas.promptRequired")}</p>}
         {isGenerating && <span className="sr-only" role="status" aria-label={t("canvas.generating")}>{t("canvas.generating")}</span>}
 
         {error ? (

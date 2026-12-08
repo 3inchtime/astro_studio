@@ -1,4 +1,4 @@
-import { Check, FileImage, GripVertical, Info, RotateCcw } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, FileImage, GripVertical, Info, RotateCcw } from "lucide-react";
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useInterfacePreferences } from "../../hooks/useInterfacePreferences";
@@ -10,7 +10,7 @@ import { useTranslation } from "react-i18next";
 import { toAssetUrl } from "../../lib/api";
 import type { GalleryViewMode } from "../../lib/galleryViewMode";
 import { capturePreviewSource, type PreviewSource } from "../../lib/store";
-import { cn, formatLocalDateTime } from "../../lib/utils";
+import { cn, formatLocalDateTime, parseTimestamp } from "../../lib/utils";
 import type { GenerationResult } from "../../types";
 import FavoriteButton from "../favorites/FavoriteButton";
 
@@ -21,8 +21,10 @@ interface GenerationGridProps {
   onMove?: (id: string, target: string) => void;
   onMarquee?: (ids: Set<string>) => void;
   filmstripEnd?: React.ReactNode;
+  folderLinks?: (row: GenerationResult) => React.ReactNode;
   onRestore?: (id: string) => void;
   restoreBusy?: boolean;
+  retentionDays?: number;
   inspectedId?: string;
   showTrashedRecords?: boolean;
   selectedIds?: Set<string>;
@@ -41,9 +43,10 @@ interface GenerationGridProps {
 
 export default function GenerationGrid({
   results,
-  stacks, onMove, onExpand, onMarquee, filmstripEnd,
+  stacks, onMove, onExpand, onMarquee, filmstripEnd, folderLinks,
   onRestore,
   restoreBusy,
+  retentionDays,
   inspectedId,
   showTrashedRecords = false,
   selectedIds,
@@ -133,7 +136,7 @@ export default function GenerationGrid({
   const selectionControl = (result: GenerationResult, overlay = false) => onToggleSelection && (
     <label className={cn(
       "relative flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center transition-opacity",
-      overlay && "absolute bottom-2 left-2",
+      overlay && "absolute top-1 left-1 z-10",
       !selectionMode && !selectedIds?.has(result.generation.id) && "opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100",
     )}>
       <input type="checkbox" checked={selectedIds?.has(result.generation.id) ?? false}
@@ -146,12 +149,24 @@ export default function GenerationGrid({
     </label>
   );
 
-  const restoreControl = (result: GenerationResult) => onRestore && (
-    <button type="button" disabled={restoreBusy} onClick={() => onRestore(result.generation.id)}
-      className="proof-restore focus-ring" title={t("trash.restore")} aria-label={`${t("trash.restore")} · ${result.generation.prompt}`}>
-      <RotateCcw size={18} aria-hidden="true" />
-    </button>
-  );
+  function restoreControl(result: GenerationResult) {
+    if (!onRestore) return null;
+    const label = t(result.images.length ? "trash.restore" : "library.restoreRecord");
+    return <button type="button" disabled={restoreBusy} onClick={() => onRestore(result.generation.id)}
+      className="proof-restore focus-ring" title={label} aria-label={`${label} · ${result.generation.prompt}`}>
+      <RotateCcw size={16} aria-hidden />{label}
+    </button>;
+  }
+
+  function cleanupDate(deleted: string | null) {
+    if (!deleted || !retentionDays) return <span aria-hidden />;
+    const cleanup = parseTimestamp(deleted).getTime() + retentionDays * 86400000;
+    if (!Number.isFinite(cleanup)) return <span aria-hidden />;
+    const days = Math.max(0, Math.ceil((cleanup - Date.now()) / 86400000));
+    return <span className="proof-cleanup text-xs text-muted">{t("library.cleanup", { date: new Date(cleanup).toLocaleDateString() })}
+      {days <= 7 && <strong className="block">{t("library.daysLeft", { count: days })}</strong>}
+    </span>;
+  }
 
   if (viewMode === "list") {
     return (
@@ -163,16 +178,21 @@ export default function GenerationGrid({
           const img = result.images[0];
           if (!img && showTrashedRecords) {
             return (
-              <article key={result.generation.id} className="proof-list-row proof-file-row" data-inspected={inspectedId === result.generation.id || undefined}>
-                <div className="proof-file-content relative">
-                  <FileImage size={24} aria-hidden="true" />
-                  <span>
-                    <strong>{result.generation.prompt}</strong>
-                    <span className="proof-record-meta">{result.generation.engine}</span>
-                  </span>
+              <article key={result.generation.id} className="proof-list-row trash-list-row grid gap-3 p-2.5" data-inspected={inspectedId === result.generation.id || undefined}>
+                <div className="proof-file-placeholder"><FileImage size={24} aria-hidden /></div>
+                <div className="min-w-0">
+                  <strong className="text-sm">{result.generation.prompt}</strong>
+                  <div className="proof-record-meta">
+                    <span>{result.generation.engine}</span><span>{t("library.recordOnly")}</span>
+                    {result.generation.deleted_at && <span>{t("trash.deletedAt")} {formatLocalDateTime(result.generation.deleted_at)}</span>}
+                  </div>
+                </div>
+                {cleanupDate(result.generation.deleted_at)}
+                <div className={onRestore ? "trash-row-actions" : "flex shrink-0 items-start gap-1"}>
+                  {restoreControl(result)}
                   <button
                     type="button"
-                    className="focus-ring grid h-9 w-9 place-items-center rounded-md after:absolute after:inset-0"
+                    className="focus-ring grid h-9 w-9 place-items-center rounded-md"
                     aria-label={`${t("gallery.detail")} ${result.generation.prompt}`}
                     title={t("gallery.detail")}
                     onClick={() => onSelect(result)}
@@ -180,7 +200,6 @@ export default function GenerationGrid({
                     <Info size={16} aria-hidden="true" />
                   </button>
                 </div>
-                {restoreControl(result)}
               </article>
             );
           }
@@ -193,6 +212,7 @@ export default function GenerationGrid({
               data-drop-target={dropTarget === result.generation.id || undefined}
               data-inspected={inspectedId === result.generation.id || undefined}
               className={cn(
+                showTrashedRecords && "trash-list-row",
                 selectedIds?.has(result.generation.id) && "ring-2 ring-accent",
                 "proof-list-row group grid grid-cols-[104px_minmax(0,1fr)_auto] gap-3 rounded-[8px] p-2.5 hover:studio-card-hover",
               )}
@@ -208,41 +228,42 @@ export default function GenerationGrid({
                     data-preview-image-id={img.id}
                     src={toAssetUrl(img.thumbnail_path || img.file_path)}
                     alt={result.generation.prompt}
-                    className="h-full w-full object-cover"
+                    className="h-full w-full object-contain"
                     draggable={false}
                     decoding="async"
                     loading="lazy"
                   />
                 </button>
+                {selectionControl(result, true)}
                 {result.images.length > 1 && (
-                  <div className="pointer-events-none absolute left-2 top-2 rounded-[6px] bg-black/60 px-1.5 py-0.5 text-xs font-medium text-white backdrop-blur-sm">
+                  <div className="pointer-events-none absolute right-2 bottom-2 rounded-[6px] bg-black/60 px-1.5 py-0.5 text-xs font-medium text-white backdrop-blur-sm">
                     {result.images.length}
                   </div>
                 )}
               </div>
 
-              <label
+              <div className="min-w-0"><label
                 htmlFor={`${gridId}-detail-${result.generation.id}`}
-                className="min-w-0 rounded-[8px] py-1 text-left"
+                className="block min-w-0 rounded-[8px] py-1 text-left"
               >
                 <span className="line-clamp-2 text-sm font-medium leading-snug text-foreground transition-colors group-hover:text-foreground">
                   {result.generation.prompt}
                 </span>
-                <span className="proof-record-meta">
+                <span className={cn("proof-record-meta", !showTrashedRecords && "proof-record-columns")}>
                   <span>{result.generation.engine}</span>
-                  <span>{result.generation.size}</span>
-                  <span>
-                    {showTrashedRecords && result.generation.deleted_at
-                      ? `${t("trash.deletedAt")} ${formatLocalDateTime(result.generation.deleted_at)}`
-                      : formatLocalDateTime(result.generation.created_at)}
-                  </span>
+                  <span>{img.width > 0 && img.height > 0 ? `${img.width} × ${img.height} px` : "—"}</span>
+                  <span>{img.variant_number ? t("library.variant", { id: img.variant_number }) : ""}</span>
+                  {showTrashedRecords && result.generation.deleted_at
+                    ? <span>{t("trash.deletedAt")} {formatLocalDateTime(result.generation.deleted_at)}</span>
+                    : <span>{formatLocalDateTime(result.generation.created_at)}</span>}
                 </span>
-              </label>
+              </label>{folderLinks?.(result)}</div>
+              {showTrashedRecords && cleanupDate(result.generation.deleted_at)}
 
-              <div className="flex shrink-0 items-start gap-1">
+              <div className={onRestore ? "trash-row-actions" : "flex shrink-0 items-start gap-1"}>
                 {restoreControl(result)}
                 {moveHandle(result.generation.id)}
-                {selectionControl(result)}
+
                 {favoriteMode !== "hidden" && (
                   <div
                     onClick={(e) => e.stopPropagation()}
@@ -283,19 +304,32 @@ export default function GenerationGrid({
     const stack = stackCard(id);
     if (stack) return stack;
     if (!result.images[0]) return null;
-    return <GalleryProofCard key={id} row={result} detailId={`${gridId}-detail-${id}`}
+    return <GalleryProofCard key={id} row={result} folderLinks={folderLinks?.(result)} detailId={`${gridId}-detail-${id}`}
       inspected={inspectedId === id} selected={selectedIds?.has(id) ?? false} selecting={selectionMode}
       hoveredPreview={hoverPreview} onInspect={() => onSelect(result)} imageAction={imageAction(result)}
       selectionControl={selectionControl(result, true)} moveHandle={moveHandle(id)} favoriteMode={favoriteMode}
       onManageFolders={onManageFolders} dropTarget={dropTarget === id} />;
   }
 
-  if (filmstrip) return (
+  function scrollRecord(step: -1 | 1) {
+    const grid = gridRef.current;
+    if (!grid) return;
+    const start = grid.getBoundingClientRect().left;
+    const cards = Array.from(grid.querySelectorAll<HTMLElement>(":scope > article"));
+    const next = step > 0 ? cards.find(card => card.getBoundingClientRect().left > start + 6)
+      : cards.reverse().find(card => card.getBoundingClientRect().left < start - 6);
+    if (next) grid.scrollBy({ left: next.getBoundingClientRect().left - start - grid.clientLeft, behavior: "instant" });
+  }
+  if (filmstrip) return (<>
+    {results.length > 1 && <div className="mb-1 flex justify-end gap-1">
+      <button type="button" className="studio-icon-button focus-ring" aria-label={t("studio.previousImage")} onClick={() => scrollRecord(-1)}><ChevronLeft size={18} /></button>
+      <button type="button" className="studio-icon-button focus-ring" aria-label={t("studio.nextImage")} onClick={() => scrollRecord(1)}><ChevronRight size={18} /></button>
+    </div>}
     <div ref={gridRef} {...handlers} className="proof-filmstrip">
       {results.map(renderCard)}
       {filmstripEnd}
       {selectionRect}
-    </div>
+    </div></>
   );
   return (
     <div ref={gridRef} {...handlers} className="grid items-start gap-4" style={{ gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))` }}>

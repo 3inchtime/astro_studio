@@ -161,23 +161,23 @@ export function ProviderDiagnostics({
         <p className="mt-1 text-xs leading-relaxed text-muted">
           {text(
             "intro",
-            "A read-only check verifies the saved endpoint. Image generation is a separate, optional test.",
+            "A read-only check verifies the saved endpoint. Sending a test image request may incur a charge.",
           )}
         </p>
       </div>
       <div className="flex flex-wrap gap-2">
-        <IconButton
+        <IconButton showLabel
           icon={busy === "diagnose" ? Loader2 : Activity}
           label={
-            busy === "diagnose" ? text("checking", "Checking…") : text("diagnose", "Diagnose connection")
+            busy === "diagnose" ? text("checking", "Checking…") : text("diagnose", "Check connection")
           }
           className={buttonClass}
           disabled={dirty || !!busy}
           onClick={() => void run("diagnose")}
         />
-        <IconButton
+        <IconButton showLabel
           icon={busy === "plan" ? Loader2 : ImagePlus}
-          label={busy === "plan" ? text("preparing", "Preparing…") : text("smoke", "Test one image…")}
+          label={busy === "plan" ? text("preparing", "Preparing…") : text("smoke", "Send test image request")}
           className={buttonClass}
           disabled={dirty || !!busy}
           onClick={() => void run("plan")}
@@ -254,8 +254,10 @@ export function ProviderDiagnostics({
               id={titleId}
               className="text-base font-semibold text-foreground"
             >
-              {text("confirmTitle", "Generate one connection-test image?")}
+              {text("confirmTitle", "Send one potentially paid test image?")}
             </h2>
+            <p className="mt-2 break-words text-sm font-medium text-foreground">{plan.provider_name} · {plan.model}</p>
+            <p className="break-all text-xs text-muted">{plan.endpoint_host}</p>
             <p className="mt-3 text-sm leading-relaxed text-muted">
               {text(
                 "cost",
@@ -263,16 +265,6 @@ export function ProviderDiagnostics({
               )}
             </p>
             <dl className="mt-4 space-y-2 break-words text-sm text-foreground">
-              <div>
-                <dt className="text-xs text-muted">
-                  {text("provider", "Provider / model")}
-                </dt>
-                <dd>
-                  {plan.provider_name} · {plan.endpoint_host}
-                  <br />
-                  {plan.model}
-                </dd>
-              </div>
               <div>
                 <dt className="text-xs text-muted">
                   {text("parameters", "Exact test parameters")}
@@ -304,14 +296,14 @@ export function ProviderDiagnostics({
               )}
             </p>
             <div className="mt-5 flex flex-wrap justify-end gap-2">
-              <IconButton
+              <IconButton showLabel
                 icon={X}
                 label={text("cancel", "Cancel")}
                 className={buttonClass}
                 disabled={busy === "generate"}
                 onClick={closePlan}
               />
-              <IconButton
+              <IconButton showLabel
                 icon={busy === "generate" ? Loader2 : ImagePlay}
                 label={
                   busy === "generate"

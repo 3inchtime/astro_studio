@@ -100,6 +100,13 @@ describe("canvas frame helpers", () => {
     });
   });
 
+  it("fits large artwork into the space left by open docks", () => {
+    const rect = { x: 0, y: 0, width: 2048, height: 4096 };
+    const viewport = fitViewportToCanvasRect(rect, { width: 320, height: 480 }, 32);
+    expect(rect.height * viewport.scale).toBeLessThanOrEqual(416);
+    expect(rect.width * viewport.scale).toBeLessThanOrEqual(256);
+  });
+
   it("keeps fit camera scale within zoom limits", () => {
     expect(
       fitViewportToCanvasRect(

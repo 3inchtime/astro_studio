@@ -21,6 +21,7 @@ import "./nodes.css";
 
 type Props = {
   viewportRef?: RefObject<Viewport | null>;
+  missingPrompts?: ReadonlySet<string>;
   inputErrors?: ReadonlyMap<string, string>;
   graph: WorkflowGraph;
   onChange: (graph: WorkflowGraph) => boolean | void;
@@ -40,7 +41,7 @@ const edgeId = (edge: Pick<Edge, "source" | "target">) => JSON.stringify([edge.s
 // The first native receipt can remount the canvas in the newly assigned conversation.
 let openComparison: string | null = null;
 
-function Canvas({ viewportRef, inputErrors, graph, onChange, onRun, onPick, onEditFrame, onDetach, onCompareRun, onCompareRetry, busyIds }: Props) {
+function Canvas({ missingPrompts, viewportRef, inputErrors, graph, onChange, onRun, onPick, onEditFrame, onDetach, onCompareRun, onCompareRetry, busyIds }: Props) {
   const { t } = useTranslation();
   const { screenToFlowPosition, getZoom, setCenter, fitView } = useReactFlow();
   const [initialViewport] = useState(() => viewportRef?.current ?? undefined);
@@ -247,9 +248,23 @@ function Canvas({ viewportRef, inputErrors, graph, onChange, onRun, onPick, onEd
     nodeToFocus.current = node.id;
     setLayout(previous => ({
       ...Object.fromEntries(Object.entries(previous).map(([key, value]) => [key, { ...value, selected: false }])),
-      [node.id]: { selected: true },
+      [node.id]: { ...previous[node.id], selected: true },
     }));
     setSelectedEdge(null);
+  }
+
+  function focusPrompt(generator: WorkflowNode) {
+    const graph = current.current;
+    let target = generator.kind !== "generate" ? generator : graph.edges
+      .filter(edge => edge.target === generator.id)
+      .map(edge => graph.nodes.find(node => node.id === edge.source))
+      .find(node => node?.kind === "text");
+    if (!target) {
+      target = makeNode("text", generator.x - 345, generator.y);
+      if (!commit(connectNodes({ ...graph, nodes: [...graph.nodes, target] }, target.id, generator.id))) return;
+    }
+    selectNewNode(target);
+    void setCenter(target.x + 136, target.y + 94, { zoom: 1 });
   }
 
   function add(kind: NodeKind, point?: XYPosition) {
@@ -326,10 +341,11 @@ function Canvas({ viewportRef, inputErrors, graph, onChange, onRun, onPick, onEd
     const options = node.kind === "imageToImage" || imageInputs.length ? editingModels : generationModels;
     return {
       id: node.id, type: "workflow", ...layout[node.id], position: layout[node.id]?.position ?? { x: node.x, y: node.y },
-      ariaLabel: t(`nodes.types.${node.kind}`), dragHandle: ".workflow-card-header", draggable: !busyIds.has(node.id),
+      ariaLabel: t(`nodes.types.${node.kind}`), dragHandle: ".workflow-card-header, .workflow-overview", draggable: !busyIds.has(node.id),
       data: { node, published: publishedSources.has(node.id),
         referenceOrigin: node.kind === "reference" && node.snapshotSourceId
           ? (node.snapshotRequestId ? "generated" : "capture") : undefined,
+        needsPrompt: missingPrompts?.has(node.id), focusPrompt,
         inputsChanged: inputsChanged(node), imageInputs,
         modelAvailable: !node.unavailableModel && options.models.some(option => option.model === node.model),
         removeInput, editFrame: onEditFrame, inputError: inputErrors?.get(node.id), busy: busyIds.has(node.id), removable: !protectedNodes.has(node.id), pending, update, remove,

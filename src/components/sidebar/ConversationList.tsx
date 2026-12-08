@@ -38,6 +38,7 @@ import ConfirmDialog from "../common/ConfirmDialog";
 import { ROUTES } from "../../app/routes/contracts";
 
 interface ConversationListProps {
+  onHeading?: (heading: { id:string; title:string }) => void;
   activeProjectId: string | null;
   activeConversationId: string | null;
   refreshKey: number;
@@ -52,6 +53,7 @@ interface ConversationListProps {
 type ActionMenu = { type: "conversation"; id: string } | null;
 
 export default function ConversationList({
+  onHeading,
   activeProjectId,
   activeConversationId,
   refreshKey,
@@ -93,11 +95,13 @@ export default function ConversationList({
       if (version !== conversationRead.current) return;
       setLoadedProjectId(activeProjectId);
       setConversations(items);
+      const current = items.find(item => item.id === activeConversationId);
+      if (current) onHeading?.({ id:current.id, title:current.title });
       if (!q && !activeConversationId && items.length > 0) {
         onInitialConversation(items[0].id);
       }
     },
-    [activeConversationId, activeProjectId, onInitialConversation],
+    [activeConversationId, activeProjectId, onInitialConversation, onHeading],
   );
 
   const loadAll = useCallback(
@@ -225,14 +229,14 @@ export default function ConversationList({
           type="button"
           onClick={onNewConversation}
           showLabel
-          className="studio-control-primary w-full"
+          className="conversation-create studio-control-primary w-full"
           icon={Plus}
           label={t("sidebar.newConversation")}
         />
-        <div className="relative">
-          <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
-          <input type="search" aria-label={t("sidebar.search")} value={query} onChange={e => setQuery(e.target.value)}
-            placeholder={t("sidebar.search")} className="studio-input focus-ring h-9 w-full rounded-lg pl-8 pr-2 text-xs" />
+        <div className="conversation-search-field">
+          <Search size={14} aria-hidden />
+          <input type="search" aria-label={t(activeProjectId ? "library.searchProjectChats" : "sidebar.search")} value={query} onChange={e => setQuery(e.target.value)}
+            placeholder={t(activeProjectId ? "library.searchProjectChats" : "sidebar.search")} className="focus-ring min-w-0 flex-1 bg-transparent text-xs" />
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-4">
@@ -395,7 +399,7 @@ function ConversationRow({
             </span>
             {conversation.generation_count > 1 && (
               <span className="rounded-[5px] bg-primary/8 px-1.5 text-xs font-medium text-primary">
-                {conversation.generation_count}
+                {t("library.generationCount", { count: conversation.generation_count })}
               </span>
             )}
             {conversation.archived_at && (
@@ -414,7 +418,7 @@ function ConversationRow({
           if (!menuOpen) event.currentTarget.focus();
           onToggleMenu();
         }}
-        className={`absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-[8px] text-muted transition-opacity hover:bg-subtle hover:text-foreground ${
+        className={`conversation-more absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-[8px] text-muted transition-opacity hover:bg-subtle hover:text-foreground ${
           menuOpen
             ? "bg-subtle opacity-100"
             : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100"

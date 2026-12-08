@@ -9,7 +9,7 @@ vi.mock("../../lib/api", () => ({
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
-    t: (key: string) => key,
+    t: (key: string, values?: { id: number }) => values?.id ? key + " " + values.id : key,
   }),
 }));
 
@@ -47,6 +47,7 @@ function buildResult(
     images: [
       {
         id: `image-${id}`,
+        variant_number: 2,
         generation_id: `generation-${id}`,
         file_path: `/tmp/${id}.png`,
         thumbnail_path: `/tmp/${id}-thumb.png`,
@@ -70,6 +71,18 @@ describe("GenerationGrid", () => {
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     rerender(<GenerationGrid results={[result]} onSelect={inspect} viewMode="list" />);
     expect(screen.queryByText(result.generation.prompt)).not.toBeInTheDocument();
+  });
+
+  it("separates record-only restoration and identifies a cleanup within seven days", () => {
+    const row = buildResult("empty", 0, 0);
+    row.generation.deleted_at = new Date(Date.now() - 28 * 86400000).toISOString();
+    const restore = vi.fn();
+    render(<GenerationGrid results={[{ ...row, images: [] }]} onSelect={vi.fn()} onRestore={restore}
+      viewMode="list" showTrashedRecords retentionDays={30} />);
+    expect(screen.getByText("library.recordOnly")).toBeVisible();
+    expect(screen.getByText("library.daysLeft")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: /library.restoreRecord/ }));
+    expect(restore).toHaveBeenCalledWith("generation-empty");
   });
 
   it("flips the image to real parameters and back while keeping the control focused", () => {
@@ -160,7 +173,7 @@ describe("GenerationGrid", () => {
     const select = vi.fn();
     const { container } = render(<GenerationGrid results={[buildResult("hidden", 100, 100), buildResult("visible", 100, 100)]}
       viewMode="filmstrip" selectionMode onMarquee={select} onToggleSelection={vi.fn()} onSelect={vi.fn()} />);
-    const grid = container.firstElementChild as HTMLElement;
+    const grid = container.querySelector<HTMLElement>(".proof-filmstrip")!;
     const rows = grid.querySelectorAll("article");
     vi.spyOn(grid, "getBoundingClientRect").mockReturnValue(new DOMRect(100, 0, 200, 100));
     vi.spyOn(rows[0], "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 90, 100));
@@ -233,14 +246,17 @@ describe("GenerationGrid", () => {
     expect(checkbox.parentElement?.className).not.toContain("bg-black");
     const detail = screen.getByRole("button", { name: "gallery.detail" });
     expect(detail).toHaveClass("h-8", "w-8");
-    expect(detail.parentElement).toHaveClass("group-focus-within:opacity-100", "[@media(hover:none)]:opacity-100");
+    expect(detail.closest(".proof-card-stage")).toBeNull();
+    expect(detail).toBeVisible();
     expect(checkbox.parentElement).toHaveClass("[@media(hover:none)]:opacity-100");
   });
 
   it("keeps folder management visible for pointer users without hover", () => {
     render(<GenerationGrid results={[buildResult("wide", 1536, 1024)]} favoriteMode="manage" onManageFolders={vi.fn()} onSelect={vi.fn()} />);
     const favoriteWrapper = screen.getByTestId("favorite-image-wide").parentElement;
-    expect(favoriteWrapper).toHaveClass("h-8", "w-8", "[@media(hover:none)]:opacity-100");
+    expect(favoriteWrapper).toHaveClass("h-8", "w-8");
+    expect(favoriteWrapper?.closest(".proof-card-stage")).toBeNull();
+    expect(favoriteWrapper).toBeVisible();
     expect(favoriteWrapper?.tagName).toBe("DIV");
   });
 
@@ -261,6 +277,7 @@ describe("GenerationGrid", () => {
     expect(row).toHaveClass("grid", "grid-cols-[104px_minmax(0,1fr)_auto]");
     expect(screen.getByText("Prompt wide")).toBeInTheDocument();
     expect(screen.getByText("gpt-image-2")).toBeInTheDocument();
-    expect(screen.getByText("1536x1024")).toBeInTheDocument();
+    expect(screen.getByText("library.variant 2")).toBeInTheDocument();
+    expect(screen.getByText("1536 × 1024 px")).toBeInTheDocument();
   });
 });

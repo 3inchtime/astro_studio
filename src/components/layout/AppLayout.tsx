@@ -64,6 +64,7 @@ interface LayoutContextType {
   setWorkspaceDrawer?: (drawer: "context" | "parameters" | null) => void;
   activeProjectId: string | null;
   setActiveProjectId: (id: string | null) => void;
+  activeConversationTitle?: string;
   activeConversationId: string | null;
   setActiveConversationId: (id: string | null) => void;
   refreshConversations: () => void;
@@ -375,10 +376,11 @@ export default function AppLayout() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+  const [conversationHeading, setConversationHeading] = useState({ id:"", title:"" });
   const commands: StudioCommand[] = [
     ...[...workspaceNav, { key: "trash", to: ROUTES.trash, labelKey: "trash.title", icon: Trash2 },
       { key: "settings", to: ROUTES.settings, labelKey: "nav.settings", icon: Settings }].map(item => ({
-      id: item.key, icon: item.icon, label: t(item.labelKey), run: () => navigate(item.to),
+      id: item.key, icon: item.icon, label: t(item.key === "generate" ? "generationDesign.openGenerate" : item.labelKey), run: () => navigate(item.to),
     })),
     { id: "theme", label: switchThemeLabel, icon: ThemeIcon, run: () => setTheme(nextTheme) },
   ];
@@ -392,6 +394,7 @@ export default function AppLayout() {
         activeProjectId: workspaceProject,
         setActiveProjectId,
         activeConversationId,
+        activeConversationTitle: conversationHeading.id === activeConversationId ? conversationHeading.title : undefined,
         setActiveConversationId,
         refreshConversations,
         updateSupported,
@@ -456,7 +459,7 @@ export default function AppLayout() {
                 <IconButton icon={PanelLeftClose} label={t("studio.closeSidebar", { defaultValue: "Close sidebar" })} onClick={compact ? () => setSidebarOpen(false) : toggleSidebar} className="studio-control-subtle rounded-lg" />
               </div>
               {isProjectListRoute ? <ProjectsSidebar activeProjectId={activeProjectId} onSelectProject={selectProject} onProjectCreated={selectCreatedProject} /> :
-                <ConversationList activeProjectId={sidebarConversationProjectId} activeConversationId={activeConversationId} refreshKey={conversationRefreshKey}
+                <ConversationList onHeading={setConversationHeading} activeProjectId={sidebarConversationProjectId} activeConversationId={activeConversationId} refreshKey={conversationRefreshKey}
                   onSelectProject={selectProject} onProjectCreated={selectCreatedProject}
                   onSelectConversation={(id) => { selectConversation(id); setSidebarOpen(false); }}
                   onInitialConversation={selectInitialConversation} onClearActiveConversation={clearActiveConversation} onNewConversation={createNewConversation} />}
@@ -493,7 +496,7 @@ export default function AppLayout() {
           update={pendingUpdate}
           onClose={() => setUpdateDialogOpen(false)}
         />
-        <ControlTooltip />
+        <ControlTooltip key={location.pathname + location.search} />
         <KeyboardActionHint key={location.pathname} />
       </div>
     </LayoutContext.Provider>

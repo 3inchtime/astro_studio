@@ -21,10 +21,10 @@ vi.mock("../../lib/useConfiguredImageModels", async importOriginal => ({
 vi.mock("../../lib/recipeApi", () => ({ getGenerationRecipeForRequest: recipe }));
 vi.mock("../../components/layout/AppLayout", () => ({ useLayoutContext: () => layout }));
 vi.mock("./NodeCanvas", () => ({
-  default: ({ graph, inputErrors, onRun, busyIds, onChange, onDetach, onPick, onCompareRun, onCompareRetry }: {
+  default: ({ graph, missingPrompts, inputErrors, onRun, busyIds, onChange, onDetach, onPick, onCompareRun, onCompareRetry }: {
     onCompareRun: (id: string, models: ["gpt-image-2", "nano-banana-2"]) => void;
     onCompareRetry: (id: string) => void;
-    graph: WorkflowGraph; inputErrors: ReadonlyMap<string, string>; onRun: (id: string) => void; busyIds: ReadonlySet<string>;
+    graph: WorkflowGraph; missingPrompts: ReadonlySet<string>; inputErrors: ReadonlyMap<string, string>; onRun: (id: string) => void; busyIds: ReadonlySet<string>;
     onChange: (g: WorkflowGraph) => void; onDetach: (id: string) => void; onPick: (id: string) => void;
   }) => <>
     <output>{JSON.stringify(graph)}</output>
@@ -36,7 +36,7 @@ vi.mock("./NodeCanvas", () => ({
     {graph.nodes.filter(n => n.error && n.clientRequestId).map(n => <button key={n.id} onClick={() => onDetach(n.id)}>detach</button>)}
     <button onClick={() => onChange({ ...graph, nodes: graph.nodes.map(n => n.kind === "text" ? { ...n, text: "later edit" } : n) })}>edit</button>
     {graph.nodes.filter(n => isGenerator(n.kind)).map(n =>
-      <button key={n.id} data-busy={busyIds.has(n.id)} onClick={() => onRun(n.id)}>{n.id}</button>)}
+      <button key={n.id} data-needs-prompt={missingPrompts.has(n.id)} data-busy={busyIds.has(n.id)} onClick={() => onRun(n.id)}>{n.id}</button>)}
   </>,
 }));
 
@@ -84,6 +84,17 @@ describe("node workspace generation", () => {
     api.onGenerationJob.mockResolvedValue(() => {});
     api.getGenerationJob.mockImplementation(() => new Promise(() => {}));
     recipe.mockResolvedValue(null);
+  });
+
+  it("releases the generator prompt gate when a connected text node is filled", () => {
+    const { graph, id, scope } = seed("empty-test");
+    graph.nodes[0].text = "";
+    saveGraph(scope, graph);
+    mount("empty-test");
+    const generator = screen.getByRole("button",{name:id});
+    expect(generator).toHaveAttribute("data-needs-prompt","true");
+    fireEvent.click(screen.getByRole("button",{name:"edit"}));
+    expect(generator).toHaveAttribute("data-needs-prompt","false");
   });
 
   it("defaults a new graph to a configured model while preserving the saved model in a reopened graph", () => {

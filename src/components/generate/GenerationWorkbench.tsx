@@ -23,7 +23,7 @@ export default function GenerationWorkbench({
   const { t } = useTranslation();
   const { projectId } = useParams();
   const {
-    activeWorkspaceDrawer,
+    activeWorkspaceDrawer, activeConversationTitle,
     toggleContextSidebar,
     contextSidebarCollapsed,
   } = useLayoutContext();
@@ -31,7 +31,7 @@ export default function GenerationWorkbench({
     <div className="generation-workbench relative flex h-full min-h-0 min-w-0">
       <section className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="generation-tools">
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
             {toggleContextSidebar && (
               <IconButton
                 icon={PanelLeftOpen}
@@ -52,7 +52,7 @@ export default function GenerationWorkbench({
             ><ArrowUpLeft size={16} aria-hidden="true" /></Link>}
             <div className="generation-title-group">
               {projectId && <span className="generation-title-kicker">{t("studio.conversations")}</span>}
-              <h1 className="generation-title">{t("nav.generate")}</h1>
+              <h1 className="generation-title" title={activeConversationTitle}>{activeConversationTitle || t("nav.generate")}</h1>
             </div>
             {onModeChange && (
               <div role="group" aria-label={t("nodes.modeLabel")} className="generation-modes" data-second={mode === "nodes"}>

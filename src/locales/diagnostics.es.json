@@ -10,7 +10,7 @@
   "completed": "Imagen de prueba guardada en una conversación independiente.",
   "unknownOutcome": "No se recibió una imagen completa. El resultado puede ser desconocido y puede haber cargos. Revisa la conversación y el consumo del proveedor antes de volver a intentarlo. No hubo reintentos automáticos.",
   "openConversation": "Abrir conversación de prueba",
-  "confirmTitle": "¿Generar una imagen de prueba?",
+  "confirmTitle": "¿Enviar una imagen de prueba que podría tener coste?",
   "cost": "Se enviará una solicitud real y puede tener un coste. El proveedor fija el precio. El resultado se guarda en una conversación independiente.",
   "provider": "Proveedor / modelo",
   "parameters": "Parámetros de prueba",

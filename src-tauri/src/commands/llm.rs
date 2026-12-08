@@ -36,6 +36,19 @@ pub(crate) fn save_llm_configs(
 }
 
 #[tauri::command]
+pub(crate) fn relink_history_image(
+    db: State<'_, Database>,
+    owner: String,
+    record_id: String,
+    index: Option<usize>,
+    old_path: String,
+    new_path: String,
+) -> Result<(), AppError> {
+    let _operation = crate::storage::write_operation::<AppError>()?;
+    prompts::relink_history_image(&db, &owner, &record_id, index, &old_path, &new_path)
+}
+
+#[tauri::command]
 pub(crate) fn get_prompt_extractions(
     db: State<'_, Database>,
     limit: Option<u32>,

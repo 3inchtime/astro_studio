@@ -617,14 +617,14 @@ describe("CanvasStage", () => {
     vi.unstubAllGlobals();
   });
 
-  it("rounds, clamps, reports, and renders the same observed stage size", () => {
+  it("renders the actual measured stage height even when docks leave fewer than 320 pixels", () => {
     renderStage();
 
     act(() => triggerResize(799.6, 280.2));
 
     expect(callbacks.onStageSizeChange).toHaveBeenLastCalledWith({
       width: 800,
-      height: 320,
+      height: 280,
     });
     expect(screen.getByTestId("konva-stage")).toHaveAttribute(
       "data-width",
@@ -632,7 +632,7 @@ describe("CanvasStage", () => {
     );
     expect(screen.getByTestId("konva-stage")).toHaveAttribute(
       "data-height",
-      "320",
+      "280",
     );
   });
 

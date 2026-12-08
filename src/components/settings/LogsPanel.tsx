@@ -135,7 +135,7 @@ export function LogsPanel({
                 disabled={runtimeLogs.length === 0}
                 className="studio-control focus-ring flex h-[30px] items-center gap-1.5 rounded-[8px] px-3 text-xs hover:studio-control-hover disabled:cursor-not-allowed disabled:opacity-40"
               />
-              <IconButton
+              <IconButton showLabel
                 icon={X}
                 label={t("log.clearView")}
                 onClick={onClearRuntimeLogs}
@@ -164,7 +164,12 @@ export function LogsPanel({
                       </span>
                       <span className="text-muted">{log.target}</span>
                     </div>
-                    <p className="mt-1 whitespace-pre-wrap break-words text-foreground">{log.message}</p>
+                    {log.target === "tauri::protocol::asset" && log.message.startsWith("File does not exist at path:") ? (
+                      <details className="min-w-0">
+                        <summary className="cursor-pointer break-words">{t("log.missingAsset", { name: log.message.split(/[\\/]/).pop() })}</summary>
+                        <p className="mt-1 whitespace-pre-wrap break-all text-muted">{log.message}</p>
+                      </details>
+                    ) : <p className="mt-1 whitespace-pre-wrap break-words text-foreground">{log.message}</p>}
                   </div>
                 ))}
               </div>
@@ -178,7 +183,7 @@ export function LogsPanel({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="settings-log-filters">
           <select
             aria-label={t("log.filterType")}
             value={logType}
@@ -217,7 +222,7 @@ export function LogsPanel({
             </select>
           </div>
 
-          <IconButton
+          <IconButton showLabel
             icon={Trash2}
             label={t("log.clearLogs")}
             onClick={onOpenClearLogs}

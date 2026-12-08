@@ -1,3 +1,6 @@
+import { restoreDestination } from "../features/collections/restoreDestination";
+import { Link } from "react-router-dom";
+import { ROUTES } from "../app/routes/contracts";
 import { trashDeletionError } from "../lib/trashDeletionError";
 import { IconButton } from "../components/common/IconButton";
 import { useCollectionPages } from "../features/collections/useCollectionPages";
@@ -32,6 +35,7 @@ export default function TrashPage() {
   const [selectionMode, setSelectionMode] = useState(false);
   function clearSelection() { selection.clear(); setSelectionMode(false); }
   const searchRef = useRef<HTMLInputElement>(null);
+  const [restoredTo, setRestoredTo] = useState<string[]>([]);
   const [restoreFinished, setRestoreFinished] = useState(false);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<GenerationResult | null>(null);
@@ -66,8 +70,10 @@ export default function TrashPage() {
     setBusy(true);
     setActionError(null);
     setRestoreFinished(false);
+    setRestoredTo([]);
     try {
-      await restoreGeneration(id);
+      const destination = await restoreGeneration(id);
+      setRestoredTo([restoreDestination(destination, t)]);
       refreshConversations();
       await loadTrash(1, appliedQueryRef.current);
       setSelected(null);
@@ -119,7 +125,7 @@ export default function TrashPage() {
           <div className="proof-retention">
             <Trash2 size={15} aria-hidden="true" />
             <span>{t("trash.autoDeleteNotice", { days: retentionDays })}</span>
-            <span>{t("trash.settingsHint")}</span>
+            <Link className="focus-ring underline" to={ROUTES.settings + "?tab=general#trash-retention"}>{t("trash.settingsHint")}</Link>
           </div>
         } actions={
           <CollectionSelectionButton active={selectionMode || selection.selectedIds.size > 0} disabled={!selectable.length && !selectionMode}
@@ -154,7 +160,7 @@ export default function TrashPage() {
           />}
         </form>
         <CollectionBatchActions scope="trash" rows={selectable} selectionMode={selectionMode || selection.selectedIds.size > 0} selectedIds={selection.selectedIds}
-          onSelectLoaded={selection.selectLoaded} onClear={clearSelection} onSucceeded={ids => {
+          onSelectLoaded={selection.selectLoaded} onClear={clearSelection} onRestored={setRestoredTo} onSucceeded={ids => {
             selection.remove(ids);
             if (ids.length) { refreshConversations(); void loadTrash(1, appliedQueryRef.current); }
           }} />
@@ -164,6 +170,7 @@ export default function TrashPage() {
             error={loadError}
             onRetry={handleSearch}
           />
+          {restoredTo.length > 0 && <p role="status" className="mb-3 text-sm">{t("library.restoredTo", { destination: restoredTo.join(" · ") })}</p>}
           {actionError && !deleteTarget && (
             <p role="alert" className="mb-4 rounded-lg border border-error/20 bg-error/5 px-3 py-2 text-sm text-error">
               {actionError}
@@ -185,6 +192,7 @@ export default function TrashPage() {
               viewMode="list"
               onRestore={(id) => void handleRestore(id)}
               restoreBusy={busy}
+              retentionDays={retentionDays}
               showTrashedRecords
               inspectedId={selected?.generation.id}
               favoriteMode="hidden"

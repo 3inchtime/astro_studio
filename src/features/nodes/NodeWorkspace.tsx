@@ -298,12 +298,16 @@ export default function NodeWorkspace({ viewportRef, scope, activeProjectId: pro
 
   // Derive validation from the current connections. Only job and provider errors belong in the saved graph.
   const inputErrors = new Map<string, string>();
+  const missingPrompts = new Set<string>();
   for (const node of graph.nodes) {
-    if (!invalidTargets.has(node.id)) continue;
+    if (!isGenerator(node.kind)) continue;
     try { resolveInputs(graph, node.id); }
     catch (error) {
       if (!(error instanceof GraphError)) throw error;
-      inputErrors.set(node.id, t(`nodes.errors.${error.code}`));
+      if (error.code === "emptyPrompt" || error.code === "missingPrompt") missingPrompts.add(node.id);
+      if (invalidTargets.has(node.id) || error.code === "emptyPrompt" || error.code === "missingPrompt") {
+        inputErrors.set(node.id, t(`nodes.errors.${error.code}`));
+      }
     }
   }
   if (actionError) inputErrors.set(actionError.id, actionError.message);
@@ -311,7 +315,7 @@ export default function NodeWorkspace({ viewportRef, scope, activeProjectId: pro
   const busyIds = new Set((!conversation && pending.length ? graph.nodes.filter(n => isGenerator(n.kind) || n.kind === "canvas" || n.kind === "model") : [...pending, ...graph.nodes.filter(n => n.comparisonQueued)]).map(n => n.id));
   return <div className="relative flex min-h-0 flex-1 flex-col">
     {storageFailed && <p role="alert" className="px-4 py-2 text-sm text-error">{t("nodes.errors.saveFailed")}</p>}
-    <NodeCanvas viewportRef={viewportRef} inputErrors={inputErrors} graph={graph} busyIds={busyIds} onChange={changeGraph} onRun={run} onCompareRun={compare} onCompareRetry={retryComparison} onPick={pick} onEditFrame={editFrame} onDetach={detach} />
+    <NodeCanvas missingPrompts={missingPrompts} viewportRef={viewportRef} inputErrors={inputErrors} graph={graph} busyIds={busyIds} onChange={changeGraph} onRun={run} onCompareRun={compare} onCompareRetry={retryComparison} onPick={pick} onEditFrame={editFrame} onDetach={detach} />
     {modelTarget && <dialog ref={modelDialog} className="workflow-model-dialog" aria-label={t("nav.modeling")}
       onCancel={event => { event.preventDefault(); closeModel(); }}>
       <Suspense fallback={<button type="button" onClick={closeModel}>{t("nodes.close")}</button>}>

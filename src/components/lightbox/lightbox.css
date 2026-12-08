@@ -19,6 +19,7 @@
 .proof-viewer-header { grid-area: header; border-bottom: 1px solid var(--color-border); }
 .proof-index { margin-right: auto; border-radius: 1rem; background: var(--color-subtle); padding: 4px 8px; color: var(--color-muted); font-variant-numeric: tabular-nums; }
 .proof-compare-toggle, .proof-close, .proof-edit, .proof-tool { display: inline-flex; min-height: 34px; align-items: center; justify-content: center; gap: 8px; border-radius: 100px; padding: 0 8px; }
+.proof-tool-separator { width: 1px; height: 24px; background: var(--color-border); margin: 0 4px; }
 .proof-compare-toggle { border: 1px solid var(--color-control-border); }
 .proof-compare-toggle[aria-pressed="true"], .proof-edit { background: var(--color-foreground); color: var(--color-canvas); }
 .proof-viewer :is(.proof-tool, .proof-close, .proof-compare-toggle[aria-pressed="false"]):hover { background: var(--color-subtle); }
@@ -92,3 +93,5 @@
 .proof-divider-range:not(:focus-visible) { pointer-events: none; opacity: 0; }
 .proof-panes.is-overlay:focus-within .proof-divider-line span { outline: 2px solid var(--color-foreground); outline-offset: 2px; }
 .proof-compare-toggle[aria-pressed="true"], .proof-edit { background: var(--color-signal); color: var(--studio-on-signal); }
+
+.proof-start-asset-tools { border-inline-start: 1px solid var(--color-border); border-radius: 0; padding-inline-start: .8rem; }

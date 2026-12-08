@@ -42,7 +42,8 @@ describe("ProjectNameDialog", () => {
   it("shows the required message for blank input and does not call onSubmit", () => {
     render(<ProjectNameDialog {...defaultProps} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    expect(screen.getByRole("button", { name: "Create" })).toBeDisabled();
+    fireEvent.submit(screen.getByLabelText("Project name").closest("form")!);
 
     expect(screen.getByText("Enter a project name.")).toBeInTheDocument();
     expect(defaultProps.onSubmit).not.toHaveBeenCalled();
@@ -167,6 +168,7 @@ describe("ProjectNameDialog", () => {
     const closeButton = screen.getByRole("button", { name: "Close dialog" });
     const submitButton = screen.getByRole("button", { name: "Create" });
 
+    fireEvent.change(screen.getByLabelText("Project name"), { target: { value: "A" } });
     submitButton.focus();
     fireEvent.keyDown(screen.getByRole("dialog"), {
       key: "Tab",

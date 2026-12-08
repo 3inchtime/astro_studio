@@ -1,7 +1,7 @@
 import { AnimatePresence } from "framer-motion";
 
 import { X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toAssetUrl } from "../../lib/api";
 import type { EditSourceImage } from "../../types";
 import "./proofing.css";
@@ -19,6 +19,7 @@ interface GenerationFeedProps {
   onImageClick: (images: MessageImage[], index: number) => void;
   onDelete: (generationId: string) => void;
   onEditImage: (image: MessageImage) => void;
+  onReferenceRelinked?: () => void;
   onEditPrompt: (message: Message) => void;
   onFavoritePrompt: (prompt: string) => void;
   onFavoriteClick: (imageId: string) => void;
@@ -56,6 +57,7 @@ export default function GenerationFeed({
   onImageClick,
   onDelete,
   onEditImage,
+  onReferenceRelinked,
   onEditPrompt,
   onFavoritePrompt,
   onFavoriteClick,
@@ -68,6 +70,14 @@ export default function GenerationFeed({
   onEditAgentDraft,
 }: GenerationFeedProps) {
   const { t } = useTranslation();
+  const [compact, setCompact] = useState(() => window.matchMedia("(max-width: 959px)").matches);
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 959px)");
+    const update = () => setCompact(media.matches);
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
   const visibleAgentMessages = isPromptAgentRunning
     ? [
         ...agentMessages,
@@ -96,8 +106,9 @@ export default function GenerationFeed({
     >
       <div className="relative mx-auto flex min-h-full w-full generation-column flex-col gap-3">
         <AnimatePresence initial={false}>
-          {groupTurns(messages).map(turn => (
+          {groupTurns(messages).map((turn, index) => (
             <article key={turn[0].id} className={turn.length === 2 ? "proof-turn proof-turn-pair" : "proof-turn"}>
+              <p className="proof-turn-label">{t("generationDesign.turn", {count:index + 1})}</p>
               {turn.map(msg => (
                 <MessageBubble
                   key={msg.id}
@@ -105,12 +116,14 @@ export default function GenerationFeed({
                   onImageClick={onImageClick}
                   onDelete={onDelete}
                   onEditImage={onEditImage}
+                  onReferenceRelinked={onReferenceRelinked}
                   onEditPrompt={onEditPrompt}
                   onFavoritePrompt={(message) => onFavoritePrompt(message.content)}
                   isPromptFavorited={isPromptFavorited(msg)}
                   onFavoriteClick={onFavoriteClick}
                   onRetry={onRetry}
                   onReuseRecipe={onReuseRecipe}
+                  compact={compact}
                   chatViewportHeight={chatViewportHeight}
                 />
               ))}

@@ -83,8 +83,8 @@ export async function deleteGeneration(id: string): Promise<void> {
   await invoke("delete_generation", { id });
 }
 
-export async function restoreGeneration(id: string): Promise<void> {
-  await invoke("restore_generation", { id });
+export async function restoreGeneration(id: string): Promise<[string | null, string | null]> {
+  return invoke("restore_generation", { id });
 }
 
 export async function permanentlyDeleteGeneration(id: string): Promise<void> {

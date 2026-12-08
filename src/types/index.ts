@@ -23,6 +23,7 @@ export interface Generation {
 }
 
 export interface GeneratedImage {
+  variant_number?: number;
   id: string;
   generation_id: string;
   file_path: string;
@@ -340,6 +341,9 @@ export interface PromptAgentTurnResponse {
 }
 
 export interface MessageImage {
+  model?: string;
+  variantNumber?: number;
+  title?: string;
   imageId: string;
   generationId: string;
   path: string;

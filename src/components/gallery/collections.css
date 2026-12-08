@@ -342,9 +342,7 @@
 .proof-restore { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; min-height: 34px; padding: 6px 12px; border: 1px solid var(--color-control-border); border-radius: 7px; color: var(--color-foreground); background: var(--color-surface); font-size: var(--text-body-sm); white-space: nowrap; }
 .proof-restore:hover:not(:disabled) { background: var(--color-subtle); }
 .proof-restore:disabled { opacity: .55; }
-.studio-workspace-frame:has(.studio-context-panel[data-collapsed="false"]) .project-recent { display: none; }
 .studio-workspace-frame:has(.studio-context-panel[data-collapsed="false"]) .project-home-body { display: flex; padding-right: 0; }
-@media (max-width: 1439px) { .studio-workspace-frame:has(.studio-context-panel[data-open="false"]) .project-recent { display: block; } }
 
 .proof-restore { width: 40px; height: 40px; padding: 0; }
 .proof-heading h1, .proof-empty-title { letter-spacing: -.025em; }
@@ -378,7 +376,7 @@
 
 .proof-card-stage { isolation: isolate; min-height: 5rem; }
 .proof-card-stage[data-flipped] { min-height: 12rem; }
-.proof-image-count { pointer-events: none; position: absolute; top: .5rem; left: .5rem; padding: 2px 6px; border-radius: 6px; background: rgb(0 0 0 / .65); color: white; font-size: var(--text-xs); }
+.proof-image-count { pointer-events: none; position: absolute; bottom: .5rem; left: .5rem; padding: 2px 6px; border-radius: 6px; background: rgb(0 0 0 / .65); color: white; font-size: var(--text-xs); }
 .proof-card-back {
   position: absolute; inset: 0; overflow: auto;
   background: var(--color-surface-muted); color: var(--color-foreground);
@@ -425,3 +423,37 @@
   html:not([data-reduce-motion="true"]) .proof-stack { animation: proof-card-turn 180ms ease-out; }
 }
 @keyframes proof-card-turn { from { opacity: .45; transform: perspective(680px) rotateY(-16deg); } }
+
+.proof-print[data-selected] { border-color: var(--studio-accent); box-shadow: 0 0 0 2px var(--studio-accent); }
+.trash-register .trash-row-actions { display: grid; grid-template-columns: max-content 2.5rem; justify-items: center; align-items: center; justify-self: end; gap: .4rem; }
+.trash-row-actions .proof-restore { width: auto; padding: 0 .65rem; }
+.prompt-record-text { max-height: none; overflow: visible; }
+.prompt-record-text[data-expanded="false"] { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.prompt-overflow-menu { position: absolute; z-index: 2; inset-inline-end: 0; top: 100%; width: max-content; padding: .25rem; border: 1px solid var(--color-border); border-radius: .5rem; background: var(--color-surface); box-shadow: var(--shadow-card); }
+.prompt-overflow-menu button { display: flex; }
+
+.proof-list { container-type: inline-size; }
+.trash-register .proof-list-row.trash-list-row { grid-template-columns: 6.5rem minmax(0,1fr) minmax(7.5rem,max-content) max-content; }
+.trash-row-actions .proof-restore { min-width: 6.4em; }
+.proof-file-placeholder { height: 6.5rem; display: grid; place-items: center; border-radius: .5rem; background: var(--color-subtle); color: var(--color-muted); }
+.proof-cleanup { padding-top: .1rem; }
+.proof-cleanup strong { color: var(--color-error); }
+@container (min-width: 48rem) {
+  .proof-record-meta.proof-record-columns { display: grid; grid-template-columns: minmax(6rem,10rem) minmax(7rem,9rem) minmax(3rem,5rem) 1fr; gap: .5rem; }
+}
+@container (max-width: 47.99rem) {
+  .proof-record-meta.proof-record-columns { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@container (max-width: 42rem) {
+  .trash-register .proof-list-row.trash-list-row { grid-template-columns: 4.5rem minmax(0,1fr) auto; }
+  .trash-list-row .proof-cleanup { grid-column: 2; grid-row: 2; }
+  .trash-list-row .trash-row-actions { grid-column: 3; grid-row: 1 / span 2; }
+  .trash-list-row .proof-file-placeholder, .trash-list-row > div:has(> [data-image-action]) { height: 4.5rem; }
+}
+.prompt-record-text { max-width: 80ch; }
+
+.favorites-library .proof-filter { position: relative; }
+.favorites-library .proof-filter select { appearance: none; padding-inline-end: 2rem; min-width: 9rem; }
+.favorites-library .proof-filter > .favorite-filter-chevron { position: absolute; left: auto; right: .65rem; pointer-events: none; }
+.favorite-folder-links { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; margin: .25rem 0; color: var(--color-muted); font-size: var(--text-xs); }
+.favorite-folder-links button { text-decoration: underline; text-underline-offset: .18em; }

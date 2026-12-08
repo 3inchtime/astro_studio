@@ -5,7 +5,7 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-function parseTimestamp(dateStr: string): Date {
+export function parseTimestamp(dateStr: string): Date {
   const legacyUtcPattern = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/;
   const normalized = legacyUtcPattern.test(dateStr)
     ? `${dateStr.replace(" ", "T")}Z`

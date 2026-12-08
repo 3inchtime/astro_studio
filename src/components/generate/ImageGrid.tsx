@@ -1,7 +1,7 @@
 import { Copy, Download, MoreHorizontal, Trash2, Wand2 } from "lucide-react";
 import { IconButton } from "../common/IconButton";
 import { motion } from "framer-motion";
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   toAssetUrl,
   copyImageToClipboard,
@@ -10,6 +10,7 @@ import {
 
 import { useTranslation } from "react-i18next";
 import FavoriteButton from "../favorites/FavoriteButton";
+
 
 interface ImageItem {
   path: string;
@@ -22,6 +23,7 @@ interface ImageGridProps {
   maxImageHeight?: number;
   images: ImageItem[];
   onImageClick: (images: ImageItem[], index: number) => void;
+  onReuseRecipe?: (generationId: string, mode: "edit" | "generate") => void;
   onDelete?: (generationId: string) => void;
   onEditImage?: (image: ImageItem) => void;
   onFavoriteClick?: (imageId: string) => void;
@@ -36,42 +38,31 @@ function ImagePreview({
   isMultiImage: boolean;
   maxImageHeight?: number;
 }) {
-  const primarySrc = useMemo(() => {
-    if (isMultiImage) {
-      return image.thumbnail || image.path;
-    }
-    return image.path;
-  }, [image.path, image.thumbnail, isMultiImage]);
-  const [src, setSrc] = useState(primarySrc);
-
-  return (
-    <img
-      src={toAssetUrl(src)}
-      alt="Generated"
-      className={`block rounded-lg ${
-        isMultiImage ? "h-full w-full object-contain" : "proof-single-image"
-      }`}
-      style={!isMultiImage && maxImageHeight ? { maxHeight: maxImageHeight } : undefined}
-      loading="lazy"
-      onError={() => {
-        if (!isMultiImage && image.thumbnail && src !== image.thumbnail) {
-          setSrc(image.thumbnail);
-        }
-      }}
-    />
-  );
+  const [failed, setFailed] = useState(false);
+  const src = (isMultiImage || failed) && image.thumbnail ? image.thumbnail : image.path;
+  return <img src={toAssetUrl(src)} alt="Generated"
+    className={isMultiImage ? "h-full w-full object-contain" : "proof-single-image"}
+    style={!isMultiImage && maxImageHeight ? { maxHeight: maxImageHeight } : undefined}
+    onError={() => setFailed(true)} />;
 }
 
 function ImageActions({
   img,
+  onReuseRecipe,
   onDelete,
   onEditImage,
   onFavoriteClick,
 }: { img: ImageItem } & Pick<
   ImageGridProps,
-  "onDelete" | "onEditImage" | "onFavoriteClick"
+  "onReuseRecipe" | "onDelete" | "onEditImage" | "onFavoriteClick"
 >) {
   const { t } = useTranslation();
+  const menu = useRef<HTMLDetailsElement>(null);
+  function closeMenu() {
+    if (!menu.current) return;
+    menu.current.open = false;
+    menu.current.querySelector("summary")?.focus();
+  }
   const pending = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -136,20 +127,23 @@ function ImageActions({
             className="focus-ring inline-flex min-h-8 items-center gap-1.5 rounded px-2 text-xs font-medium text-primary hover:bg-subtle"
           />
         )}
-        <details className="proof-image-more">
-          <summary className="focus-ring" aria-label={t("projects.manage")} title={t("projects.manage")}><MoreHorizontal size={16} /></summary>
+        <details className="proof-image-more" ref={menu} onKeyDown={event => {
+          if (event.key === "Escape" && menu.current?.open) { event.stopPropagation(); closeMenu(); }
+        }}>
+          <summary className="focus-ring" aria-label={t("library.more")} title={t("library.more")}><MoreHorizontal size={16} /></summary>
           <div className="proof-image-more-menu">
-        <button
-          onClick={(event) => {
-            event.stopPropagation();
-            onDelete?.(img.generationId);
-          }}
-          aria-label={t("lightbox.delete")}
-          title={t("lightbox.delete")}
-          className="focus-ring inline-flex h-10 w-10 items-center justify-center rounded-lg text-xs text-foreground hover:bg-subtle"
-        >
-          <Trash2 size={16} />
-        </button>
+            {onReuseRecipe && (["edit", "generate"] as const).map(mode => (
+              <button key={mode} type="button" className="focus-ring" onClick={() => {
+                closeMenu();
+                onReuseRecipe(img.generationId, mode);
+              }}>{t(mode === "edit" ? "recipe.useParameters" : "recipe.regenerate")}</button>
+            ))}
+            <button type="button" className="focus-ring proof-image-delete" onClick={() => {
+              closeMenu();
+              onDelete?.(img.generationId);
+            }} aria-label={t("lightbox.delete")} title={t("lightbox.delete")}>
+              <Trash2 size={16} />{onReuseRecipe && t("lightbox.delete")}
+            </button>
           </div>
         </details>
         <div onClick={(event) => event.stopPropagation()}>
@@ -178,6 +172,7 @@ function ImageActions({
 
 export default function ImageGrid({
   maxImageHeight,
+  onReuseRecipe,
   images,
   onImageClick,
   onDelete,
@@ -186,6 +181,7 @@ export default function ImageGrid({
 }: ImageGridProps) {
   const { t } = useTranslation();
   const isMultiImage = images.length > 1;
+  const [fill, setFill] = useState(false);
 
   if (images.length === 0) return null;
 
@@ -197,12 +193,12 @@ export default function ImageGrid({
       className={
         isMultiImage
           ? "proof-image-sheet grid w-full grid-cols-2 gap-3"
-          : "min-w-0 max-w-full"
+          : "w-full min-w-0 max-w-full"
       }
     >
       {images.map((img, i) => (
-        <div key={img.path} className={isMultiImage ? "min-w-0" : "w-fit max-w-full"}>
-          <div className="relative overflow-hidden rounded-md border border-border bg-surface">
+        <div key={img.path} className={isMultiImage ? "min-w-0" : "flex w-full justify-center"}>
+          <div className={`relative overflow-hidden rounded-md border border-border bg-surface ${isMultiImage ? "w-full" : "w-full max-w-[640px]"}`}>
             <button
               type="button"
               aria-label={t("studio.openImage", {
@@ -210,19 +206,27 @@ export default function ImageGrid({
                 number: i + 1,
               })}
               data-preview-image-id={img.imageId}
+              data-compact-recipe={!!onReuseRecipe}
+              data-image-fit={fill ? "fill" : "fit"}
               onClick={() => onImageClick(images, i)}
               className={`focus-ring relative flex cursor-pointer items-center justify-center overflow-hidden bg-canvas ${
                 isMultiImage
                   ? "h-60 w-full"
-                  : "block max-w-full"
+                  : "block w-full"
               }`}
             >
               <ImagePreview image={img} isMultiImage={isMultiImage} maxImageHeight={maxImageHeight} />
             </button>
               {isMultiImage && <span aria-hidden className="pointer-events-none absolute left-2 top-2 z-10 bg-surface px-1.5 py-0.5 text-xs font-medium text-foreground">{i + 1}</span>}
             <div className={isMultiImage ? undefined : "proof-single-actions"}>
+              {!isMultiImage && <div className="proof-fit-controls">
+                {(["fit", "fill"] as const).map(mode => <button key={mode} type="button"
+                  className="proof-fit-toggle focus-ring" aria-pressed={(mode === "fill") === fill}
+                  onClick={() => setFill(mode === "fill")}>{t("generationDesign." + mode)}</button>)}
+              </div>}
               <ImageActions
                 img={img}
+                onReuseRecipe={onReuseRecipe}
                 onDelete={onDelete}
                 onEditImage={onEditImage}
                 onFavoriteClick={onFavoriteClick}

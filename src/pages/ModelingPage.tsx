@@ -1,7 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { ArrowLeft, Box, CopyPlus, Plus, Redo2, RotateCw, Undo2, Upload, X } from "lucide-react";
+import { ArrowLeft, Box, CopyPlus, Plus, Redo2, RotateCw, Undo2, X } from "lucide-react";
 import { IconButton } from "../components/common/IconButton";
 import { useLayoutContext } from "../components/layout/AppLayout";
 import { useCanvasDocumentSession } from "../features/canvas/useCanvasDocumentSession";
@@ -11,7 +11,8 @@ import { persistNodeImage } from "../features/nodes/browserImages";
 import ModelDocumentEditor from "../features/promo/model/ModelDocumentEditor";
 import { modelStrings } from "../features/promo/model/strings";
 import { attachModel } from "../features/promo/model/viewerDocument";
-import { pickGlb } from "../features/promo/model/modelAssets";
+import ModelDropZone from "../features/promo/model/ModelDropZone";
+import { importDroppedModel, pickGlb } from "../features/promo/model/modelAssets";
 import { generationErrorMessage } from "../lib/generationMessages";
 import "../features/promo/PromoWorkspace.css";
 import "./ModelingPage.css";
@@ -93,8 +94,8 @@ export function ModelLibrary({ target, requested, projectId, onClose, dialog = f
     setChosen(id);
     session.handleSelectDocument(id);
   }
-  async function uploadNew() {
-    const file = await pickGlb();
+  async function uploadNew(dropped?: File) {
+    const file = dropped ? await importDroppedModel(dropped) : await pickGlb();
     if (!file || !mounted.current || selection.current !== renderedSelection) return;
     const model = attachModel(undefined, file);
     const created = await createCanvasDocument(projectId, file.name, true);
@@ -132,7 +133,7 @@ export function ModelLibrary({ target, requested, projectId, onClose, dialog = f
           {doc.name.trim() && doc.name !== "Untitled Canvas" ? doc.name : t("nav.modeling") + " " + (index + 1)}
         </option>)}
       </select>}
-      {editing && <IconButton icon={Plus} label={t("modeling.new")} disabled={busy || session.isTransitioning} onClick={() => void run(uploadNew)} />}
+      {editing && <IconButton showLabel icon={Plus} label={t("modeling.new")} disabled={busy || session.isTransitioning} onClick={() => void run(uploadNew)} />}
       {editing && <div className="modeling-history">
         <span role="status">{session.saveStatusLabel}</span>
         <IconButton icon={Undo2} label={t("canvas.tool.undo")} disabled={!session.history.past.length} onClick={session.handleUndo} />
@@ -159,13 +160,8 @@ export function ModelLibrary({ target, requested, projectId, onClose, dialog = f
             onCapturedSource={publish} />
         </div>
       ) : waiting ? <p role="status">{t("canvas.loading")}</p> : (
-        <div className="modeling-start">
-          <div className="modeling-start-art" aria-hidden="true"><Box size={70} strokeWidth={0.9} /></div>
-          <button type="button" className="promo-primary" onClick={() => void run(uploadNew)} disabled={busy}>
-            <Upload size={17} aria-hidden="true" />{words.uploadModel}
-          </button>
-          <span className="text-xs text-muted">GLB · Three.js JSON</span>
-        </div>
+        <ModelDropZone words={words} busy={busy} onPick={() => void run(uploadNew)}
+          onDropFile={file => void run(() => uploadNew(file))} />
       )}
   </section>;
 }

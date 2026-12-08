@@ -24,6 +24,20 @@ vi.mock("../favorites/FavoriteButton", () => ({
 }));
 
 describe("ImageGrid", () => {
+  it.each([["recipe.regenerate", "generate"], ["recipe.useParameters", "edit"]])(
+    "routes %s to the chosen image generation and dismisses its menu", (label, mode) => {
+      const reuse = vi.fn();
+      render(<ImageGrid images={[{ path: "/one.png", imageId: "one", generationId: "g1" }]}
+        onImageClick={vi.fn()} onReuseRecipe={reuse} />);
+      const more = screen.getByLabelText("library.more");
+      fireEvent.click(more);
+      fireEvent.click(screen.getByRole("button", { name: label }));
+      expect(reuse).toHaveBeenCalledExactlyOnceWith("g1", mode);
+      expect(more.closest("details")).not.toHaveAttribute("open");
+      expect(more).toHaveFocus();
+    }
+  );
+
   it("offers a native keyboard-accessible image preview button", () => {
     const onImageClick = vi.fn();
     const images = [

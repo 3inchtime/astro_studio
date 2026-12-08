@@ -10,8 +10,9 @@ import type { PromoVariant } from "../types";
 import { generationErrorMessage } from "../../../lib/generationMessages";
 import { toAssetUrl } from "../../../lib/desktop";
 import { SceneView, type SceneApi } from "./SceneView";
-import { cubeTransform } from "./viewportCamera";
-import { pickGlb } from "./modelAssets";
+import { cubeTransform, directionLabel } from "./viewportCamera";
+import ModelDropZone from "./ModelDropZone";
+import { importDroppedModel, pickGlb } from "./modelAssets";
 import { attachModel, chooseView, frameModel } from "./viewerDocument";
 import { createSubject } from "./types";
 import { hasDraftGeometry } from "./draftGeometry";
@@ -56,12 +57,15 @@ export default function ModelDocumentEditor({ session, documentId, variant, init
   const [showGrid, setShowGrid] = useState(false);
   const [showAxes, setShowAxes] = useState(false);
   const [wireframe, setWireframe] = useState(false);
+  const [moved, setMoved] = useState(false);
+  const [direction, setDirection] = useState<ReturnType<typeof directionLabel>>("freeView");
+  const preview = useRef<HTMLDialogElement>(null);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const [error, setError] = useState("");
   const geometry = hasDraftGeometry(draft);
-  const snapshot = variant.cameraRevision === cameraId ? variant.source : undefined;
+  const snapshot = camera && variant.cameraRevision === cameraId ? variant.source : undefined;
 
   async function run(action: () => Promise<void>) {
     if (pending.current) return;
@@ -73,9 +77,9 @@ export default function ModelDocumentEditor({ session, documentId, variant, init
     finally { pending.current = false; setBusy(false); }
   }
 
-  async function upload() {
+  async function upload(dropped?: File) {
     const before = current();
-    const file = await pickGlb();
+    const file = dropped ? await importDroppedModel(dropped) : await pickGlb();
     if (!file) return;
     const doc = current();
     if (doc.promo?.model !== before.promo?.model) throw new Error(copy.mismatch);
@@ -104,6 +108,7 @@ export default function ModelDocumentEditor({ session, documentId, variant, init
       const next = patchedVariant(doc, { source, foreground, cameraRevision: camera.id, modelRevision: camera.modelRevision });
       return { ...next, promo: { ...next.promo, model } };
     });
+    setMoved(false);
     setCameraId(camera.id);
     await onCapturedSource?.(source.path, camera.id);
   }
@@ -111,7 +116,7 @@ export default function ModelDocumentEditor({ session, documentId, variant, init
   return <div className="model-viewer">
     <div className="model-viewer-tools">
       <button type="button" onClick={() => void run(upload)} disabled={busy}>
-        <Upload size={16} />{words.uploadModel}
+        <Upload size={16} />{geometry ? words.replaceModel : words.uploadModel}
       </button>
       <span className="model-viewer-filename">{draft.source?.name ?? (geometry ? variant.label : "GLB · Three.js JSON")}</span>
       {geometry && <>
@@ -121,8 +126,9 @@ export default function ModelDocumentEditor({ session, documentId, variant, init
           onChange={e => setSize(e.target.value.split("×").map(Number))}>
           {Array.from(formats, ([key, value]) => <option key={key} value={key}>{value}</option>)}
         </select>
+        <span className="text-xs tabular-nums">{size.join(" × ")} px</span>
         {camera && <button type="button" title={words.recallFrame} aria-label={words.recallFrame}
-          disabled={busy || !ready} onClick={() => { setSize([camera.width, camera.height]); setPoseKey(key => key + 1); }}>
+          disabled={busy || !ready} onClick={() => { setSize([camera.width, camera.height]); setMoved(false); setPoseKey(key => key + 1); }}>
           <RotateCcw size={16} />
         </button>}
         <button type="button" className="promo-primary" disabled={busy || !ready} onClick={() => void run(publish)}>
@@ -135,10 +141,11 @@ export default function ModelDocumentEditor({ session, documentId, variant, init
       <div className="model-viewer-stage">
         <SceneView fullViewport onCameraOrientation={view => {
           if (cube.current) cube.current.style.transform = cubeTransform(view);
+          setDirection(directionLabel(view));
         }} showFrame={showFrame} navigationMode={navigationMode}
           showGrid={showGrid} showAxes={showAxes} wireframe={wireframe} ref={scene} draft={draft} width={size[0]} height={size[1]} saved={camera}
           fov={camera?.fov ?? 36} light={camera?.light ?? "studio"} opacity={1} poseKey={poseKey}
-          onMove={() => {}} onError={setError} readyChange={setReady} words={words} />
+          onMove={() => setMoved(!!camera && !!scene.current && !scene.current.matchesCamera(camera))} onError={setError} readyChange={setReady} words={words} />
         <div className="model-viewer-navigation">
           {([{ mode: "orbit", label: words.orbitMode, Icon: Orbit }, { mode: "pan", label: words.panMode, Icon: Hand }] as const)
             .map(({ mode, label, Icon }) => <button key={mode} type="button" title={label} aria-label={label}
@@ -155,7 +162,7 @@ export default function ModelDocumentEditor({ session, documentId, variant, init
             event.currentTarget.open = false;
             event.currentTarget.querySelector("summary")?.focus();
           }}>
-            <summary title={words.displayOptions} aria-label={words.displayOptions}><SlidersHorizontal size={17} /></summary>
+            <summary aria-label={words.displayOptions}><SlidersHorizontal size={17} /></summary>
             <div className="model-viewer-display-options">
               <label><input type="checkbox" checked={showGrid} onChange={event => setShowGrid(event.target.checked)} />{words.floorGrid}</label>
               <label><input type="checkbox" checked={showAxes} onChange={event => setShowAxes(event.target.checked)} />{words.coordinateAxes}</label>
@@ -173,15 +180,25 @@ export default function ModelDocumentEditor({ session, documentId, variant, init
           </div>
           <button type="button" className="model-viewer-iso" disabled={!ready} aria-label={words.isometric}
             title={words.isometric} onClick={() => scene.current?.setView("iso")}><Box size={15} /></button>
+          <span className="model-direction">{words[direction]}</span>
         </div>
       </div>
       <footer className="model-viewer-footer">
         <span>{navigationMode === "pan" ? words.panHelp : words.browseHelp}</span>
-        {snapshot && <img alt={words.recallFrame} src={toAssetUrl(snapshot.path)} />}
-        <span>{size.join(" × ")}</span>
+        {camera && (moved || camera.width !== size[0] || camera.height !== size[1]) &&
+          <strong role="status">{words.pendingFrame}</strong>}
+        {snapshot && <>
+          <button type="button" className="saved-frame-preview" onClick={() => preview.current?.showModal()}>
+            <img alt="" src={toAssetUrl(snapshot.path)} />{words.savedFrame}
+          </button>
+          <dialog ref={preview} className="model-preview-dialog" aria-label={words.savedFrame}>
+            <form method="dialog"><button autoFocus>{words.closePreview}</button></form>
+            <img alt={words.savedFrame} src={toAssetUrl(snapshot.path)} />
+          </dialog>
+        </>}
+
       </footer>
-    </> : <div className="modeling-start"><Box size={64} strokeWidth={1} aria-hidden="true" />
-      <button type="button" className="promo-primary" onClick={() => void run(upload)} disabled={busy}>{words.uploadModel}</button>
-    </div>}
+    </> : <ModelDropZone words={words} busy={busy} onPick={() => void run(upload)}
+      onDropFile={file => void run(() => upload(file))} />}
   </div>;
 }

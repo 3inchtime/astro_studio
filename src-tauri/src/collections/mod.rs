@@ -108,6 +108,44 @@ mod tests {
     use crate::db::Database;
 
     #[test]
+    fn project_conversation_and_image_search_match_their_own_fields() {
+        let db = Database::open(std::path::Path::new(":memory:")).unwrap();
+        db.run_migrations().unwrap();
+        let conn = db.conn.lock().unwrap();
+        conn.execute_batch("INSERT INTO projects(id,name) VALUES('p','Launch'),('q','Another');
+            INSERT INTO conversations(id,project_id,title) VALUES('chat','p','Mood board'),('outside','q','Mood board');
+            INSERT INTO generations(id,conversation_id,prompt) VALUES('art','chat','Night skyline'),('outside-art','outside','Night skyline');").unwrap();
+        let conversations = |query: &str| {
+            crate::projects::conversations::get_conversations(
+                &conn,
+                Some(query.into()),
+                Some("p".into()),
+                None,
+            )
+            .unwrap()
+        };
+        let generations = |query: &str| {
+            images::search_generations(
+                &conn,
+                Some(query.into()),
+                None,
+                None,
+                None,
+                Some("p".into()),
+            )
+            .unwrap()
+        };
+        assert_eq!(conversations("Mood board")[0].id, "chat");
+        assert!(conversations("Night skyline").is_empty());
+        assert_eq!(
+            generations("Night skyline").generations[0].generation.id,
+            "art"
+        );
+        assert_eq!(generations("Mood board").total, 0);
+        assert_eq!(generations("Night skyline").total, 1);
+    }
+
+    #[test]
     fn folder_batch_failure_is_atomic_and_favorite_search_keeps_folder_scope() {
         let db = Database::open(std::path::Path::new(":memory:")).unwrap();
         db.run_migrations().unwrap();

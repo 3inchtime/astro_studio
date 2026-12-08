@@ -1,0 +1,248 @@
+/* ============================================
+   Custom Select Component
+   ============================================ */
+
+.custom-select {
+  position: relative;
+  display: inline-block;
+  width: 100%;
+}
+
+/* Label */
+.custom-select-label {
+  display: block;
+  margin-bottom: var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-foreground);
+}
+
+/* Trigger Button */
+.custom-select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-foreground);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: all var(--motion-instant) var(--easing-default);
+}
+
+.custom-select-trigger:hover:not(:disabled) {
+  border-color: var(--color-control-border);
+  background: var(--color-surface-muted);
+}
+
+.custom-select-trigger:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.custom-select-trigger[aria-expanded="true"] {
+  border-color: var(--color-signal);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-signal) 10%, transparent);
+}
+
+/* Value Text */
+.custom-select-value {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Chevron Icon */
+.custom-select-icon {
+  flex-shrink: 0;
+  color: var(--color-muted);
+  transition: transform var(--motion-fast) var(--easing-default);
+}
+
+/* Dropdown Panel */
+.custom-select-panel {
+  position: absolute;
+  top: calc(100% + var(--space-2));
+  left: 0;
+  right: 0;
+  z-index: var(--z-dropdown);
+  min-width: 200px;
+  max-height: 320px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-xl);
+  overflow: hidden;
+}
+
+/* Search Input Container */
+.custom-select-search {
+  flex-shrink: 0;
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.custom-select-search-input {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+  color: var(--color-foreground);
+  font-size: var(--text-sm);
+  outline: none;
+  transition: all var(--motion-instant);
+}
+
+.custom-select-search-input:focus {
+  border-color: var(--color-signal);
+  background: var(--color-surface);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-signal) 10%, transparent);
+}
+
+.custom-select-search-input::placeholder {
+  color: var(--color-muted);
+  opacity: 0.6;
+}
+
+/* Options List */
+.custom-select-options {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-1);
+}
+
+/* Option Item */
+.custom-select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: none;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-foreground);
+  font-size: var(--text-sm);
+  text-align: left;
+  cursor: pointer;
+  transition: all var(--motion-instant);
+}
+
+.custom-select-option:hover:not(.disabled) {
+  background: var(--color-surface-muted);
+}
+
+.custom-select-option.selected {
+  background: color-mix(in srgb, var(--color-signal) 10%, transparent);
+  color: var(--color-foreground);
+  font-weight: 600;
+}
+
+.custom-select-option.disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.custom-select-option-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Check Icon */
+.custom-select-check {
+  flex-shrink: 0;
+  color: var(--color-signal);
+}
+
+/* Empty State */
+.custom-select-empty {
+  padding: var(--space-6) var(--space-4);
+  text-align: center;
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+/* Size Variants */
+.custom-select-sm .custom-select-trigger {
+  padding: var(--space-1) var(--space-2);
+  min-height: 28px;
+  font-size: var(--text-xs);
+}
+
+.custom-select-sm .custom-select-icon {
+  width: 14px;
+  height: 14px;
+}
+
+.custom-select-md .custom-select-trigger {
+  padding: var(--space-2) var(--space-3);
+  min-height: 40px;
+  font-size: var(--text-sm);
+}
+
+.custom-select-lg .custom-select-trigger {
+  padding: var(--space-3) var(--space-4);
+  min-height: 44px;
+  font-size: var(--text-base);
+}
+
+/* Dark Mode */
+:root[data-scheme="dark"] .custom-select-panel {
+  box-shadow: var(--shadow-xl),
+              0 0 0 1px rgba(255, 255, 255, 0.05);
+}
+
+/* Scrollbar Styling */
+.custom-select-options::-webkit-scrollbar {
+  width: 8px;
+}
+
+.custom-select-options::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-select-options::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: var(--radius-full);
+}
+
+.custom-select-options::-webkit-scrollbar-thumb:hover {
+  background: var(--color-control-border);
+}
+
+/* Firefox scrollbar */
+.custom-select-options {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
+}
+
+/* Reduce Motion */
+@media (prefers-reduced-motion: reduce) {
+  .custom-select-trigger,
+  .custom-select-icon,
+  .custom-select-search-input,
+  .custom-select-option {
+    transition: none;
+  }
+}
+
+[data-reduce-motion="true"] .custom-select-trigger,
+[data-reduce-motion="true"] .custom-select-icon,
+[data-reduce-motion="true"] .custom-select-search-input,
+[data-reduce-motion="true"] .custom-select-option {
+  transition: none;
+}

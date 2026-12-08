@@ -1,6 +1,7 @@
 /* Hallmark · v2.0.0 · redesign: full · shape: app screen · theme: custom · signature: aperture dock and framed image bench · genre: modern-minimal */
 /* The fixed icon rail anchors each workspace. Orbit accents identify the active operation. */
 @import "tailwindcss";
+@import "./design-system.css";
 
 /* ============================================
    Astro Studio · image workspace

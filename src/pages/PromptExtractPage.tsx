@@ -1,4 +1,5 @@
 import { ChevronDown, Check, CircleCheck, Copy, Heart, History, ImagePlus, Loader2, RotateCcw, ScanLine, NotebookPen, ArrowUpRight, Settings } from "lucide-react";
+import HistoryImage from "../components/common/HistoryImage";
 import { IconButton } from "../components/common/IconButton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -35,6 +36,7 @@ export default function PromptExtractPage() {
   const draftRevision = useRef(0);
   const [imagePath, setImagePath] = useState("");
   const [prompt, setPrompt] = useState("");
+  const [hasResult, setHasResult] = useState(false);
   const [copied, setCopied] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(true);
   const [selectedConfigId, setSelectedConfigId] = useState("");
@@ -74,6 +76,8 @@ export default function PromptExtractPage() {
       if (paths.length > 0) {
         draftRevision.current += 1;
         setImagePath(paths[0]);
+        setHasResult(false);
+        setPrompt("");
       }
     } catch (error) {
       setActionError(error instanceof Error ? error.message : String(error));
@@ -93,7 +97,7 @@ export default function PromptExtractPage() {
         configId: selectedConfigId,
         language,
       });
-      if (revision === draftRevision.current) setPrompt(result.prompt);
+      if (revision === draftRevision.current) { setPrompt(result.prompt); setHasResult(true); }
     } catch (error) {
       if (revision === draftRevision.current) {
         setActionError(error instanceof Error ? error.message : String(error));
@@ -157,6 +161,7 @@ export default function PromptExtractPage() {
       draftRevision.current += 1;
       setImagePath(historyItem.image_path);
       setPrompt(historyItem.prompt);
+      setHasResult(true);
       setCopied(false);
       setFavoriteError(null);
       setCopyError(null);
@@ -174,7 +179,7 @@ export default function PromptExtractPage() {
           </h1>
         </header>
 
-        <div className="extract-layout">
+        <div className="extract-layout" data-empty={!imagePath && !hasResult || undefined}>
         <div className="extract-desk">
           <section className="extract-source flex min-w-0 flex-col gap-3">
             <div>
@@ -203,7 +208,7 @@ export default function PromptExtractPage() {
                 </span>
               )}
             </button>
-            {!imagePath && <p className="text-xs text-muted">{t("extract.uploadHint")}</p>}
+
 
             <label className="flex flex-col gap-1.5 text-xs font-medium text-muted">
               {t("studio.visionModel", { defaultValue: "Vision model" })}
@@ -232,9 +237,9 @@ export default function PromptExtractPage() {
 
             <div className="extract-source-submit">
               <div className="min-w-0">
-                <p title={imagePath || undefined} className="truncate text-xs text-muted">
-                  {imagePath || t("extract.noImageSelected")}
-                </p>
+                {imagePath && <p title={imagePath} className="truncate text-xs text-muted">
+                  {imagePath.split(/[\\/]/).pop()}
+                </p>}
               </div>
               <div className="flex gap-2">
                 <button
@@ -280,7 +285,7 @@ export default function PromptExtractPage() {
               </div>
             </div>
 
-            <textarea
+            {hasResult ? <textarea
               value={prompt}
               aria-label={t("extract.resultTitle")}
               onChange={(event) => {
@@ -292,7 +297,7 @@ export default function PromptExtractPage() {
               placeholder={t("extract.resultPlaceholder")}
               spellCheck={false}
               className="extract-transcript focus-ring min-h-44 flex-1 w-full resize-y p-4 text-sm leading-7 placeholder:text-muted"
-            />
+            /> : <p className="extract-result-empty text-sm text-muted" role="status">{t("extract.resultPlaceholder")}</p>}
 
             {copyError && (
               <p role="alert" className="text-xs text-error">
@@ -308,7 +313,7 @@ export default function PromptExtractPage() {
               </div>
             )}
 
-            <div className="extract-result-actions flex flex-wrap gap-2">
+            {hasResult && <div className="extract-result-actions flex flex-wrap gap-2">
               <IconButton
                 icon={copied ? Check : Copy}
                 label={copied ? t("extract.copied") : t("extract.copy")}
@@ -333,7 +338,7 @@ export default function PromptExtractPage() {
                 {t("extract.usePrompt")}
                 <ArrowUpRight size={16} aria-hidden />
               </button>
-            </div>
+            </div>}
           </section>
         </div>
 
@@ -378,10 +383,11 @@ export default function PromptExtractPage() {
 
                 return (
                   <div key={historyItem.id} className="extract-history-entry relative" data-selected={isActive}>
-                    <img
-                      src={toAssetUrl(historyItem.image_path)}
-                      alt=""
-                      className="extract-history-image" loading="lazy" decoding="async"
+                    <HistoryImage key={historyItem.image_path} owner="extraction" recordId={historyItem.id} path={historyItem.image_path}
+                      className="extract-history-image" onRelink={path => {
+                        if (imagePath === historyItem.image_path) setImagePath(path);
+                        void history.refetch();
+                      }}
                     />
                     <div className="min-w-0 flex-1">
                       <p className="text-xs text-muted">
@@ -390,13 +396,14 @@ export default function PromptExtractPage() {
                       <p className="mt-1 line-clamp-2 text-sm font-medium leading-relaxed text-foreground">
                         {historyItem.prompt}
                       </p>
-                      <p className="mt-1 truncate text-xs text-muted">
-                        {historyItem.image_path}
+                      <p title={historyItem.image_path} className="mt-1 truncate text-xs text-muted">
+                        {historyItem.image_path.split(/[\\/]/).pop()}
                       </p>
                     </div>
                     <IconButton
-                      icon={isActive ? CircleCheck : History}
-                      label={historyItem.prompt}
+                      showLabel icon={isActive ? CircleCheck : ArrowUpRight}
+                      label={t("generationDesign.openRecord")}
+                      aria-label={t("generationDesign.openRecord") + " · " + historyItem.prompt.slice(0, 40)}
                       aria-pressed={isActive}
                       className="after:absolute after:inset-0"
                       onClick={() => handleSelectHistory(historyItem)}

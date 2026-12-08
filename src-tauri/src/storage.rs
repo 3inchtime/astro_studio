@@ -176,20 +176,21 @@ impl StoragePaths {
 /// Prevent simultaneous processes from opening the same application library set.
 pub(crate) struct LibraryLock(File);
 impl LibraryLock {
-    pub(crate) fn acquire(bootstrap: &Path) -> Result<Self, String> {
-        fs::create_dir_all(bootstrap).map_err(|e| e.to_string())?;
+    pub(crate) fn acquire(bootstrap: &Path) -> std::io::Result<Option<Self>> {
+        fs::create_dir_all(bootstrap)?;
         let file = OpenOptions::new()
             .create(true)
             .truncate(false)
             .read(true)
             .write(true)
-            .open(bootstrap.join("library.lock"))
-            .map_err(|e| e.to_string())?;
-        file.try_lock_exclusive().map_err(|_| {
-            "Astro Studio is already using this library. Close the other instance first."
-                .to_string()
-        })?;
-        Ok(Self(file))
+            .open(bootstrap.join("library.lock"))?;
+        match file.try_lock_exclusive() {
+            Ok(()) => Ok(Some(Self(file))),
+            Err(error) if error.raw_os_error() == fs2::lock_contended_error().raw_os_error() => {
+                Ok(None)
+            }
+            Err(error) => Err(error),
+        }
     }
 }
 impl Drop for LibraryLock {
@@ -282,10 +283,10 @@ mod tests {
     #[test]
     fn exclusive_library_lock_is_released_when_process_handle_closes() {
         let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
-        let lock = LibraryLock::acquire(&root).unwrap();
-        assert!(LibraryLock::acquire(&root).is_err());
+        let lock = LibraryLock::acquire(&root).unwrap().unwrap();
+        assert!(matches!(LibraryLock::acquire(&root), Ok(None)));
         drop(lock);
-        let next = LibraryLock::acquire(&root).unwrap();
+        let next = LibraryLock::acquire(&root).unwrap().unwrap();
         drop(next);
         fs::remove_dir_all(root).unwrap();
     }

@@ -164,9 +164,9 @@ describe("ProjectHomePage", () => {
       </MemoryRouter>,
     );
     fireEvent.click(
-      await screen.findByRole("button", { name: "studio.project.continue" }),
+      await screen.findByRole("button", { name: /studio.project.continue/ }),
     );
-    expect(navigate).toHaveBeenCalledWith(ROUTES.projectChat("project-1"));
+    expect(navigate).toHaveBeenCalledWith(ROUTES.projectChat("project-1", "conversation-1"));
   });
 
   it("distinguishes an unavailable project from a missing project and retries", async () => {
@@ -243,7 +243,7 @@ describe("ProjectHomePage", () => {
         screen.getByRole("heading", { name: "Project B" }),
       ).toBeInTheDocument();
       fireEvent.click(
-        screen.getByRole("button", { name: "studio.project.continue" }),
+        screen.getByRole("button", { name: /studio.project.continue/ }),
       );
       expect(navigate).toHaveBeenLastCalledWith(
         ROUTES.projectChat("project-2"),
@@ -275,7 +275,7 @@ describe("ProjectHomePage", () => {
       );
     });
 
-    expect(screen.getByText("projects.imageCountValue")).toBeInTheDocument();
+    expect(screen.queryByText("projects.imageCountValue")).not.toBeInTheDocument();
   });
 
   it("opens a recent conversation from the overview", async () => {
@@ -284,7 +284,7 @@ describe("ProjectHomePage", () => {
         <Routes><Route path={ROUTE_PATHS.projectHome} element={<ProjectHomePage />} /></Routes>
       </MemoryRouter>,
     );
-    fireEvent.click(await screen.findByRole("button", { name: /Homepage hero direction/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Homepage hero direction" }));
     expect(getConversations).toHaveBeenCalledWith(undefined, "project-1", false);
     expect(navigate).toHaveBeenLastCalledWith(ROUTES.projectChat("project-1", "conversation-1"));
   });
@@ -298,7 +298,7 @@ describe("ProjectHomePage", () => {
     );
     expect(await screen.findByText("studio.project.conversationsFailed")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "studio.project.retryConversations" }));
-    expect(await screen.findByRole("button", { name: /Homepage hero direction/ })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Homepage hero direction" })).toBeInTheDocument();
     expect(searchGenerations).toHaveBeenCalledTimes(1);
   });
 

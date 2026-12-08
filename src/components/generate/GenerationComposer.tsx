@@ -1,4 +1,4 @@
-import { ArrowUp, BrainCircuit, ImagePlus, ListX, Loader2, RotateCcw, Settings, SendHorizontal, Sparkles, Undo2, Wand2, X } from "lucide-react";
+import { ArrowUp, BrainCircuit, ImagePlus, ListX, Loader2, RotateCcw, Settings, SendHorizontal, Sparkles, Undo2, Wand2, X, AlertCircle } from "lucide-react";
 import { IconButton } from "../common/IconButton";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -26,6 +26,75 @@ import type {
 import GenerationParameters from "./GenerationParameters";
 import { image26ValidationError } from "../../lib/image26Options";
 import OptimizePromptModal from "./OptimizePromptModal";
+import type { TFunction } from "i18next";
+
+// Source image card component with error handling
+function SourceImageCard({
+  source,
+  isVisualThinking,
+  agentTextOnly,
+  selectedVisualPaths,
+  onToggleSelection,
+  onRemove,
+  t,
+}: {
+  source: EditSourceImage;
+  isVisualThinking: boolean;
+  agentTextOnly?: boolean;
+  selectedVisualPaths: string[];
+  onToggleSelection: (path: string, checked: boolean) => void;
+  onRemove: () => void;
+  t: TFunction;
+}) {
+  const [imageError, setImageError] = useState(false);
+  const isSelected = selectedVisualPaths.includes(source.path);
+  const isDisabled = !isSelected && selectedVisualPaths.length >= 3;
+
+  return (
+    <div className="studio-card relative overflow-hidden rounded-[12px]">
+      {imageError ? (
+        <div
+          className={`flex flex-col items-center justify-center gap-1 bg-surface-muted ${
+            isVisualThinking ? "h-16 w-16" : "h-12 w-12"
+          }`}
+        >
+          <AlertCircle size={16} className="text-muted" />
+          <span className="text-[10px] text-muted">{t("generate.imageUnavailable", { defaultValue: "不可用" })}</span>
+        </div>
+      ) : (
+        <img
+          src={toAssetUrl(source.path)}
+          alt={source.label}
+          className={isVisualThinking ? "h-16 w-16 object-cover" : "h-12 w-12 object-cover"}
+          onError={() => setImageError(true)}
+        />
+      )}
+      {isVisualThinking && !agentTextOnly && (
+        <label className="absolute bottom-0 left-0 flex h-8 w-8 cursor-pointer items-center justify-center rounded-tr-lg bg-surface/95">
+          <input
+            type="checkbox"
+            aria-label={t("promptVision.selectReference", { name: source.label })}
+            checked={isSelected}
+            disabled={isDisabled}
+            onChange={(event) => onToggleSelection(source.path, event.target.checked)}
+            className="focus-ring h-4 w-4 accent-primary disabled:cursor-not-allowed disabled:opacity-40"
+          />
+        </label>
+      )}
+      <button
+        onClick={onRemove}
+        className="focus-ring absolute right-1 top-1 flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg border border-white/20 bg-black/60 text-white transition-colors hover:bg-black/80"
+        aria-label={t("generate.removeSource")}
+        title={t("generate.removeSource")}
+      >
+        <X size={12} />
+      </button>
+      <div className="max-w-20 truncate px-2 py-1 text-xs text-muted">
+        {source.label}
+      </div>
+    </div>
+  );
+}
 
 export interface GenerationComposerProps {
   interactionDisabled?: boolean;
@@ -441,32 +510,22 @@ export default function GenerationComposer({
                   </div>
                   <div className="flex gap-2 overflow-x-auto pb-1">
                     {editSources.map((source) => (
-                      <div
+                      <SourceImageCard
                         key={source.id}
-                        className="studio-card relative overflow-hidden rounded-[12px]"
-                      >
-                        <img
-                          src={toAssetUrl(source.path)}
-                          alt={source.label}
-                          className={isVisualThinking ? "h-16 w-16 object-cover" : "h-12 w-12 object-cover"}
-                        />
-                        {isVisualThinking && !agentTextOnly && <label className="absolute bottom-0 left-0 flex h-8 w-8 cursor-pointer items-center justify-center rounded-tr-lg bg-surface/95">
-                          <input type="checkbox" aria-label={t("promptVision.selectReference", { name: source.label })} checked={selectedVisualPaths.includes(source.path)} disabled={!selectedVisualPaths.includes(source.path) && selectedVisualPaths.length >= 3}
-                            onChange={(event) => onAgentVisualSourcePathsChange?.(event.target.checked ? [...selectedVisualPaths, source.path] : selectedVisualPaths.filter((path) => path !== source.path))}
-                            className="focus-ring h-4 w-4 accent-primary disabled:cursor-not-allowed disabled:opacity-40" />
-                        </label>}
-                        <button
-                          onClick={() => onRemoveEditSource(source.id)}
-                          className="focus-ring absolute right-1 top-1 flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg border border-white/20 bg-black/60 text-white transition-colors hover:bg-black/80"
-                          aria-label={t("generate.removeSource")}
-                          title={t("generate.removeSource")}
-                        >
-                          <X size={12} />
-                        </button>
-                        <div className="max-w-20 truncate px-2 py-1 text-xs text-muted">
-                          {source.label}
-                        </div>
-                      </div>
+                        source={source}
+                        isVisualThinking={isVisualThinking}
+                        agentTextOnly={agentTextOnly}
+                        selectedVisualPaths={selectedVisualPaths}
+                        onToggleSelection={(path, checked) => {
+                          if (onAgentVisualSourcePathsChange) {
+                            onAgentVisualSourcePathsChange(
+                              checked ? [...selectedVisualPaths, path] : selectedVisualPaths.filter((p) => p !== path)
+                            );
+                          }
+                        }}
+                        onRemove={() => onRemoveEditSource(source.id)}
+                        t={t}
+                      />
                     ))}
                   </div>
                 </div>

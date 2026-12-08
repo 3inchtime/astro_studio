@@ -109,33 +109,43 @@ pub(crate) fn delete_generation(
 }
 
 #[tauri::command]
-pub(crate) fn restore_generation(db: tauri::State<'_, Database>, id: String) -> Result<(), String> {
+pub(crate) fn restore_generation(
+    db: tauri::State<'_, Database>,
+    id: String,
+) -> Result<(Option<String>, Option<String>), String> {
     let _library_operation = crate::storage::write_operation::<String>()?;
     log::info!("Restoring generation {}", id);
-    let conn = db.conn.lock().map_err(|e| e.to_string())?;
-    let conversation_id = conn
-        .query_row(
-            "SELECT conversation_id FROM generations WHERE id = ?1",
-            params![id.as_str()],
-            |row| row.get::<_, Option<String>>(0),
-        )
-        .ok()
-        .flatten();
+    let mut conn = db.conn.lock().map_err(|e| e.to_string())?;
+    restore_generation_record(&mut conn, &id).map_err(|e| e.to_string())
+}
 
-    conn.execute(
-        "UPDATE generations SET deleted_at = NULL WHERE id = ?1",
-        params![id],
-    )
-    .map_err(|e| e.to_string())?;
-
-    if let Some(conversation_id) = conversation_id {
-        conn.execute(
-            "UPDATE conversations SET deleted_at = NULL, archived_at = NULL, updated_at = ?1 WHERE id = ?2",
-            params![crate::current_timestamp(), conversation_id],
-        )
-        .map_err(|e| e.to_string())?;
+fn restore_generation_record(
+    conn: &mut Connection,
+    id: &str,
+) -> rusqlite::Result<(Option<String>, Option<String>)> {
+    let tx = conn.transaction()?;
+    let (conversation, project_name, title) = tx.query_row(
+        "SELECT c.id, CASE WHEN p.id != 'default' THEN p.name END, c.title
+         FROM generations g LEFT JOIN conversations c ON c.id=g.conversation_id
+         LEFT JOIN projects p ON p.id=c.project_id WHERE g.id=?1",
+        [id],
+        |row| {
+            Ok((
+                row.get::<_, Option<String>>(0)?,
+                row.get::<_, Option<String>>(1)?,
+                row.get::<_, Option<String>>(2)?,
+            ))
+        },
+    )?;
+    tx.execute("UPDATE generations SET deleted_at=NULL WHERE id=?1", [id])?;
+    if let Some(conversation) = conversation {
+        tx.execute(
+            "UPDATE conversations SET deleted_at=NULL, archived_at=NULL, updated_at=?1 WHERE id=?2",
+            params![crate::current_timestamp(), conversation],
+        )?;
     }
-    Ok(())
+    tx.commit()?;
+    Ok((project_name, title))
 }
 
 #[tauri::command]
@@ -157,6 +167,26 @@ pub(crate) fn permanently_delete_generation(
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn restore_reports_the_destination_and_makes_conversation_visible() {
+        let mut conn = Connection::open_in_memory().unwrap();
+        conn.execute_batch("CREATE TABLE projects(id TEXT, name TEXT);
+            CREATE TABLE conversations(id TEXT, project_id TEXT, title TEXT, deleted_at TEXT, archived_at TEXT, updated_at TEXT);
+            CREATE TABLE generations(id TEXT, conversation_id TEXT, deleted_at TEXT);
+            INSERT INTO projects VALUES('p','Campaign');
+            INSERT INTO conversations VALUES('c','p','Night scene','yesterday','yesterday','yesterday');
+            INSERT INTO generations VALUES('g','c','yesterday'), ('legacy',NULL,'yesterday');").unwrap();
+        assert_eq!(
+            restore_generation_record(&mut conn, "g").unwrap(),
+            (Some("Campaign".into()), Some("Night scene".into()))
+        );
+        assert_eq!(
+            restore_generation_record(&mut conn, "legacy").unwrap(),
+            (None, None)
+        );
+        assert!(conn.query_row("SELECT c.deleted_at IS NULL AND c.archived_at IS NULL AND g.deleted_at IS NULL FROM conversations c JOIN generations g ON g.conversation_id=c.id", [], |row| row.get::<_, bool>(0)).unwrap());
+    }
 
     #[test]
     fn confirmed_deletion_removes_a_referenced_image_and_thumbnail() {

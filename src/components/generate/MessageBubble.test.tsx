@@ -31,6 +31,19 @@ vi.mock("./GenerationLoadingScene", () => ({
 }));
 
 describe("MessageBubble", () => {
+  it("removes the standalone recipe row for compact image results only", () => {
+    const message: Message = { id: "result", role: "assistant", content: "", status: "complete",
+      createdAt: "2026-12-09", generationId: "g", images: [{ path: "/one.png", imageId: "one", generationId: "g" }] };
+    const reuse = vi.fn();
+    const { rerender } = render(<MessageBubble compact message={message} onReuseRecipe={reuse} />);
+    expect(screen.queryByRole("button", {name: "recipe.regenerate"})).toBeNull();
+    rerender(<MessageBubble compact message={{...message, status:"failed", images:[]}} onReuseRecipe={reuse} />);
+    expect(screen.getByRole("button", {name:"recipe.regenerate"})).toBeInTheDocument();
+    rerender(<MessageBubble message={message} onReuseRecipe={reuse} />);
+    fireEvent.click(screen.getByRole("button", {name:"recipe.regenerate"}));
+    expect(reuse).toHaveBeenCalledWith("g","generate");
+  });
+
   it("expands and collapses a long prompt without losing its content", () => {
     const content = "Detailed lighting and composition. ".repeat(20);
     render(
@@ -51,6 +64,18 @@ describe("MessageBubble", () => {
       screen.getByRole("button", { name: "studio.collapsePrompt" }),
     ).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText(content.trim())).not.toHaveClass("line-clamp-3");
+  });
+
+  it("groups missing originals once and keeps individual relink actions", () => {
+    const sourceImages = ["/gone/first.png", "/gone/second.png"].map((path,index) => ({
+      path, imageId: String(index), generationId: "generation",
+    }));
+    render(<MessageBubble message={{id:"user",role:"user",content:"Keep this text",sourceImages,status:"complete",createdAt:"2026-12-08"}} />);
+    for (const image of screen.getAllByRole("img")) fireEvent.error(image);
+    expect(screen.getByText("generationDesign.missingReferences")).toBeInTheDocument();
+    expect(screen.queryByText("nodes.editCompare.unavailable")).toBeNull();
+    expect(screen.getAllByRole("button",{name:"generationDesign.relink"})).toHaveLength(2);
+    expect(screen.getByText("Keep this text")).toBeInTheDocument();
   });
 
   it("limits source image max height to 80% of the chat viewport height", () => {

@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { CredentialInput } from "./CredentialInput";
 import { revealProviderApiKey } from "../../features/settings/commands";
 import { Check, Circle, CircleCheck, Globe, Plus, RotateCcw, Route, Save, SquarePen, Trash2, X } from "lucide-react";
@@ -10,7 +11,7 @@ import type {
   ImageModel,
   ModelProviderProfilesState,
 } from "../../types";
-import { IMAGE_MODEL_CATALOG } from "../../lib/modelCatalog";
+import { getImageModelCatalogEntry, IMAGE_MODEL_CATALOG } from "../../lib/modelCatalog";
 import {
   defaultBaseUrlForModel,
   defaultEditUrlForModel,
@@ -49,7 +50,8 @@ interface ModelSettingsPanelProps {
   onCancelProviderEdit: () => void;
 }
 
-
+const modelBrands = [...new Set(IMAGE_MODEL_CATALOG.map(entry => entry.provider))];
+const brandNames: Record<string, string> = { openai: "OpenAI", google: "Google" };
 
 export function ModelSettingsPanel({
   t,
@@ -80,30 +82,45 @@ export function ModelSettingsPanel({
   const selectedProvider =
     providerState.profiles.find((provider) => provider.id === selectedProviderId) ??
     providerState.profiles[0];
+  const currentModel = getImageModelCatalogEntry(imageModel);
+  const [brand, setBrand] = useState(currentModel.provider);
+  useEffect(() => {
+    setBrand(currentModel.provider);
+  }, [imageModel, currentModel.provider]);
+
   const modelPicker = (
     <div className="settings-model-picker">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-base font-semibold">{t("settings.imageGenerationConfig")}</h3>
-        <IconButton
-          icon={modelSaved ? Check : Save}
-          label={t(modelSaved ? "settings.saved" : "settings.saveModel")}
-          onClick={onSaveModel}
-          className="studio-control focus-ring studio-button"
-        />
+        <div className="flex items-center gap-2">
+          {brand !== currentModel.provider && <span className="text-xs text-muted">{currentModel.label}</span>}
+          <IconButton showLabel
+            icon={modelSaved ? Check : Save}
+            label={t(modelSaved ? "settings.saved" : "settings.saveModel")}
+            onClick={onSaveModel}
+            className="studio-control focus-ring studio-button"
+          />
+        </div>
       </div>
-      <div className="settings-model-list" role="group" aria-label={t("settings.imageGenerationConfig")}>
-        {IMAGE_MODEL_CATALOG.map((entry) => (
-          <div key={entry.id} className="settings-model-choice relative" data-selected={imageModel === entry.id}>
-            <span>{entry.label}</span>
-            <IconButton
-              icon={imageModel === entry.id ? CircleCheck : Circle}
-              label={entry.label}
-              aria-pressed={imageModel === entry.id}
-              onClick={() => onSelectImageModel(entry.id)}
-              className="settings-row-action"
-            />
-          </div>
+      <div className="settings-model-brands" role="group" aria-label={t("studio.imageProvider")}>
+        {modelBrands.map(id => (
+          <button key={id} type="button" className="focus-ring" aria-pressed={brand === id} onClick={() => setBrand(id)}>
+            {brandNames[id] ?? id}
+          </button>
         ))}
+      </div>
+      <div className="settings-model-list" role="group" aria-label={brandNames[brand] ?? brand}>
+        {IMAGE_MODEL_CATALOG.filter(entry => entry.provider === brand).map(entry => {
+          const selected = imageModel === entry.id;
+          const Indicator = selected ? CircleCheck : Circle;
+          return (
+            <button key={entry.id} type="button" className="settings-model-choice focus-ring"
+              aria-pressed={selected} onClick={() => onSelectImageModel(entry.id)}>
+              <span>{entry.label}</span>
+              <Indicator size={17} aria-hidden="true" />
+            </button>
+          );
+        })}
       </div>
     </div>
   );
@@ -183,6 +200,14 @@ export function ModelSettingsPanel({
   }
   const hasSavedKey = selectedProvider.api_key_configured && selectedProvider.credential_update?.action !== "clear";
   const endpointSettings = selectedProvider.endpoint_settings;
+  const base = endpointSettings.base_url.trim().replace(/\/+$/, "") || currentModel.connectionDefaults.baseUrl;
+  const previewUrl = (kind: "generationUrl" | "editUrl") => {
+    if (currentModel.protocol === "gemini-generate-content") {
+      if (base.endsWith(":generateContent")) return base;
+      if (base.endsWith(currentModel.providerModelId)) return base + ":generateContent";
+    }
+    return base + currentModel.connectionDefaults[kind].slice(currentModel.connectionDefaults.baseUrl.length);
+  };
   // Empty URLs use the model defaults. Only validate fields used by this mode.
   const validEndpoint = (value: string) => {
     if (!value.trim()) return true;
@@ -235,7 +260,7 @@ export function ModelSettingsPanel({
                     className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border-subtle bg-surface text-muted transition-colors hover:border-border hover:text-foreground"
                   />
                 </div>
-                <div className="space-y-2">
+                <div className="settings-provider-list space-y-2">
                   {providerState.profiles.map((provider) => {
                     const selected = provider.id === selectedProvider.id;
                     const active = provider.id === providerState.active_provider_id;
@@ -320,22 +345,30 @@ export function ModelSettingsPanel({
 
                   <div className="grid gap-2 rounded-lg border border-border-subtle bg-surface p-1 sm:grid-cols-2">
                     {(["base_url", "full_url"] as EndpointMode[]).map((mode) => (
-                      <IconButton
+                      <button
+                        type="button"
                         aria-pressed={endpointSettings.mode === mode}
-                        icon={mode === "base_url" ? Globe : Route}
-                        label={t(mode === "base_url" ? "settings.endpointBaseUrlMode" : "settings.endpointFullUrlMode")}
                         key={mode}
                         onClick={() => onProviderEndpointModeChange(mode)}
-                        className={`min-h-10 rounded-[8px] px-3 py-2 text-xs font-medium transition-colors ${
+                        className={`focus-ring flex min-h-10 items-center justify-center gap-2 rounded-[8px] px-3 py-2 text-xs font-medium transition-colors ${
                           endpointSettings.mode === mode
-                            ? "bg-subtle text-foreground "
+                            ? "bg-subtle text-foreground"
                             : "text-muted hover:text-foreground"
                         }`}
-                      />
+                      >
+                        {mode === "base_url" ? <Globe size={16} /> : <Route size={16} />}
+                        <span>{t(mode === "base_url" ? "settings.endpointBaseUrlMode" : "settings.endpointFullUrlMode")}</span>
+                      </button>
                     ))}
                   </div>
 
-                  <p className="text-xs leading-relaxed text-muted">{t(endpointSettings.mode === "base_url" ? "settings.endpointBaseUrlMode" : "settings.endpointFullUrlMode")}</p>
+                  {endpointSettings.mode === "base_url" && !invalidBaseUrl && (
+                    <dl className="grid gap-1 break-all text-xs text-muted">
+                      <div><dt>{t("settings.generationUrl")}</dt><dd>{previewUrl("generationUrl")}</dd></div>
+                      {currentModel.supportsEdit && previewUrl("editUrl") !== previewUrl("generationUrl") &&
+                        <div><dt>{t("settings.editUrl")}</dt><dd>{previewUrl("editUrl")}</dd></div>}
+                    </dl>
+                  )}
                   {endpointSettings.mode === "base_url" ? (
                     <label className="grid gap-1.5">
                       <span className="text-xs font-medium text-muted">{t("settings.endpoint")}</span>
@@ -403,6 +436,7 @@ export function ModelSettingsPanel({
                         className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-primary/20 bg-surface px-4 text-sm disabled:cursor-not-allowed disabled:opacity-50 font-medium text-foreground transition-colors hover:border-primary/35 hover:bg-subtle lg:min-w-[104px]"
                       >
                         <Check size={17} aria-hidden="true" />
+                        <span className="whitespace-nowrap">{t("settings.activateProvider")}</span>
                       </motion.button>
                     )}
                     <motion.button
@@ -414,6 +448,7 @@ export function ModelSettingsPanel({
                       className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-primary/20 bg-surface px-4 text-sm disabled:cursor-not-allowed disabled:opacity-50 font-medium text-foreground transition-colors hover:border-primary/35 hover:bg-subtle lg:min-w-[104px]"
                     >
                       {providerSaved ? <Check size={17} aria-hidden="true" /> : <Save size={17} aria-hidden="true" />}
+                      <span className="whitespace-nowrap">{t(providerSaved ? "settings.saved" : "settings.saveProvider")}</span>
                     </motion.button>
                     <motion.button
                       aria-label={t("settings.cancelEdit")}
@@ -423,6 +458,7 @@ export function ModelSettingsPanel({
                       className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-4 text-sm font-medium text-muted transition-colors hover:border-border hover:text-foreground lg:min-w-[104px]"
                     >
                       <X size={17} aria-hidden="true" />
+                      <span className="whitespace-nowrap">{t("settings.cancelEdit")}</span>
                     </motion.button>
                     <motion.button
                       aria-label={t("settings.deleteProvider")}

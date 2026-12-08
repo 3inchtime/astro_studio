@@ -131,7 +131,7 @@ export default function LibraryBackupPanel() {
         {t("backup.description")}
       </p>
       </div>
-      <div className="flex flex-wrap items-start gap-2">
+      <div className="flex flex-col items-start gap-2">
         <IconButton showLabel
           icon={Archive}
           label={t("backup.create")}
@@ -139,6 +139,7 @@ export default function LibraryBackupPanel() {
           disabled={disabled}
           onClick={() => void runBackupOperation(createBackup)}
         />
+        <p className="mt-2 text-xs text-muted">{t("backup.restoreWarning")}</p>
         <IconButton showLabel
           icon={inspecting ? Loader2 : ArchiveRestore}
           label={inspecting ? t("backup.checking") : t("backup.restore")}

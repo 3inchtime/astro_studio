@@ -1,0 +1,212 @@
+/* ============================================
+   Generation Workbench - Optimized Styles
+   ============================================ */
+
+.generation-workbench {
+  background: var(--color-canvas);
+}
+
+.generation-workbench > section {
+  overflow: hidden;
+}
+
+/* Toolbar with improved elevation */
+.generation-tools {
+  display: flex;
+  min-height: 56px; /* Increased from 52px */
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+  justify-content: space-between;
+  padding: var(--space-3) clamp(var(--space-4), 2.6cqw, var(--space-8));
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+  transition: box-shadow var(--motion-instant);
+}
+
+.generation-tools:hover {
+  box-shadow: var(--shadow-md);
+}
+
+/* Title group */
+.generation-title-group {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.generation-title {
+  font-family: var(--font-display);
+  font-size: var(--studio-title-size);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.2;
+}
+
+.generation-title-kicker {
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+/* Mode Switcher - Traditional/Nodes */
+.generation-modes {
+  --mode-size: 36px;
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-muted);
+  margin-inline-start: var(--space-2);
+  box-shadow: var(--shadow-xs);
+}
+
+.generation-modes::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-inline-start: 3px;
+  top: 3px;
+  width: var(--mode-size);
+  height: var(--mode-size);
+  border-radius: 50%;
+  background: var(--color-signal);
+  transition: transform var(--motion-fast) var(--easing-default);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.generation-modes[data-second="true"]::before {
+  transform: translateX(calc(var(--mode-size) + 2px));
+}
+
+.generation-mode {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--mode-size);
+  height: var(--mode-size);
+  padding: 0;
+  border-radius: 50%;
+  color: var(--color-muted);
+  cursor: pointer;
+  transition: color var(--motion-instant);
+  position: relative;
+  z-index: 1;
+}
+
+.generation-mode span {
+  display: none;
+}
+
+.generation-mode[aria-pressed="true"] {
+  color: var(--color-on-signal);
+  background: transparent;
+  box-shadow: none;
+}
+
+.generation-mode:not([aria-pressed="true"]):hover {
+  color: var(--color-foreground);
+}
+
+/* Design link button */
+.generation-design-link {
+  color: var(--color-muted);
+  transition: all var(--motion-instant);
+}
+
+.generation-design-link:hover {
+  color: var(--color-foreground);
+  background: var(--color-surface-muted);
+  transform: translateY(-1px);
+}
+
+/* Toolbar buttons - unified style */
+.generation-toolbar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  height: 36px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-foreground);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--motion-instant) var(--easing-default);
+}
+
+.generation-toolbar-btn:hover {
+  background: var(--color-surface-muted);
+  border-color: var(--color-control-border);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-xs);
+}
+
+.generation-toolbar-btn:active {
+  transform: translateY(0);
+  box-shadow: none;
+}
+
+.generation-toolbar-btn svg {
+  width: 16px;
+  height: 16px;
+  opacity: 0.7;
+  transition: opacity var(--motion-instant);
+}
+
+.generation-toolbar-btn:hover svg {
+  opacity: 1;
+}
+
+/* Parameters section */
+#generation-parameters {
+  background: var(--color-surface);
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+  .generation-tools {
+    min-height: 48px;
+    padding: var(--space-2) var(--space-4);
+  }
+
+  .generation-title {
+    font-size: 18px;
+  }
+
+  .generation-toolbar-btn span {
+    display: none;
+  }
+
+  .generation-toolbar-btn {
+    padding: var(--space-2);
+    width: 36px;
+    justify-content: center;
+  }
+}
+
+/* Reduce motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  .generation-modes::before {
+    transition: none;
+  }
+
+  .generation-tools,
+  .generation-toolbar-btn,
+  .generation-design-link {
+    transition: none;
+  }
+}
+
+[data-reduce-motion="true"] .generation-modes::before {
+  transition: none;
+}

@@ -5,6 +5,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProviderDiagnostics } from "./ProviderDiagnostics";
@@ -49,7 +50,7 @@ describe("provider diagnostics", () => {
       code: "network_error", conversation_id: "failed-test-conversation",
     });
     render(<ProviderDiagnostics model="gpt-image-2" profile={profile} dirty={false} />, { wrapper: MemoryRouter });
-    fireEvent.click(screen.getByRole("button", { name: "Test one image…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send test image request" }));
     await screen.findByRole("dialog");
     fireEvent.click(screen.getByRole("button", { name: "Generate one test image" }));
     expect(await screen.findByRole("link", { name: "Open test conversation" })).toHaveAttribute("href", "/projects/default/chat/failed-test-conversation");
@@ -67,7 +68,7 @@ describe("provider diagnostics", () => {
       code: "validation_error", conversation_id: null,
     });
     render(<ProviderDiagnostics model="gpt-image-2" profile={profile} dirty={false} />, { wrapper: MemoryRouter });
-    fireEvent.click(screen.getByRole("button", { name: "Test one image…" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send test image request" }));
     await screen.findByRole("dialog");
     fireEvent.click(screen.getByRole("button", { name: "Generate one test image" }));
     expect(await screen.findByText(/Could not check this saved provider/)).toBeInTheDocument();
@@ -89,7 +90,7 @@ describe("provider diagnostics", () => {
       { wrapper: MemoryRouter },
     );
     fireEvent.click(
-      screen.getByRole("button", { name: "Diagnose connection" }),
+      screen.getByRole("button", { name: "Check connection" }),
     );
     view.rerender(
       <ProviderDiagnostics
@@ -100,7 +101,7 @@ describe("provider diagnostics", () => {
     );
     await act(async () => resolve(result));
     expect(
-      screen.getByRole("button", { name: "Diagnose connection" }),
+      screen.getByRole("button", { name: "Check connection" }),
     ).toBeDisabled();
     expect(screen.queryByText("Model available")).not.toBeInTheDocument();
     expect(
@@ -134,10 +135,16 @@ describe("provider diagnostics", () => {
       />,
       { wrapper: MemoryRouter },
     );
-    fireEvent.click(screen.getByRole("button", { name: "Test one image…" }));
-    await screen.findByRole("dialog");
-    expect(screen.getByText(/1024x1024/)).toBeInTheDocument();
-    expect(screen.getByText(/may incur a charge/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Send test image request" }));
+    const dialog = await screen.findByRole("dialog");
+    const title = within(dialog).getByRole("heading", { name: /one potentially paid test image/i });
+    expect(title.nextElementSibling).toHaveTextContent("Saved provider · gpt-image-2");
+    const cancel = within(dialog).getByRole("button", { name: "Cancel" });
+    expect(cancel).toHaveTextContent("Cancel");
+    expect(within(dialog).getByRole("button", { name: "Generate one test image" })).toHaveTextContent("Generate one test image");
+    await waitFor(() => expect(cancel).toHaveFocus());
+    expect(within(dialog).getByText(/1024x1024/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/may incur a charge/)).toBeInTheDocument();
     expect(runProviderSmokeTest).not.toHaveBeenCalled();
     fireEvent.click(
       screen.getByRole("button", { name: "Generate one test image" }),

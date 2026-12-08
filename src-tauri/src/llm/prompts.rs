@@ -69,6 +69,40 @@ pub(crate) const EXTRACTIONS_ARTIFACTS: &[ArtifactColumn] = &[ArtifactColumn::ne
     ArtifactKind::File,
 )];
 
+pub(crate) fn relink_history_image(
+    db: &Database,
+    owner: &str,
+    record_id: &str,
+    index: Option<usize>,
+    old_path: &str,
+    new_path: &str,
+) -> Result<(), AppError> {
+    if !db.image_file_exists(new_path)? {
+        return Err(AppError::Validation {
+            message: "Choose an image from the library.".into(),
+        });
+    }
+    let conn = db.connection()?;
+    let changed = match (owner, index) {
+        ("extraction", None) => conn.execute(
+            "UPDATE prompt_extractions SET image_path=?1 WHERE id=?2 AND image_path=?3",
+            rusqlite::params![new_path, record_id, old_path],
+        )?,
+        ("generation", Some(i)) => conn.execute(
+            "UPDATE generations SET source_image_paths=json_set(source_image_paths,?1,?2)
+             WHERE id=?3 AND json_extract(source_image_paths,?1)=?4",
+            rusqlite::params![format!("$[{i}]"), new_path, record_id, old_path],
+        )?,
+        _ => 0,
+    };
+    if changed != 1 {
+        return Err(AppError::Validation {
+            message: "The history reference changed. Reopen it and try again.".into(),
+        });
+    }
+    Ok(())
+}
+
 fn insert_prompt_extraction(
     db: &Database,
     image_path: &str,
@@ -299,6 +333,80 @@ mod tests {
         let db = Database::open(&db_path).unwrap();
         db.run_migrations().unwrap();
         (db, db_path)
+    }
+
+    #[test]
+    fn relinks_only_the_selected_history_reference_and_preserves_results_across_reopen() {
+        let (db, path) = temp_test_db("history-relink");
+        let extraction =
+            insert_prompt_extraction(&db, "/gone.png", "saved text", "vision").unwrap();
+        db.connection()
+            .unwrap()
+            .execute_batch(
+                r#"
+            INSERT INTO canvas_assets(id,file_path) VALUES ('managed','/managed.png');
+            INSERT INTO generations(id,prompt,engine,source_image_paths)
+              VALUES ('gen','original prompt','gpt-image-2','["/gone.png","/gone.png"]');
+            INSERT INTO images(id,generation_id,file_path) VALUES ('image','gen','/poster.png');
+        "#,
+            )
+            .unwrap();
+        relink_history_image(
+            &db,
+            "extraction",
+            &extraction.id,
+            None,
+            "/gone.png",
+            "/managed.png",
+        )
+        .unwrap();
+        relink_history_image(
+            &db,
+            "generation",
+            "gen",
+            Some(1),
+            "/gone.png",
+            "/managed.png",
+        )
+        .unwrap();
+        assert!(relink_history_image(
+            &db,
+            "generation",
+            "gen",
+            Some(1),
+            "/gone.png",
+            "/managed.png"
+        )
+        .is_err());
+        assert!(relink_history_image(
+            &db,
+            "generation",
+            "gen",
+            Some(0),
+            "/gone.png",
+            "/unregistered.png"
+        )
+        .is_err());
+        drop(db);
+        let reopened = Database::open(&path).unwrap();
+        let restored = get_prompt_extractions(&reopened, Some(1)).unwrap();
+        assert_eq!(
+            (&*restored[0].prompt, &*restored[0].image_path),
+            ("saved text", "/managed.png")
+        );
+        let row: (String,String,String) = reopened.connection().unwrap().query_row(
+            "SELECT g.prompt, g.source_image_paths, i.file_path FROM generations g JOIN images i ON i.generation_id=g.id WHERE g.id='gen'",
+            [], |row| Ok((row.get(0)?,row.get(1)?,row.get(2)?))).unwrap();
+        assert_eq!(
+            row,
+            (
+                "original prompt".into(),
+                r#"["/gone.png","/managed.png"]"#.into(),
+                "/poster.png".into()
+            )
+        );
+        drop(reopened);
+        remove_temp_test_db(path);
     }
 
     fn remove_temp_test_db(db_path: std::path::PathBuf) {

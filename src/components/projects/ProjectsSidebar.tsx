@@ -1,9 +1,10 @@
 import { IconButton } from "../common/IconButton";
 import { useCallback, useEffect, useState } from "react";
-import { Folder, FolderKanban, Plus } from "lucide-react";
+import { FolderKanban, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { createProject, getProjects } from "../../lib/api";
 import type { Project } from "../../types";
+import ProjectMark from "./ProjectMark";
 import ProjectNameDialog from "./ProjectNameDialog";
 
 interface ProjectsSidebarProps {
@@ -53,10 +54,9 @@ export default function ProjectsSidebar({
     <div className="flex h-full flex-col bg-surface">
       <div className="border-b border-border-subtle px-4 py-4">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <FolderKanban size={13} strokeWidth={1.8} />
-            <span>{t("projects.directory")}</span>
-          </div>
+          <IconButton showLabel icon={FolderKanban} label={t("sidebar.allProjects")}
+            aria-current={activeProjectId === null ? "page" : undefined}
+            className="project-directory-link" onClick={() => onSelectProject(null)} />
           <button
             type="button"
             onClick={() => {
@@ -73,19 +73,6 @@ export default function ProjectsSidebar({
       </div>
 
       <div className="flex-1 overflow-y-auto p-2">
-        <IconButton
-          type="button"
-          onClick={() => onSelectProject(null)}
-          aria-current={activeProjectId === null ? "page" : undefined}
-          className={`mb-1 rounded-[8px] transition-colors ${
-            activeProjectId === null
-              ? "bg-surface font-medium text-foreground"
-              : "text-muted hover:bg-subtle hover:text-foreground"
-          }`}
-          icon={FolderKanban}
-          label={t("projects.directory")}
-        />
-
         <div className="mt-2 space-y-1 border-t border-border-subtle pt-2">
           {projects.map((project) => (
             <div
@@ -104,7 +91,7 @@ export default function ProjectsSidebar({
                 title={project.name}
                 className="focus-ring grid shrink-0 place-items-center rounded-sm after:absolute after:inset-0"
               >
-                <Folder size={14} className="shrink-0 text-muted" aria-hidden="true" />
+                <ProjectMark project={project} />
               </button>
               <span className="truncate">{project.name}</span>
             </div>

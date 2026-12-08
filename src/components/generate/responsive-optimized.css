@@ -1,0 +1,241 @@
+/* ============================================
+   Responsive Layout Optimizations
+   ============================================ */
+
+/* ============================================
+   Mobile First Base Styles
+   ============================================ */
+
+/* Small screens (phones) - Base styles above */
+
+/* ============================================
+   Tablet Portrait (≥ 768px)
+   ============================================ */
+@media (min-width: 768px) {
+  /* Workbench */
+  .generation-tools {
+    min-height: 56px;
+    padding: var(--space-3) var(--space-6);
+  }
+
+  /* Composer */
+  .proof-composer {
+    padding: var(--space-2) var(--space-6) var(--space-4);
+  }
+
+  /* Feed */
+  .proof-feed {
+    padding: var(--space-6) var(--space-8) var(--space-4);
+  }
+
+  /* Image Grid - 2 columns */
+  .proof-image-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* ============================================
+   Tablet Landscape / Small Desktop (≥ 1024px)
+   ============================================ */
+@media (min-width: 1024px) {
+  /* Image Grid - up to 3 columns */
+  .proof-image-grid {
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  }
+
+  /* Message max-width increases */
+  [data-message-role="user"] > div {
+    max-width: min(60%, 640px);
+  }
+
+  .studio-card {
+    max-width: min(70vw, 820px);
+  }
+}
+
+/* ============================================
+   Large Desktop (≥ 1280px)
+   ============================================ */
+@media (min-width: 1280px) {
+  /* Composer wider */
+  .proof-composer [data-testid="generation-command-surface"] {
+    max-width: 900px;
+    margin: 0 auto;
+  }
+
+  /* Feed centered with more breathing room */
+  .proof-feed {
+    padding: var(--space-8) var(--space-12) var(--space-6);
+  }
+
+  .generation-column {
+    max-width: 920px;
+  }
+
+  /* Image Grid - up to 4 columns */
+  .proof-image-grid {
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  }
+}
+
+/* ============================================
+   Extra Large Desktop (≥ 1536px)
+   ============================================ */
+@media (min-width: 1536px) {
+  /* Even more breathing room */
+  .proof-feed {
+    padding: var(--space-12) var(--space-16) var(--space-8);
+  }
+
+  .generation-column {
+    max-width: 1080px;
+  }
+}
+
+/* ============================================
+   Mobile Specific (< 768px)
+   ============================================ */
+@media (max-width: 767px) {
+  /* Compact toolbar */
+  .generation-tools {
+    min-height: 48px;
+    padding: var(--space-2) var(--space-4);
+    gap: var(--space-2);
+  }
+
+  .generation-title {
+    font-size: 18px;
+  }
+
+  .generation-title-kicker {
+    display: none;
+  }
+
+  /* Hide button text, keep icons */
+  .generation-toolbar-btn span {
+    display: none;
+  }
+
+  .generation-toolbar-btn {
+    padding: var(--space-2);
+    width: 36px;
+    justify-content: center;
+  }
+
+  /* Composer adjustments */
+  .proof-composer {
+    max-height: 60%;
+  }
+
+  .proof-composer-footer {
+    flex-wrap: wrap;
+  }
+
+  .proof-composer-options {
+    width: 100%;
+    order: -1;
+  }
+
+  /* Single column image grid */
+  .proof-image-grid {
+    grid-template-columns: 1fr;
+  }
+
+  /* Full width messages */
+  [data-message-role="user"] > div {
+    max-width: 100%;
+  }
+
+  .studio-card {
+    max-width: 100%;
+    padding: var(--space-3) var(--space-4);
+  }
+
+  /* Batch selection compact */
+  .batch-selection-toolbar {
+    left: var(--space-3);
+    right: var(--space-3);
+    transform: none;
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .batch-action-btn span {
+    display: none;
+  }
+}
+
+/* ============================================
+   Touch Device Optimizations
+   ============================================ */
+@media (hover: none) and (pointer: coarse) {
+  /* Larger tap targets */
+  .custom-select-trigger,
+  .studio-control,
+  .studio-icon-button,
+  .proof-image-action-btn {
+    min-height: 44px;
+  }
+
+  /* Always show image actions on touch */
+  .proof-image-actions {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* Disable hover effects */
+  .hover-lift:hover,
+  .hover-scale:hover {
+    transform: none;
+  }
+}
+
+/* ============================================
+   Landscape Orientation (Mobile)
+   ============================================ */
+@media (max-width: 767px) and (orientation: landscape) {
+  /* Reduce vertical space usage */
+  .generation-tools {
+    min-height: 44px;
+  }
+
+  .proof-composer {
+    max-height: 50%;
+  }
+
+  .proof-waiting {
+    height: min(40vh, 320px);
+  }
+}
+
+/* ============================================
+   Print Styles
+   ============================================ */
+@media print {
+  .generation-tools,
+  .proof-composer,
+  .proof-image-actions,
+  .batch-selection-toolbar,
+  .custom-select-panel {
+    display: none !important;
+  }
+
+  .proof-feed {
+    background: white;
+  }
+
+  .proof-image-item {
+    break-inside: avoid;
+  }
+}
+
+/* ============================================
+   High DPI Displays
+   ============================================ */
+@media (-webkit-min-device-pixel-ratio: 2), (min-resolution: 192dpi) {
+  /* Sharper borders */
+  .custom-select-trigger,
+  .studio-control,
+  .proof-image-item {
+    border-width: 0.5px;
+  }
+}

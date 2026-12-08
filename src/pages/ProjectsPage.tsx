@@ -33,6 +33,7 @@ import EmptyCollectionState from "../components/gallery/EmptyCollectionState";
 import CollectionStatus from "../components/gallery/CollectionStatus";
 import ProjectActionsMenu from "../components/projects/ProjectActionsMenu";
 import ProjectContextToggle from "../components/projects/ProjectContextToggle";
+import ProjectMark from "../components/projects/ProjectMark";
 import ProjectNameDialog from "../components/projects/ProjectNameDialog";
 import ConfirmDialog from "../components/common/ConfirmDialog";
 import { formatConversationTime } from "../lib/utils";
@@ -300,6 +301,7 @@ export default function ProjectsPage() {
           {(["all", "pinned", "mostImages", "recent"] as Filter[]).map((f) => (
             <IconButton
               key={f}
+              showLabel={filter === f}
               type="button"
               aria-pressed={filter === f}
               onClick={() => setFilter(f)}
@@ -505,7 +507,7 @@ function ProjectCard({
               ))
             ) : (
               <span className="project-no-images" title={t("projects.noImages")}>
-                <FolderOpen size={43} strokeWidth={1.1} aria-hidden="true" />
+                <ProjectMark project={project} />
               </span>
             )}
           </span>

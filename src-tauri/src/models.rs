@@ -216,6 +216,8 @@ pub struct Generation {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct GeneratedImage {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub variant_number: Option<i64>,
     pub id: String,
     pub generation_id: String,
     pub file_path: String,

@@ -53,7 +53,7 @@ function ConfigForm({
       className="overflow-hidden"
     >
       <div className="grid gap-3">
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid items-start gap-2 sm:grid-cols-2">
           <label className="grid gap-1.5">
             <span className="text-xs font-medium text-muted">
               {t("settings.llm.formName")}
@@ -460,7 +460,7 @@ export function LlmConfigSection() {
                         <ToggleRight size={17} aria-hidden="true" />
                       ) : (
                         <ToggleLeft size={17} aria-hidden="true" />
-                      )}
+                      )}{t(selectedConfig.enabled ? "settings.llm.optimizerOn" : "settings.llm.optimizerOff")}
                     </motion.button>
                     <motion.button
                       aria-label={t("settings.llm.saveConfig")}
@@ -469,7 +469,7 @@ export function LlmConfigSection() {
                       onClick={() => handleSaveEdit(selectedConfig)}
                       className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-accent/20 bg-surface px-4 text-sm font-medium text-foreground transition-colors hover:border-accent/35 hover:bg-subtle lg:min-w-[104px]"
                     >
-                      <Save size={17} aria-hidden="true" />
+                      <Save size={17} aria-hidden="true" />{t("settings.llm.saveConfig")}
                     </motion.button>
                     <motion.button
                       aria-label={t("settings.cancelEdit")}
@@ -478,7 +478,7 @@ export function LlmConfigSection() {
                       onClick={handleCancelEdit}
                       className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border-subtle bg-surface px-4 text-sm font-medium text-muted transition-colors hover:border-border hover:text-foreground lg:min-w-[104px]"
                     >
-                      <X size={17} aria-hidden="true" />
+                      <X size={17} aria-hidden="true" />{t("settings.cancelEdit")}
                     </motion.button>
                     <motion.button
                       aria-label={t("settings.llm.deleteTitle")}
@@ -558,7 +558,7 @@ function NewConfigForm({ onSave, onCancel }: NewConfigFormProps) {
           </span>
         </div>
 
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className="grid items-start gap-2 sm:grid-cols-2">
           <label className="grid gap-1.5">
             <span className="text-xs font-medium text-muted">
               {t("settings.llm.formName")}

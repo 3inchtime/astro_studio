@@ -2,6 +2,13 @@ import { normalizeLanguage } from "../../../lib/languages";
 const terms = {
   modelTooLarge: ["Choose a model up to 64 MiB.", "请选择不超过 64 MiB 的模型。", "請選擇不超過 64 MiB 的模型。", "64 MiB 以下のモデルを選択してください。", "64 MiB 이하의 모델을 선택하세요.", "Elige un modelo de hasta 64 MiB.", "Choisissez un modèle de 64 Mio maximum.", "Ein Modell bis 64 MiB auswählen."],
   modelTransferError: ["Could not import the model.", "模型导入失败。", "模型匯入失敗。", "モデルを読み込めませんでした。", "모델을 가져올 수 없습니다.", "No se pudo importar el modelo.", "Impossible d’importer le modèle.", "Das Modell konnte nicht geladen werden."],
+  replaceModel: ["Replace model", "替换模型", "替換模型", "モデルを置換", "모델 교체", "Sustituir modelo", "Remplacer le modèle", "Modell ersetzen"],
+  savedFrame: ["Saved framing", "已保存取景", "已儲存取景", "保存済みの構図", "저장된 구도", "Encuadre guardado", "Cadrage enregistré", "Gespeicherter Ausschnitt"],
+  pendingFrame: ["Framing changed", "取景待更新", "取景待更新", "構図が変更されました", "구도 변경됨", "Encuadre modificado", "Cadrage modifié", "Ausschnitt geändert"],
+  freeView: ["Custom view", "自由视角", "自由視角", "自由視点", "자유 시점", "Vista libre", "Vue libre", "Freie Ansicht"],
+  dropModel: ["Drop one model here", "将一个模型文件拖到这里", "將一個模型檔案拖到這裡", "モデルを1つここにドロップ", "모델 파일 하나를 여기에 놓으세요", "Suelta un modelo aquí", "Déposez un modèle ici", "Eine Modelldatei hier ablegen"],
+  noModel: ["This project has no model yet", "此项目还没有模型", "此專案還沒有模型", "このプロジェクトにはモデルがありません", "이 프로젝트에는 아직 모델이 없습니다", "Este proyecto aún no tiene modelo", "Ce projet ne contient pas encore de modèle", "Dieses Projekt enthält noch kein Modell"],
+  fileRequirements: ["GLB or Three.js JSON · Up to 64 MiB · Embed all textures", "GLB 或 Three.js JSON · 最大 64 MiB · 请将贴图嵌入文件", "GLB 或 Three.js JSON · 最大 64 MiB · 請將貼圖嵌入檔案", "GLB または Three.js JSON · 64 MiB 以下 · テクスチャを埋め込んでください", "GLB 또는 Three.js JSON · 최대 64 MiB · 텍스처 포함", "GLB o Three.js JSON · Hasta 64 MiB · Texturas integradas", "GLB ou Three.js JSON · 64 Mio maximum · Textures intégrées", "GLB oder Three.js JSON · Bis 64 MiB · Texturen einbetten"],
   uploadModel: ["Upload model", "上传模型", "上傳模型", "モデルを読み込む", "모델 업로드", "Subir modelo", "Importer un modèle", "Modell laden"],
   showFrame: ["Show capture frame", "显示取景框", "顯示取景框", "撮影枠を表示", "촬영 프레임 표시", "Mostrar encuadre", "Afficher le cadre", "Aufnahmerahmen anzeigen"],
   orbitMode: ["Orbit", "旋转", "旋轉", "回転", "회전", "Orbitar", "Pivoter", "Drehen"],

@@ -62,3 +62,12 @@ export function cubeTransform(view: Matrix4) {
   const m = view.elements;
   return `matrix3d(${[m[0], -m[1], m[2], 0, -m[4], m[5], -m[6], 0, m[8], -m[9], m[10], 0, 0, 0, 0, 1].join(",")})`;
 }
+
+export function directionLabel(view: Matrix4) {
+  const x = view.elements[2], y = view.elements[6], z = view.elements[10];
+  if (Math.abs(x) > .995) return x > 0 ? "right" : "left";
+  if (Math.abs(y) > .995) return y > 0 ? "top" : "bottom";
+  if (Math.abs(z) > .995) return z > 0 ? "front" : "rear";
+  if ([x, y, z].every(value => Math.abs(value - 1 / Math.sqrt(3)) < .02)) return "isometric";
+  return "freeView";
+}

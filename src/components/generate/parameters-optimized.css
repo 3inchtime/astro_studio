@@ -1,0 +1,272 @@
+/* ============================================
+   Generation Parameters - Optimized Styles
+   ============================================ */
+
+/* Parameters Container */
+.composer-parameters {
+  flex: none;
+}
+
+/* Parameter Choices - Base Layout */
+.composer-parameter-choices {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+/* Output Choices */
+.composer-output-choices {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+/* Model Picker */
+.composer-parameter-choices > .configured-model-picker {
+  min-width: 0;
+  max-width: 100%;
+}
+
+/* Hide labels for compact display */
+.composer-parameter-choices > .configured-model-picker > label,
+.composer-output-choices > .composer-parameter-field:not([data-caption]) > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Parameter Field - Chip Style */
+.composer-parameter-field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  min-height: 32px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+  font-size: var(--text-xs);
+  transition: all var(--motion-instant) var(--easing-default);
+  cursor: pointer;
+}
+
+.composer-parameter-field:hover {
+  border-color: var(--color-control-border);
+  background: var(--color-surface);
+}
+
+/* Model Picker Trigger */
+.composer-parameters .model-picker-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  min-height: 32px;
+  max-width: min(245px, 100%);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  transition: all var(--motion-instant) var(--easing-default);
+  cursor: pointer;
+}
+
+.composer-parameters .model-picker-trigger:not(:disabled):hover {
+  border-color: var(--color-control-border);
+  background: var(--color-surface);
+}
+
+/* Output Parameter Field */
+.composer-output-choices > .composer-parameter-field {
+  flex-direction: row;
+  align-items: center;
+  gap: 0;
+}
+
+.composer-output-choices > [data-caption] > span {
+  padding-inline-start: var(--space-2);
+  color: var(--color-muted);
+  font-weight: 500;
+}
+
+.composer-output-choices select {
+  width: auto;
+  max-width: 108px;
+  height: 28px;
+  padding-inline-start: var(--space-2);
+  border: 0;
+  box-shadow: none;
+  background-color: transparent;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-foreground);
+  cursor: pointer;
+}
+
+/* Advanced Settings Toggle */
+.composer-advanced {
+  position: relative;
+}
+
+.proof-advanced-toggle {
+  padding: var(--space-2) var(--space-3);
+  min-height: 40px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+  color: var(--color-foreground);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  transition: all var(--motion-instant) var(--easing-default);
+}
+
+.proof-advanced-toggle:hover {
+  border-color: var(--color-control-border);
+  background: var(--color-surface);
+}
+
+.composer-advanced[open] .proof-advanced-toggle {
+  background: var(--color-surface);
+  border-color: var(--color-signal);
+}
+
+/* Advanced Settings Panel */
+.composer-advanced-panel {
+  position: fixed;
+  z-index: var(--z-dropdown);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-xl);
+  animation: panel-slide-in var(--motion-base) var(--easing-default);
+}
+
+@keyframes panel-slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Advanced Panel Header */
+.composer-advanced-heading {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-border-subtle);
+  font-size: var(--text-sm);
+  font-weight: 650;
+}
+
+/* Advanced Panel Body */
+.composer-advanced-body {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-4);
+}
+
+/* Advanced Fields Grid */
+.composer-advanced-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+  gap: var(--space-3);
+}
+
+/* Parameter Field in Advanced Panel */
+.composer-advanced-fields .composer-parameter-field,
+.composer-advanced-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.composer-advanced-fields label {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-foreground);
+}
+
+.composer-advanced-fields select,
+.composer-advanced-fields input {
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  min-height: 36px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  font-size: var(--text-sm);
+  transition: all var(--motion-instant);
+}
+
+.composer-advanced-fields select:hover,
+.composer-advanced-fields input:hover {
+  border-color: var(--color-control-border);
+}
+
+.composer-advanced-fields select:focus,
+.composer-advanced-fields input:focus {
+  outline: none;
+  border-color: var(--color-signal);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-signal) 10%, transparent);
+}
+
+/* Provider Info */
+.proof-provider {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+}
+
+.proof-provider dd {
+  color: var(--color-foreground);
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
+/* Responsive adjustments */
+@container prompt-dock (max-width: 500px) {
+  .composer-advanced .proof-advanced-toggle > span {
+    display: none;
+  }
+
+  .composer-parameter-choices {
+    flex-wrap: wrap;
+  }
+}
+
+/* Dark mode adjustments */
+:root[data-scheme="dark"] .composer-advanced-panel {
+  box-shadow: var(--shadow-xl),
+              0 0 0 1px rgba(255, 255, 255, 0.05);
+}
+
+/* Reduce motion */
+@media (prefers-reduced-motion: reduce) {
+  .composer-advanced-panel {
+    animation: none;
+  }
+}
+
+[data-reduce-motion="true"] .composer-advanced-panel {
+  animation: none;
+}

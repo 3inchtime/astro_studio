@@ -60,6 +60,13 @@ function buildResult(): GenerationResult {
 }
 
 describe("GenerationDetailPanel", () => {
+  it.each(["completed", "running", "failed", "cancelled", "queued", "interrupted"])("localizes the %s generation status", status => {
+    const result = buildResult();
+    result.generation.status = status;
+    render(<GenerationDetailPanel result={result} title="Detail" onClose={vi.fn()} onDelete={vi.fn()} />);
+    expect(screen.getByText(`gallery.generationStatus.${status}`)).toBeInTheDocument();
+  });
+
   it("presents an accessible drawer with a named close action on smaller windows", () => {
     const onClose = vi.fn();
     render(

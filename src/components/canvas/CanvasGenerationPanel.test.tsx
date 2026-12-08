@@ -17,6 +17,10 @@ it("shows free resized frames as a localized custom preset", () => {
       onFrameAspectChange={vi.fn()}
     />,
   );
+  const generate = screen.getByRole("button", { name: "canvas.generate" });
+  expect(generate).toHaveTextContent("canvas.generate");
+  expect(generate).toBeDisabled();
+  expect(generate).toHaveAccessibleDescription("canvas.promptRequired");
   expect(
     screen.getByRole("combobox", { name: "canvas.framePreset" }),
   ).toHaveValue("custom");

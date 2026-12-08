@@ -1,4 +1,4 @@
-import { IconButton } from "../common/IconButton";
+import { toAssetUrl } from "../../lib/desktop";
 import { Eye, EyeOff, Layers3, Lock, LockOpen, Plus } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import type { CanvasLayer } from "../../types";
@@ -43,30 +43,31 @@ export default function CanvasLayersPanel({
       <div className="space-y-2 p-3">
         {layers.map((layer) => {
           const selected = layer.id === activeLayerId;
+          const image = layer.objects.find(object => object.type === "image");
           return (
             <div
               key={layer.id}
-              className={`rounded-lg border px-3 py-2 transition-colors duration-[var(--motion-feedback)] ${
+              className={`flex items-center gap-1 rounded-lg border px-2 py-2 transition-colors duration-[var(--motion-feedback)] ${
                 selected
                   ? "border-primary/25 bg-primary/8"
                   : "border-transparent bg-surface-muted"
               }`}
             >
-              <div className="relative flex items-center gap-2">
-                <IconButton
-                  icon={Layers3}
-                  label={layer.name}
+              <button type="button" className="focus-ring flex min-w-0 flex-1 items-center gap-2 rounded text-start"
+                  aria-label={layer.name}
                   aria-pressed={selected}
                   onClick={() => onSelectLayer(layer.id)}
-                  className="text-muted after:absolute after:inset-0 hover:text-foreground"
-                />
-                <div className="min-w-0">
-                  <div className="truncate text-sm font-medium">{layer.name}</div>
-                  <div className="text-xs text-muted">{t("canvas.objectCount", { count: layer.objects.length })}</div>
-                </div>
-              </div>
+                >
+                  {image ? <img alt="" loading="lazy" className="size-9 shrink-0 rounded object-contain"
+                    src={image.image_path.startsWith("data:") ? image.image_path : toAssetUrl(image.image_path)} />
+                    : <Layers3 size={20} className="shrink-0 text-muted" />}
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-medium">{layer.name}</span>
+                    <span className="text-xs text-muted">{t("canvas.objectCount", { count: layer.objects.length })}</span>
+                  </span>
+              </button>
 
-              <div className="mt-2 flex items-center gap-2">
+              <div className="flex shrink-0 items-center">
                 <button
                   type="button"
                   aria-label={layer.visible ? t("canvas.hideLayer") : t("canvas.showLayer")}

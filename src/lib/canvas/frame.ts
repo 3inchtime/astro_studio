@@ -24,8 +24,8 @@ export function screenPointToCanvasPoint(
   };
 }
 
-export function clampZoom(nextScale: number): number {
-  return Math.min(4, Math.max(0.2, nextScale));
+export function clampZoom(nextScale: number, currentScale = 1): number {
+  return Math.min(4, Math.max(Math.min(0.2, currentScale), nextScale));
 }
 
 export function fitViewportToCanvasRect(
@@ -35,9 +35,7 @@ export function fitViewportToCanvasRect(
 ): CanvasViewport {
   const availableWidth = Math.max(1, stageSize.width - padding * 2);
   const availableHeight = Math.max(1, stageSize.height - padding * 2);
-  const scale = clampZoom(
-    Math.min(availableWidth / rect.width, availableHeight / rect.height),
-  );
+  const scale = Math.min(4, availableWidth / rect.width, availableHeight / rect.height);
 
   return {
     scale,
@@ -67,7 +65,7 @@ export function zoomViewportAtScreenPoint(
   screenPoint: { x: number; y: number },
   nextScale: number,
 ): CanvasViewport {
-  const scale = clampZoom(nextScale);
+  const scale = clampZoom(nextScale, viewport.scale);
   const canvasPoint = screenPointToCanvasPoint(screenPoint, viewport);
 
   return {

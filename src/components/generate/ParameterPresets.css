@@ -1,0 +1,217 @@
+/* ============================================
+   Parameter Presets Component
+   ============================================ */
+
+.parameter-presets {
+  margin-bottom: var(--space-4);
+}
+
+/* Header */
+.presets-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-3);
+}
+
+.presets-title {
+  font-size: var(--text-sm);
+  font-weight: 650;
+  color: var(--color-foreground);
+}
+
+.preset-save-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+  transition: all var(--motion-instant);
+}
+
+.preset-save-btn:hover {
+  background: var(--color-surface-muted);
+  border-color: var(--color-control-border);
+  color: var(--color-foreground);
+}
+
+/* Presets Grid */
+.presets-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: var(--space-2);
+}
+
+/* Preset Card */
+.preset-card {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  text-align: left;
+  cursor: pointer;
+  transition: all var(--motion-fast) var(--easing-default);
+}
+
+.preset-card:hover {
+  border-color: var(--color-control-border);
+  background: var(--color-surface-muted);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
+.preset-card.active {
+  border-color: var(--color-signal);
+  background: color-mix(in srgb, var(--color-signal) 8%, var(--color-surface));
+  box-shadow: 0 0 0 1px var(--color-signal);
+}
+
+/* Preset Icon */
+.preset-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-muted);
+  color: var(--color-muted);
+  transition: all var(--motion-instant);
+}
+
+.preset-card:hover .preset-icon {
+  background: var(--color-subtle);
+  color: var(--color-foreground);
+}
+
+.preset-card.active .preset-icon {
+  background: var(--color-signal);
+  color: var(--color-on-signal);
+}
+
+/* Preset Content */
+.preset-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.preset-name {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-foreground);
+  margin-bottom: 2px;
+}
+
+.preset-description {
+  font-size: var(--text-xs);
+  color: var(--color-muted);
+  line-height: 1.4;
+}
+
+/* Save Preset Dialog */
+.preset-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal-backdrop);
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(4px);
+  animation: fade-in var(--motion-base) var(--easing-default);
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.preset-dialog {
+  width: 100%;
+  max-width: 420px;
+  padding: var(--space-6);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-xl);
+  animation: dialog-slide-up var(--motion-base) var(--easing-default);
+}
+
+@keyframes dialog-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.preset-dialog-title {
+  font-size: var(--text-base);
+  font-weight: 700;
+  color: var(--color-foreground);
+  margin-bottom: var(--space-5);
+}
+
+.preset-dialog-field {
+  margin-bottom: var(--space-4);
+}
+
+.preset-dialog-field label {
+  display: block;
+  margin-bottom: var(--space-2);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-foreground);
+}
+
+.preset-dialog-actions {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: flex-end;
+  margin-top: var(--space-6);
+}
+
+/* Responsive */
+@media (max-width: 640px) {
+  .presets-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .preset-card {
+    flex-direction: row;
+  }
+}
+
+/* Reduce Motion */
+@media (prefers-reduced-motion: reduce) {
+  .preset-card,
+  .preset-icon,
+  .preset-dialog-overlay,
+  .preset-dialog {
+    animation: none;
+    transition: none;
+  }
+}
+
+[data-reduce-motion="true"] .preset-card,
+[data-reduce-motion="true"] .preset-icon,
+[data-reduce-motion="true"] .preset-dialog-overlay,
+[data-reduce-motion="true"] .preset-dialog {
+  animation: none;
+  transition: none;
+}

@@ -61,6 +61,7 @@
   padding: 5px;
 }
 .model-viewer-display-options label { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 0 8px; cursor: pointer; }
+.model-viewer-display-options label:hover { border-radius: 5px; background: var(--color-subtle); }
 .model-viewer-display-options input { accent-color: var(--color-primary); }
 .model-viewer-cube { position: absolute; inset: 14px 14px auto auto; width: 64px; height: 94px; pointer-events: none; }
 .model-viewer-cube button { pointer-events: auto; }
@@ -96,3 +97,12 @@
 .model-viewer-footer { min-height: 30px; }
 
 .model-viewer-cube .model-viewer-iso { padding: 0; min-height: 28px; }
+.modeling-start[data-dragging] { outline: 3px dashed var(--color-primary); outline-offset: -12px; background-color: var(--color-subtle); }
+.model-viewer-cube .model-direction { position: absolute; top: 100px; inset-inline-end: 0; width: max-content; font-size: var(--text-xs); background: var(--color-surface); padding: 2px 6px; border-radius: 4px; }
+.model-viewer-footer .saved-frame-preview { display: flex; align-items: center; gap: 6px; }
+.model-preview-dialog { margin: auto; max-width: 90vw; max-height: 90vh; padding: 12px; background: var(--color-surface); color: var(--color-foreground); border-radius: 10px; }
+.model-preview-dialog[open] { display: grid; gap: 8px; }
+.model-preview-dialog::backdrop { background: #0008; }
+.model-preview-dialog form { justify-self: end; }
+.model-viewer-footer .model-preview-dialog img { width: auto; height: auto; max-width: 85vw; max-height: 75vh; object-fit: contain; }
+.modeling-toolbar > .studio-labelled-action { width: auto; padding-inline: 8px; }

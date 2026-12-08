@@ -134,17 +134,12 @@ export default function ProjectNameDialog({
               ) : null}
 
               <div className="mt-5 flex justify-end gap-2">
-                <IconButton
-                  type="button"
-                  onClick={onCancel}
-                  disabled={loading}
-                  className="rounded-[10px] border border-border-subtle px-4 py-2 text-body-sm font-medium text-foreground transition-colors hover:border-border hover:bg-subtle hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
-                  icon={X}
-                  label={cancelLabel}
-                />
-                <IconButton
+                <button type="button" onClick={onCancel} disabled={loading} className="studio-control focus-ring rounded-lg px-4 py-2 text-body-sm">
+                  {cancelLabel}
+                </button>
+                <IconButton showLabel
                   type="submit"
-                  disabled={loading}
+                  disabled={loading || !name.trim()}
                   className="rounded-[10px] bg-primary px-4 py-2 text-body-sm font-medium text-primary-foreground transition-colors hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50"
                   icon={Check}
                   label={submitLabel}

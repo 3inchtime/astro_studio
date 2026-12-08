@@ -349,6 +349,7 @@ fn save_generation_images_for_recovery_at(
 
         saved_images.push(GeneratedImage {
             id: img_id,
+            variant_number: None,
             generation_id: generation_id.to_string(),
             file_path: saved.file_path,
             thumbnail_path: saved.thumbnail_path,
@@ -555,6 +556,11 @@ pub fn run() {
     let engine =
         api_gateway::GptImageEngine::new(&app_config.api).expect("Failed to build image engine");
 
+    let mut context = tauri::generate_context!();
+    // Finder files arrive through AppKit, while WebView2 needs HTML5 drop enabled.
+    for window in &mut context.config_mut().app.windows {
+        window.drag_drop_enabled = cfg!(target_os = "macos");
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -635,6 +641,7 @@ pub fn run() {
             commands::canvas::save_canvas_document,
             commands::canvas::import_canvas_asset,
             commands::canvas::pick_promo_model,
+            commands::canvas::import_dropped_model,
             commands::model_export::export_reviewed_model,
             commands::canvas::resolve_promo_model,
             commands::canvas::save_promo_image,
@@ -694,6 +701,7 @@ pub fn run() {
             commands::llm::set_design_llm_selection,
             commands::llm::save_llm_configs,
             commands::llm::optimize_prompt,
+            commands::llm::relink_history_image,
             commands::llm::get_prompt_extractions,
             commands::llm::extract_prompt_from_image,
             updater::is_update_supported,
@@ -711,8 +719,12 @@ pub fn run() {
                 Some(root) => root.join("app-data"),
                 None => app.path().app_data_dir()?,
             };
-            let library_lock =
-                storage::LibraryLock::acquire(&bootstrap).map_err(std::io::Error::other)?;
+            let Some(library_lock) = storage::LibraryLock::acquire(&bootstrap)? else {
+                // Returning a setup error here would panic inside the native Ready callback.
+                log::warn!("Another Astro Studio instance is using this library.");
+                app.handle().exit(0);
+                return Ok(());
+            };
             let legacy_db = match &test_root {
                 Some(root) => root.join("library.db"),
                 None => dirs::data_dir()
@@ -848,7 +860,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building tauri application")
         .run(|app, _event| {
             match &_event {

@@ -175,13 +175,12 @@ describe("GenerationComposer workbench", () => {
 
 it("shows the actual saved image count outside current composer presets", () => {
   const view = render(<GenerationComposer {...props({ imageCount: 7 })} />);
-  const select = screen.getByLabelText("generate.countLabel") as HTMLSelectElement;
-  expect(select).toHaveValue("7");
-  expect(select.selectedOptions[0]).toHaveTextContent("7");
-  expect(select.selectedOptions[0]).toBeDisabled();
+  const select = screen.getByLabelText("generate.countLabel");
+  expect(select).toHaveTextContent("7");
+  fireEvent.click(select);
+  expect(screen.getByRole("option", { name: "7" })).toBeDisabled();
   view.rerender(<GenerationComposer {...props({ imageCount: 1 })} />);
-  expect(select).toHaveValue("1");
-  expect(Array.from(select.options).map((option) => option.value)).toEqual(["1", "2", "3", "4"]);
+  expect(screen.getAllByRole("option").map(option => option.getAttribute("value"))).toEqual(["1", "2", "3", "4"]);
 });
 
 it("requires an explicit subset when more than three references are attached", () => {

@@ -56,7 +56,7 @@ describe("canvas tool panel", () => {
     render(<CanvasToolbar {...props} />);
     const fit = screen.getByRole("button", { name: "canvas.fitFrame" });
     expect(fit).toHaveAttribute("title", "canvas.fitFrame");
-    expect(fit.textContent).toBe("");
+    expect(fit).toHaveTextContent("canvas.fitFrame");
     expect(props.onFitFrame).not.toHaveBeenCalled();
     fireEvent.click(fit);
     expect(props.onFitFrame).toHaveBeenCalledTimes(1);

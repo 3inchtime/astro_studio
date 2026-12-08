@@ -9,8 +9,8 @@
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  outline: 1px solid rgb(255 255 255 / 78%);
-  box-shadow: 0 0 0 2px rgb(19 29 31 / 26%), 0 0 0 100vmax rgb(16 23 25 / 16%);
+  outline: 2px solid #fff;
+  box-shadow: 0 0 0 4px rgb(19 29 31 / 85%), 0 0 0 100vmax rgb(16 23 25 / 32%);
   pointer-events: none;
 }
 

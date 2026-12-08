@@ -1,3 +1,4 @@
+import { restoreDestination } from "../../features/collections/restoreDestination";
 import { trashDeletionError } from "../../lib/trashDeletionError";
 import { IconButton } from "../common/IconButton";
 import { ArchiveRestore, Check, FolderHeart, ListChecks, ListX, RotateCcw, Shredder, Trash2, X } from "lucide-react";
@@ -20,10 +21,11 @@ interface Props {
   selectedIds: Set<string>;
   onSelectLoaded: () => void;
   onClear: () => void;
+  onRestored?: (destinations: string[]) => void;
   onSucceeded: (ids: string[], kind: Action) => void;
 }
 
-export default function CollectionBatchActions({ rows, children, scope = "active", selectionMode = false, selectedIds, onSelectLoaded, onClear, onSucceeded }: Props) {
+export default function CollectionBatchActions({ rows, children, scope = "active", selectionMode = false, selectedIds, onSelectLoaded, onClear, onSucceeded, onRestored }: Props) {
   const { t } = useTranslation();
   const [action, setAction] = useState<Action | null>(null);
   const [targets, setTargets] = useState<GenerationResult[]>([]);
@@ -59,14 +61,19 @@ export default function CollectionBatchActions({ rows, children, scope = "active
     if (!action || busyRef.current || (action === "favorite" && (!folderIds.length || loadingFolders || folderError))) return;
     busyRef.current = true;
     setBusy(true);
+    const destinations = new Set<string>();
     const operations: Record<Action, (id: string) => Promise<void>> = {
       favorite: id => addImageToFolders(id, folderIds),
       delete: id => deleteGeneration(id),
-      restore: id => restoreGeneration(id),
+      restore: async id => {
+        const destination = await restoreGeneration(id);
+        destinations.add(restoreDestination(destination, t));
+      },
       purge: id => permanentlyDeleteGeneration(id),
     };
     const outcome = await runGenerationBatch(targets, action, operations[action], checkpoints.current);
     if (action === "favorite" && checkpoints.current.size > 0) emitFavoritesChanged();
+    if (destinations.size) onRestored?.([...destinations]);
     onSucceeded(outcome.succeeded, action);
     setTargets((current) => current.filter((row) => outcome.failed.has(row.generation.id)));
     setFailures(outcome.failed);
