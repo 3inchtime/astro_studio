@@ -32,6 +32,7 @@ import {
   isImageModelRetired,
   findImageModel,
   DEFAULT_IMAGE_MODEL,
+  canSaveImageGeometry,
   getImageModelCatalogEntry,
 } from "../../lib/modelCatalog";
 import type { useCanvasGeneration } from "../canvas/useCanvasGeneration";
@@ -178,12 +179,18 @@ function ProductionPanel({
   const compareButton = useRef<HTMLButtonElement | null>(null);
   const slot = findSlot(content, variant.slotId);
   const automatic = targetGenerationSize(caps, slot ?? content.frame);
+  const selectedResolution = draft.resolution ?? catalog.parameterDefaults.resolution;
+  const selectedRatio = draft.output ?? automatic.aspectRatio;
+  const geometryCompatible = canSaveImageGeometry(catalog, selectedRatio, selectedResolution);
+  const allowedResolutions = caps.resolutions?.filter(
+    (tier) => canSaveImageGeometry(catalog, selectedRatio, tier),
+  );
   const outputValue = draft.output ?? automatic.aspectRatio ?? automatic.size;
   const outputReadable = outputValue?.match(/^\d+x\d+$/i)
     ? outputValue.replace(/x/i, " × ") + " px"
     : outputValue;
   const choices = caps.aspectRatios?.length
-    ? caps.aspectRatios
+    ? caps.aspectRatios.filter((ratio) => canSaveImageGeometry(catalog, ratio, selectedResolution))
     : caps.sizes.filter((s) => s !== "auto");
   const hasOther = content.generation_requests?.some(
     (r) => r.promoTarget && r.promoTarget.variantId !== variant.id,
@@ -770,7 +777,10 @@ function ProductionPanel({
                 changeDraft({ output: e.target.value || undefined })
               }
             >
-              <option value="">{c.auto}</option>
+              <option value="" disabled={!canSaveImageGeometry(catalog, automatic.aspectRatio, selectedResolution)}>{c.auto}</option>
+              {draft.output && !choices.some(choice => choice === draft.output) && (
+                <option value={draft.output} disabled>{draft.output}</option>
+              )}
               {choices.map((choice) => (
                 <option key={choice} value={choice}>
                   {choice}
@@ -789,7 +799,10 @@ function ProductionPanel({
                 }
                 onChange={(e) => changeDraft({ resolution: e.target.value })}
               >
-                {caps.resolutions.map((choice) => (
+                {selectedResolution && !allowedResolutions?.includes(selectedResolution) && (
+                  <option value={selectedResolution} disabled>{selectedResolution}</option>
+                )}
+                {allowedResolutions?.map((choice) => (
                   <option key={choice} value={choice}>
                     {choice}
                   </option>
@@ -798,6 +811,7 @@ function ProductionPanel({
             </label>
           )}
         </div>
+        {!geometryCompatible && <p role="status">{t("generate.localSaveGeometryLimit")}</p>}
         {generation.isDesktopRuntime && !profiles.isPending && !configured && (
           <div className="production-setup">
             <p>{profiles.isError ? c.providerError : c.setupHint}</p>
@@ -862,6 +876,7 @@ function ProductionPanel({
               (!!reference && !refSupported) ||
               !ready ||
               !brief.trim() ||
+              !geometryCompatible ||
               busy ||
               pending
             }

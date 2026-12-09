@@ -7495,6 +7495,42 @@ async fn provider_attempt_uses_snapshot_once_then_hands_raw_body_to_artifact_sto
 }
 
 #[tokio::test]
+async fn geometry_preflight_blocks_billable_calls_before_the_provider() {
+    let engine_calls = Arc::new(AtomicUsize::new(0));
+    let engine = FakeSingleAttemptEngine {
+        calls: Arc::clone(&engine_calls),
+    };
+    let credentials = ProviderExecutionCredentials::new("ephemeral-key".into());
+    let mut snapshot = fixture_execution_snapshot();
+    let model = "gemini-nano-banana-3";
+    snapshot.context.model = model.into();
+    snapshot.context.provider_kind = provider_for_model(model).snapshot_name().into();
+    snapshot.request.model = model.into();
+    snapshot.request.options.image_count = Some(1);
+    snapshot.runtime_options.image_count = 1;
+
+    for (resolution, ratio) in [("8K", "1:1"), ("4K", "8:1")] {
+        snapshot.request.options.resolution = Some(resolution.into());
+        snapshot.request.options.aspect_ratio = Some(ratio.into());
+        snapshot.runtime_options.resolution = Some(resolution.into());
+        snapshot.runtime_options.aspect_ratio = Some(ratio.into());
+        assert!(
+            perform_prepared_test_attempt(&engine, &snapshot, &credentials)
+                .await
+                .is_err()
+        );
+    }
+    assert_eq!(engine_calls.load(Ordering::SeqCst), 0);
+
+    snapshot.request.options.aspect_ratio = Some("16:9".into());
+    snapshot.runtime_options.aspect_ratio = Some("16:9".into());
+    perform_prepared_test_attempt(&engine, &snapshot, &credentials)
+        .await
+        .unwrap();
+    assert_eq!(engine_calls.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
 async fn sealed_prepared_attempt_rejects_snapshot_and_variant_crosswire_before_engine() {
     let snapshot = fixture_execution_snapshot();
     let calls = Arc::new(AtomicUsize::new(0));

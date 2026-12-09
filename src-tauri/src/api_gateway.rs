@@ -1543,7 +1543,7 @@ mod tests {
         use crate::model_registry::validate_request_options;
         let mut options = test_options(1);
         options.resolution = Some("8K".into());
-        assert!(validate_request_options("gemini-nano-banana-3", &options, 0).is_ok());
+        assert!(validate_request_options("gemini-nano-banana-3", &options, 0).is_err());
         assert!(validate_request_options(ENGINE_NANO_BANANA_21, &options, 0).is_err());
         options.resolution = Some("2K".into());
         options.aspect_ratio = Some("8:1".into());
@@ -1560,6 +1560,39 @@ mod tests {
         assert!(validate_request_options(ENGINE_NANO_BANANA_21, &options, 0).is_err());
         options.background = "transparent".into();
         assert!(validate_request_options(ENGINE_GPT_IMAGE_26_FLARE, &options, 0).is_err());
+    }
+
+    #[test]
+    fn model_registry_rejects_only_unstorable_nano_banana_geometry() {
+        use crate::model_registry::validate_request_options;
+        let mut options = test_options(1);
+        options.resolution = Some("4K".into());
+        for model in [
+            ENGINE_NANO_BANANA_2,
+            ENGINE_NANO_BANANA_21,
+            ENGINE_NANO_BANANA_PRO,
+        ] {
+            assert!(validate_request_options(model, &options, 0).is_ok());
+            assert!(validate_request_options(model, &options, 1).is_err());
+            options.aspect_ratio = Some("1:1".into());
+            assert!(validate_request_options(model, &options, 1).is_ok());
+            for ratio in ["16:9", "9:16"] {
+                options.aspect_ratio = Some(ratio.into());
+                assert!(validate_request_options(model, &options, 0).is_err());
+            }
+            options.aspect_ratio = None;
+        }
+        for ratio in ["16:9", "9:16", "4:1"] {
+            options.aspect_ratio = Some(ratio.into());
+            assert!(validate_request_options("gemini-nano-banana-3", &options, 0).is_ok());
+        }
+        for ratio in ["8:1", "1:8"] {
+            options.aspect_ratio = Some(ratio.into());
+            assert!(validate_request_options("gemini-nano-banana-3", &options, 0).is_err());
+            options.resolution = Some("2K".into());
+            assert!(validate_request_options("gemini-nano-banana-3", &options, 0).is_ok());
+            options.resolution = Some("4K".into());
+        }
     }
 
     #[tokio::test]

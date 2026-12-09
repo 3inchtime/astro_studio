@@ -637,6 +637,7 @@
   "generate.quality.xhigh": "超高",
   "generate.quality.max": "最高",
   "generate.tooManyReferences": "此模型最多支持 {{count}} 张参考图。",
+  "generate.localSaveGeometryLimit": "Astro Studio 无法保存这个尺寸。请选择较低的分辨率或其他宽高比。",
   "generate.unsupportedParameters": "所选模型不支持这些生成参数。",
   "models.gptImage25": "GPT Image 2.5",
   "models.gptImageFlare": "GPT Image 2.5 Flare",

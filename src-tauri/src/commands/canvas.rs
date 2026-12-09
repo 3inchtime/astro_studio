@@ -200,16 +200,33 @@ pub(crate) async fn import_dropped_model(
     app: tauri::AppHandle,
     request: tauri::ipc::Request<'_>,
 ) -> Result<crate::canvas::model_assets::ImportedModel, AppError> {
-    let (tauri::ipc::InvokeBody::Raw(bytes), Some(format)) =
-        (request.body(), request.headers().get("x-model-format").and_then(|h| h.to_str().ok()))
-    else { return Err(AppError::Validation { message: "invalidScene".into() }); };
+    let (tauri::ipc::InvokeBody::Raw(bytes), Some(format)) = (
+        request.body(),
+        request
+            .headers()
+            .get("x-model-format")
+            .and_then(|h| h.to_str().ok()),
+    ) else {
+        return Err(AppError::Validation {
+            message: "invalidScene".into(),
+        });
+    };
     let name = match format {
         "json" => "model.json",
         "glb" => "model.glb",
-        _ => return Err(AppError::Validation { message: "invalidScene".into() }),
+        _ => {
+            return Err(AppError::Validation {
+                message: "invalidScene".into(),
+            })
+        }
     };
     let _operation = crate::storage::write_operation::<AppError>()?;
-    crate::canvas::model_assets::import_bytes(app.state::<Database>().inner(), &asset_root(&app)?, name.into(), bytes)
+    crate::canvas::model_assets::import_bytes(
+        app.state::<Database>().inner(),
+        &asset_root(&app)?,
+        name.into(),
+        bytes,
+    )
 }
 
 #[tauri::command]

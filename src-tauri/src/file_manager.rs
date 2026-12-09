@@ -787,6 +787,47 @@ mod tests {
     }
 
     #[test]
+    fn stages_only_raster_images_inside_astro_geometry_limits() {
+        use image::ImageEncoder;
+
+        let base_dir = test_base_dir();
+        let manager = FileManager::new(base_dir.clone());
+        for (i, (width, height, fits)) in [
+            (4096, 4096, true),
+            (8192, 2048, true),
+            (5440, 3060, true),
+            (5504, 3072, false),
+            (8192, 8192, false),
+            (1408, 11264, false),
+            (11264, 1408, false),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let mut bytes = Vec::new();
+            let pixels = vec![0_u8; (width * height) as usize];
+            image::codecs::png::PngEncoder::new(&mut bytes)
+                .write_image(&pixels, width, height, image::ExtendedColorType::L8)
+                .unwrap();
+            let staged = manager.stage_generation_images(
+                &format!("geometry-{i}"),
+                std::slice::from_ref(&bytes),
+                "png",
+                "2026-04-29T06:18:01Z",
+            );
+            if fits {
+                let promoted = staged.unwrap().promote().unwrap();
+                let saved = &promoted.saved_images()[0];
+                assert_eq!((saved.width, saved.height), (width as i32, height as i32));
+                assert_eq!(std::fs::read(&saved.file_path).unwrap(), bytes);
+            } else {
+                assert!(staged.err().unwrap().contains("Image dimensions exceed"));
+            }
+        }
+        let _ = std::fs::remove_dir_all(base_dir);
+    }
+
+    #[test]
     fn saves_and_stages_svg_and_animated_gif_without_reencoding() {
         use image::AnimationDecoder;
         let base_dir = test_base_dir();

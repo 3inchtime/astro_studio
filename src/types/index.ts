@@ -558,6 +558,7 @@ export interface ImageModelCatalogEntry {
   connectionDefaults: ModelConnectionDefaults;
   parameterDefaults: ModelParameterDefaults;
   parameterCapabilities: ModelParameterCapabilities;
+  localSaveAspectRatiosByResolution?: Readonly<Record<string, readonly string[]>>;
 }
 
 export interface LlmConfig {

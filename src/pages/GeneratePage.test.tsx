@@ -1842,11 +1842,33 @@ describe("GeneratePage", () => {
     expect(generateImage.mock.calls[0][0]).not.toHaveProperty("advancedOptions");
   });
 
+  it("only shows Nano Banana ratio and resolution combinations that Astro can save", async () => {
+    render(<GeneratePage />, { wrapper: TestWrapper });
+    await waitFor(() => expect(getImageModel).toHaveBeenCalled());
+    const options = (name: string) => {
+      fireEvent.click(screen.getByRole("button", { name }));
+      const values = within(screen.getByRole("listbox")).getAllByRole("option").map(option => option.getAttribute("value"));
+      fireEvent.keyDown(document, { key: "Escape" });
+      return values;
+    };
+    await chooseModel("gemini-nano-banana-3");
+    expect(options("Resolution")).toEqual(["1K", "2K", "4K"]);
+    chooseParameter("Aspect ratio", "16:9");
+    chooseParameter("Resolution", "4K");
+    expect(options("Aspect ratio")).not.toContain("8:1");
+    expect(options("Aspect ratio")).toContain("9:16");
+    await chooseModel("gemini-nano-banana-2.1");
+    chooseParameter("Aspect ratio", "16:9");
+    expect(options("Resolution")).not.toContain("4K");
+    chooseParameter("Aspect ratio", "1:1");
+    expect(options("Resolution")).toContain("4K");
+  });
+
   it("offers only the selected model's resolutions and locks fixed values after switching", async () => {
     render(<GeneratePage />, { wrapper: TestWrapper });
     await waitFor(() => expect(getImageModel).toHaveBeenCalled());
     await chooseModel("gemini-nano-banana-3");
-    chooseParameter("Resolution", "8K");
+    chooseParameter("Resolution", "2K");
     chooseParameter("Aspect ratio", "8:1");
     await chooseModel("gemini-nano-banana-2.1");
     const res = screen.getByRole("button", { name: "Resolution" });

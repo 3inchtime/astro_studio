@@ -8,12 +8,14 @@ import { pickPromoImage } from "./commands";
 import { attachLayout, localBlueprint } from "./layout/layout";
 import { makeTarget } from "./generation";
 import { PromoProduction } from "./PromoProduction";
+import type { ProductionDraft } from "./types";
 
 vi.mock("./commands", () => ({ pickPromoImage: vi.fn() }));
 
-function setup(withCandidate = false) {
+function setup(withCandidate = false, productionDraft?: ProductionDraft) {
   const labels = { title: "Test", body: "Description", hero: "Photo", version: "Front", detail: "Date", group: "Group" };
   const content = attachLayout(createCanvasDocumentContent(), localBlueprint("A chair", labels), labels);
+  if (productionDraft) content.promo!.variants[0].productionDraft = productionDraft;
   if (withCandidate) {
     const variant = content.promo!.variants[0];
     variant.source = { id: "input", path: "/input.png", width: 800, height: 600 };
@@ -80,4 +82,11 @@ it("compares a candidate with its original and returns keyboard focus when dismi
   fireEvent.keyDown(divider, { key: "Escape" });
   expect(screen.queryByRole("slider", { name: "Compare with input" })).not.toBeInTheDocument();
   expect(toggle).toHaveFocus();
+});
+
+it("keeps a saved incompatible resolution visible but prevents reusing it", () => {
+  setup(false, { mode: "concept", brief: "A chair", model: "nano-banana-pro", output: "16:9", resolution: "4K" });
+  expect(screen.getByRole("option", { name: "4K" })).toBeDisabled();
+  expect(screen.getByRole("option", { name: "2K" })).toBeEnabled();
+  expect(screen.getByText(/can’t save this size/)).toBeInTheDocument();
 });

@@ -299,6 +299,25 @@ pub(crate) fn validate_model_options(
             return Err(invalid());
         }
     }
+    let resolution = options
+        .resolution
+        .as_ref()
+        .or(profile.parameter_defaults.resolution.as_ref());
+    // Without an explicit ratio, Gemini edits may inherit the input geometry.
+    // Only text-only requests have the provider's square default.
+    let aspect_ratio = options.aspect_ratio.as_ref().or(if source_count == 0 {
+        profile.parameter_defaults.aspect_ratio.as_ref()
+    } else {
+        None
+    });
+    if resolution
+        .and_then(|value| profile.local_save_aspect_ratios_by_resolution.get(value))
+        .is_some_and(|allowed| !aspect_ratio.is_some_and(|ratio| allowed.contains(ratio)))
+    {
+        return Err(crate::error::AppError::Validation {
+            message: "Astro Studio cannot save this resolution and aspect ratio. Choose a smaller resolution or a supported aspect ratio.".into(),
+        });
+    }
     if options.background == "transparent"
         && ["jpeg", "gif"].contains(&options.output_format.as_str())
     {

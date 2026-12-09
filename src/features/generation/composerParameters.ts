@@ -1,4 +1,4 @@
-import { getImageModelCatalogEntry } from "../../lib/modelCatalog";
+import { canSaveImageGeometry, getImageModelCatalogEntry } from "../../lib/modelCatalog";
 import type { ImageAdvancedOptions, ImageModel, ModelParameterDefaults, PromptAgentMessage, RetryGenerationRequest } from "../../types";
 
 export interface ComposerParameters extends ModelParameterDefaults {
@@ -24,13 +24,16 @@ function supported<T>(value: T, choices: readonly T[] | undefined, fallback: T):
 }
 
 export function reconcileParameters(draft: ComposerParameters, model: ImageModel): ComposerParameters {
-  const { parameterDefaults: defaults, parameterCapabilities: options, supportsEdit, advancedOptions } = getImageModelCatalogEntry(model);
+  const catalog = getImageModelCatalogEntry(model);
+  const { parameterDefaults: defaults, parameterCapabilities: options, supportsEdit, advancedOptions } = catalog;
+  const aspectRatio = supported(draft.aspectRatio, options.aspectRatios, defaults.aspectRatio);
+  const resolution = supported(draft.resolution, options.resolutions, defaults.resolution);
   return {
     ...draft,
     advancedOptions: advancedOptions ? draft.advancedOptions : {},
     outputCompression: advancedOptions ? draft.outputCompression : 100,
-    aspectRatio: supported(draft.aspectRatio, options.aspectRatios, defaults.aspectRatio),
-    resolution: supported(draft.resolution, options.resolutions, defaults.resolution),
+    aspectRatio,
+    resolution: canSaveImageGeometry(catalog, aspectRatio, resolution) ? resolution : defaults.resolution,
     size: advancedOptions ? draft.size : supported(draft.size, options.sizes, defaults.size),
     quality: supported(draft.quality, options.qualities, defaults.quality),
     background: supported(draft.background, options.backgrounds, defaults.background),

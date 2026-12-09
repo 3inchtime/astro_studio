@@ -174,7 +174,12 @@ pub(crate) fn import(db: &Database, root: &Path, source: &Path) -> Result<Import
     import_bytes(db, root, original_name, &data)
 }
 
-pub(crate) fn import_bytes(db: &Database, root: &Path, original_name: String, data: &[u8]) -> Result<ImportedModel, AppError> {
+pub(crate) fn import_bytes(
+    db: &Database,
+    root: &Path,
+    original_name: String,
+    data: &[u8],
+) -> Result<ImportedModel, AppError> {
     if data.len() > MAX_FILE {
         return Err(invalid("modelTooLarge"));
     }

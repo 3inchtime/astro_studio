@@ -1,6 +1,7 @@
 import { SlidersHorizontal, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import {
+  canSaveImageGeometry,
   getImageModelCatalogEntry,
   supportsAdvancedImageOptions,
 } from "../../lib/modelCatalog";
@@ -125,6 +126,12 @@ export default function GenerationParameters({
   // ── Model catalog ───────────────────────────────────────────────────────────
   const modelCatalogEntry = getImageModelCatalogEntry(imageModel);
   const { parameterCapabilities } = modelCatalogEntry;
+  const allowedAspectRatios = parameterCapabilities.aspectRatios?.filter(
+    (ratio) => canSaveImageGeometry(modelCatalogEntry, ratio, resolution),
+  );
+  const allowedResolutions = parameterCapabilities.resolutions?.filter(
+    (tier) => canSaveImageGeometry(modelCatalogEntry, aspectRatio, tier),
+  );
   // GIF pixel budgets depend on frames and count; raster presets are not GIF presets.
   const gif = outputFormat === "gif";
   const sizeChoices = gif ? (["auto"] as const) : parameterCapabilities.sizes;
@@ -337,10 +344,7 @@ export default function GenerationParameters({
             showCaption
             value={aspectRatio ?? "1:1"}
             onChange={(value) => onAspectRatioChange?.(value)}
-            options={parameterCapabilities.aspectRatios.map((value) => ({
-              value,
-              label: value,
-            }))}
+            options={geometryChoices(allowedAspectRatios, aspectRatio)}
           />
         )}
         {parameterCapabilities.resolutions && (
@@ -349,11 +353,11 @@ export default function GenerationParameters({
             showCaption
             value={resolution ?? parameterCapabilities.resolutions[0]}
             onChange={(value) => onResolutionChange?.(value)}
-            options={parameterCapabilities.resolutions.map((value) => ({
-              value,
-              label: value,
-            }))}
+            options={geometryChoices(allowedResolutions, resolution)}
           />
+        )}
+        {!canSaveImageGeometry(modelCatalogEntry, aspectRatio, resolution) && (
+          <p role="status" className="text-xs text-muted">{t("generate.localSaveGeometryLimit")}</p>
         )}
         {allowedCounts.length > 0 && (
           <SelectField
@@ -421,6 +425,13 @@ export default function GenerationParameters({
       </div>
     </div>
   );
+}
+
+function geometryChoices(allowed: readonly string[] | undefined, current: string | undefined) {
+  return [
+    ...(allowed ?? []).map(value => ({ value, label: value })),
+    ...(current && !allowed?.includes(current) ? [{ value: current, label: current, disabled: true }] : []),
+  ];
 }
 
 interface SelectFieldProps {

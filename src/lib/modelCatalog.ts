@@ -40,6 +40,9 @@ export function createImageCatalog<Id extends string>(
       connectionDefaults: { baseUrl, generationUrl: endpoint(generationPath), editUrl: endpoint(editPath) },
       parameterDefaults: profile.parameterDefaults as ModelParameterDefaults,
       parameterCapabilities: profile.parameterCapabilities as ModelParameterCapabilities,
+      ...("localSaveAspectRatiosByResolution" in profile
+        ? { localSaveAspectRatiosByResolution: profile.localSaveAspectRatiosByResolution }
+        : {}),
     };
     for (const name of new Set([id, providerModelId, ...(model.aliases ?? [])])) {
       if (byName.has(name)) throw new Error(`Duplicate model catalog name: ${name}`);
@@ -80,4 +83,15 @@ export function imageModelStatus(
   if (entry.shutdownDate) return "shutdown" as const;
   if (entry.deprecated) return "deprecated" as const;
   if (entry.customGatewayOnly) return "gatewayOnly" as const;
+}
+
+// Provider output dimensions: https://aistudio.google.com/docs/image-generation#aspect-ratios-and-image-size
+// These overrides exclude combinations that Astro's raster staging cannot save.
+export function canSaveImageGeometry(
+  entry: ImageModelCatalogEntry,
+  aspectRatio = entry.parameterDefaults.aspectRatio,
+  resolution = entry.parameterDefaults.resolution,
+): boolean {
+  const allowed = resolution && entry.localSaveAspectRatiosByResolution?.[resolution];
+  return !allowed || (aspectRatio !== undefined && allowed.includes(aspectRatio));
 }

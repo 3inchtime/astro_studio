@@ -35,6 +35,7 @@ pub(crate) struct Capabilities {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct ParameterDefaults {
+    pub aspect_ratio: Option<String>,
     pub resolution: Option<String>,
     pub output_format: String,
 }
@@ -48,6 +49,10 @@ pub(crate) struct ImageProfile {
     pub advanced_options: bool,
     pub parameter_defaults: ParameterDefaults,
     pub parameter_capabilities: Capabilities,
+    // Documented provider outputs that fit Astro's raster staging guard.
+    // An empty list means the whole resolution tier is unavailable locally.
+    #[serde(default)]
+    pub local_save_aspect_ratios_by_resolution: HashMap<String, Vec<String>>,
     // Some legacy recipes use valid wire values outside the composer presets.
     #[serde(default)]
     pub accepted_request_values: Capabilities,

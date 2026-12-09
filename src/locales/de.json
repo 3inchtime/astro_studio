@@ -681,6 +681,7 @@
   "generate.quality.xhigh": "Sehr hoch",
   "generate.quality.max": "Maximum",
   "generate.tooManyReferences": "Dieses Modell unterstützt bis zu {{count}} Referenzbilder.",
+  "generate.localSaveGeometryLimit": "Astro Studio kann diese Größe nicht speichern. Wähle eine niedrigere Auflösung oder ein anderes Seitenverhältnis.",
   "generate.unsupportedParameters": "Nicht unterstützte Parameter für das gewählte Bildmodell.",
   "models.gptImage25": "GPT Image 2.5",
   "models.gptImageFlare": "GPT Image 2.5 Flare",
