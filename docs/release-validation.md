@@ -17,7 +17,3 @@
 所有步骤通过后，从 `release-verification` 构建附件取安装包哈希，并与实际测试文件的 `Get-FileHash -Algorithm SHA256` 比较。运行 `Publish Validated Release`，填写 tag、确切哈希、证据链接，并勾选已通过全部原生验收。
 
 发布工作流再次对 tag 的确切 commit 运行完整双平台质量检查、重新下载附件并验证签名与哈希；随后将验收链接和哈希追加到 Release 说明并公开草稿。验收声明是维护者对真实测试的记录，URL 校验不能替代实机验收。
-
-## 当前交付验证边界
-
-此工作流代码在 macOS 开发环境验证；没有在本次实现中启动 GitHub 发布，没有测试真实 Windows 安装/升级，也没有生成或替换生产签名密钥。Windows 原生验收仍是公开发布的阻断条件。

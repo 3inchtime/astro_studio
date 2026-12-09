@@ -232,4 +232,4 @@ GIF access and SVG author model selection depend on your provider/account. Origi
 
 ## Reliability features
 
-Generation recovery, reusable generation recipes, original-image batch export, portable library backups with rollback, and non-generating provider diagnostics are described in [the usage and validation notes](RELIABILITY.md).
+Generation recovery, reusable generation recipes, original-image batch export, portable library backups with rollback, and non-generating provider diagnostics are described in [the reliability guide](RELIABILITY.md).
