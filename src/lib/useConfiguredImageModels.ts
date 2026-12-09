@@ -1,15 +1,15 @@
 import { useQueries } from "@tanstack/react-query";
 import type { ImageModel, ModelProviderProfile } from "../types";
 import { getModelProviderProfiles } from "./api";
-import { getImageModelCatalogEntry, IMAGE_MODEL_CATALOG } from "./modelCatalog";
+import { getImageModelCatalogEntry, IMAGE_MODEL_CATALOG, isImageModelRetired } from "./modelCatalog";
 
 export function isConfiguredImageProfile(
   model: ImageModel, profile: ModelProviderProfile | undefined, editing: boolean,
 ): boolean {
   const entry = getImageModelCatalogEntry(model);
-  if (!profile?.api_key_configured || (editing && !entry.supportsEdit)) return false;
+  if (!profile?.api_key_configured || isImageModelRetired(entry) || (editing && !entry.supportsEdit)) return false;
   const available = editing ? profile.edit_available : profile.generation_available;
-  if (available !== undefined) return available;
+  if (available !== undefined && (!available || !entry.customGatewayOnly)) return available;
   const settings = profile.endpoint_settings;
   if (!settings) return false;
   let endpoint = settings.base_url;
@@ -21,6 +21,7 @@ export function isConfiguredImageProfile(
   }
   try {
     const url = new URL(endpoint);
+    if (entry.customGatewayOnly && url.hostname.replace(/\.$/, "") === "api.openai.com") return false;
     return (url.protocol === "https:" || url.protocol === "http:") &&
       !!url.hostname && !url.username && !url.password && !url.hash;
   } catch {

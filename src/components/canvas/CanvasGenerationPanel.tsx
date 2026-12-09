@@ -48,6 +48,8 @@ export default function CanvasGenerationPanel({
   onFrameFromSelection,
 }: CanvasGenerationPanelProps) {
   const { t } = useTranslation();
+  const caps = getImageModelCatalogEntry(imageModel).parameterCapabilities;
+  const editFormats = caps.outputFormats.filter(format => format !== "svg");
 
   return (
     <section className="bg-surface">
@@ -134,7 +136,9 @@ export default function CanvasGenerationPanel({
                 <select
                   className="studio-input mt-1 w-full rounded-lg p-2"
                   style={{ minHeight: '32px' }}
-                  value={parameters.outputFormat ?? "png"}
+                  value={parameters.outputFormat && editFormats.some(format => format === parameters.outputFormat)
+                    ? parameters.outputFormat : editFormats[0]}
+                  disabled={editFormats.length <= 1}
                   onChange={(e) =>
                     onParametersChange({
                       ...parameters,
@@ -153,7 +157,7 @@ export default function CanvasGenerationPanel({
                     })
                   }
                 >
-                  {["png", "jpeg", "webp", "gif"].map((format) => (
+                  {editFormats.map((format) => (
                     <option key={format} value={format}>
                       {format.toUpperCase()}
                     </option>
@@ -165,6 +169,7 @@ export default function CanvasGenerationPanel({
                 <select
                   className="studio-input mt-1 w-full rounded-lg p-2"
                   value={parameters.quality ?? "auto"}
+                  disabled={caps.qualities.length <= 1}
                   onChange={(e) =>
                     onParametersChange({
                       ...parameters,
@@ -172,9 +177,7 @@ export default function CanvasGenerationPanel({
                     })
                   }
                 >
-                  {getImageModelCatalogEntry(
-                    imageModel,
-                  ).parameterCapabilities.qualities.map((quality) => (
+                  {caps.qualities.map((quality) => (
                     <option key={quality} value={quality}>
                       {t(`generate.quality.${quality}`)}
                     </option>
@@ -186,6 +189,7 @@ export default function CanvasGenerationPanel({
                 <select
                   className="studio-input mt-1 w-full rounded-lg p-2"
                   value={parameters.imageCount ?? 1}
+                  disabled={caps.imageCounts.length <= 1}
                   onChange={(e) =>
                     onParametersChange({
                       ...parameters,
@@ -193,13 +197,9 @@ export default function CanvasGenerationPanel({
                     })
                   }
                 >
-                  {Array.from({ length: 10 }, (_, index) => index + 1).map(
-                    (count) => (
-                      <option key={count} value={count}>
-                        {count}
-                      </option>
-                    ),
-                  )}
+                  {caps.imageCounts.map(count => (
+                    <option key={count} value={count}>{count}</option>
+                  ))}
                 </select>
               </label>
             </div>

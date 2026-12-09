@@ -59,6 +59,9 @@ struct ImageModelDefinition {
     profile: String,
     provider_model_id: Option<String>,
     api_revision: Option<String>,
+    shutdown_date: Option<chrono::NaiveDate>,
+    #[serde(default)]
+    custom_gateway_only: bool,
     #[serde(default)]
     aliases: Vec<String>,
 }
@@ -68,6 +71,8 @@ pub(crate) struct ImageModelSpec<'a> {
     pub id: &'a str,
     pub provider_model_id: &'a str,
     pub api_revision: Option<&'a str>,
+    pub shutdown_date: Option<chrono::NaiveDate>,
+    pub custom_gateway_only: bool,
     pub aliases: &'a [String],
     pub profile: &'a ImageProfile,
     pub endpoints: &'a ProtocolSettings,
@@ -154,6 +159,8 @@ impl ModelCatalog {
             id,
             provider_model_id: model.provider_model_id.as_deref().unwrap_or(id),
             api_revision: model.api_revision.as_deref(),
+            shutdown_date: model.shutdown_date,
+            custom_gateway_only: model.custom_gateway_only,
             aliases: &model.aliases,
             profile,
             endpoints: &self.image_protocols[&profile.protocol],

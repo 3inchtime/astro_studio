@@ -767,7 +767,13 @@ impl GptImageEngine {
         sources: &[PreparedEditImage],
         options: &GptImageRequestOptions,
     ) -> Result<ProviderAttemptBody, EngineCallError> {
-        if api_key.is_empty() {
+        if api_key.is_empty()
+            || (model.custom_gateway_only
+                && reqwest::Url::parse(endpoint).is_ok_and(|url| {
+                    url.host_str()
+                        .is_some_and(|host| host.trim_end_matches('.') == "api.openai.com")
+                }))
+        {
             return Err(EngineCallError::provider_configuration_invalid());
         }
         match model.profile.protocol {
@@ -1530,6 +1536,30 @@ mod tests {
         let body = server.await.unwrap();
         assert_eq!(body["model"], "provider-fixture-model");
         assert_eq!(body["response_format"]["mime_type"], "image/jpeg");
+    }
+
+    #[test]
+    fn model_registry_rejects_unsupported_generation_parameter_combinations() {
+        use crate::model_registry::validate_request_options;
+        let mut options = test_options(1);
+        options.resolution = Some("8K".into());
+        assert!(validate_request_options("gemini-nano-banana-3", &options, 0).is_ok());
+        assert!(validate_request_options(ENGINE_NANO_BANANA_21, &options, 0).is_err());
+        options.resolution = Some("2K".into());
+        options.aspect_ratio = Some("8:1".into());
+        assert!(validate_request_options(ENGINE_NANO_BANANA_2, &options, 0).is_ok());
+        assert!(validate_request_options(ENGINE_NANO_BANANA_PRO, &options, 0).is_err());
+        assert!(validate_request_options(ENGINE_NANO_BANANA, &options, 0).is_err());
+        options.aspect_ratio = Some("2:1".into());
+        assert!(validate_request_options("gemini-nano-banana-3", &options, 0).is_err());
+        options.aspect_ratio = None;
+        options.resolution = None;
+        options.output_format = "gif".into();
+        assert!(validate_request_options(ENGINE_GPT_IMAGE_26_FLARE, &options, 0).is_ok());
+        assert!(validate_request_options(ENGINE_GPT_IMAGE_2, &options, 0).is_err());
+        assert!(validate_request_options(ENGINE_NANO_BANANA_21, &options, 0).is_err());
+        options.background = "transparent".into();
+        assert!(validate_request_options(ENGINE_GPT_IMAGE_26_FLARE, &options, 0).is_err());
     }
 
     #[tokio::test]

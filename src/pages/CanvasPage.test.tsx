@@ -2159,7 +2159,7 @@ it("flushes a dirty mounted canvas while its autosave timer is pending", async (
     const provider = vi.spyOn(settingsCommands, "getModelProviderProfiles").mockImplementation(async model => ({
       active_provider_id:"studio",
       profiles:[{id:"studio",name:"Studio",api_key:"",api_key_configured: model === "nano-banana",
-        endpoint_settings:{mode:"base_url",base_url:"",generation_url:"",edit_url:""}}]
+        endpoint_settings:{mode:"base_url",base_url:"https://generativelanguage.googleapis.com/v1beta/models",generation_url:"",edit_url:""}}]
     }));
     try {
       render(<CanvasPage />, {wrapper:TestWrapper});

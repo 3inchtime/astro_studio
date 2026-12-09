@@ -224,3 +224,24 @@ it("preserves a registered Gemini ratio even when the composer preset list is na
   const saved = request({ sourceGenerationId: "original", model: "nano-banana", aspectRatio: "2:1", resolution: "1K", quality: "auto", background: "auto", outputFormat: "png", inputFidelity: "high", moderation: "auto", imageCount: 1 });
   expect(buildGenerationParams(saved)).toMatchObject({ aspectRatio: "2:1", resolution: "1K" });
 });
+
+it("uses supported defaults instead of leaking a stale format, ratio or resolution", () => {
+  const params = buildGenerationParams(request({
+    model: "gemini-nano-banana-2.1",
+    aspectRatio: "1:2",
+    resolution: "8K",
+    outputFormat: "gif",
+    background: "transparent",
+    advancedOptions: { frameCount: 10 },
+  }));
+  expect(params).toMatchObject({ aspectRatio: "1:1", resolution: "1K", outputFormat: "png", imageCount: 1 });
+  expect(params).not.toHaveProperty("background");
+  expect(params).not.toHaveProperty("advancedOptions");
+});
+
+it("normalizes unstable parameter combinations without changing saved recipes", () => {
+  expect(buildGenerationParams(request({ outputFormat: "jpeg" }))).toMatchObject({ background: "auto", outputFormat: "jpeg" });
+  expect(buildEditParams(request({ model: "gpt-image-2.6-flare", outputFormat: "svg", advancedOptions: { svg: { model: "author" } } }))).toMatchObject({ outputFormat: "png", advancedOptions: {} });
+  expect(buildGenerationParams(request({ model: "gpt-image-2.6-flare", outputFormat: "svg", imageCount: 5 }))).toMatchObject({ imageCount: 1 });
+  expect(buildGenerationParams(request({ sourceGenerationId: "original", outputFormat: "jpeg" }))).toMatchObject({ background: "transparent", outputFormat: "jpeg" });
+});

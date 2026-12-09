@@ -69,7 +69,9 @@ pub(crate) fn sanitize_request_options_for_model(
         }
     }
     if let [fixed] = caps.image_counts.as_slice() {
-        options.image_count = *fixed;
+        if !legacy.image_counts.contains(&options.image_count) {
+            options.image_count = *fixed;
+        }
     }
     if matches!(
         model.profile.protocol,
@@ -200,6 +202,14 @@ pub(crate) fn validate_model_options(
     let invalid = || crate::error::AppError::Validation {
         message: "Unsupported image parameters for the selected model.".to_string(),
     };
+    if model
+        .shutdown_date
+        .is_some_and(|shutdown| shutdown <= chrono::Utc::now().date_naive())
+    {
+        return Err(crate::error::AppError::Validation {
+            message: "The selected image model has been retired by its provider.".into(),
+        });
+    }
     let profile = model.profile;
     let caps = &profile.parameter_capabilities;
     let legacy = &profile.accepted_request_values;

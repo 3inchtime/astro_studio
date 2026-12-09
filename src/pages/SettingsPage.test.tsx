@@ -463,7 +463,8 @@ describe("SettingsPage logs", () => {
 
   it("renders every registered model from the shared catalog", async () => {
     vi.resetModules();
-    vi.doMock("../lib/modelCatalog", () => {
+    vi.doMock("../lib/modelCatalog", async (importOriginal) => {
+      const actual = await importOriginal<typeof import("../lib/modelCatalog")>();
       const IMAGE_MODEL_CATALOG = [
         {
           id: "gpt-image-2",
@@ -496,6 +497,7 @@ describe("SettingsPage logs", () => {
       ];
 
       return {
+        ...actual,
         IMAGE_MODEL_CATALOG,
         getImageModelCatalogEntry: (model: string) =>
           IMAGE_MODEL_CATALOG.find((entry) => entry.id === model) ??

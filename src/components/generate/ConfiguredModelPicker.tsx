@@ -4,7 +4,7 @@ import { Check, ChevronDown } from "lucide-react";
 import { Link, useInRouterContext, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import type { ImageModel } from "../../types";
-import { getImageModelCatalogEntry } from "../../lib/modelCatalog";
+import { getImageModelCatalogEntry, imageModelStatus } from "../../lib/modelCatalog";
 import { useConfiguredImageModels } from "../../lib/useConfiguredImageModels";
 import "./ConfiguredModelPicker.css";
 
@@ -137,11 +137,21 @@ export default function ConfiguredModelPicker({ value, editing, onChange, disabl
       onMouseDown={event => event.preventDefault()} onWheel={event => event.stopPropagation()}>
       {[...groups].map(([provider, entries]) => <div key={provider} role="group" aria-label={provider}>
         <div className="model-picker-group" aria-hidden>{provider}</div>
-        {entries.map(model => <button key={model} type="button" tabIndex={-1} role="option" id={id + model}
+        {entries.map(model => {
+          const entry = getImageModelCatalogEntry(model);
+          const state = imageModelStatus(entry);
+          const hint = state && t(`modelPicker.${state}`, {
+            date: entry.shutdownDate,
+            defaultValue: state === "shutdown" ? "Shutdown {{date}}" : state === "deprecated" ? "Deprecated" : "Custom gateway only",
+          });
+          return <button key={model} type="button" tabIndex={-1} role="option" id={id + model}
+          title={hint || undefined} aria-description={hint || undefined}
           aria-selected={selected?.model === model} className="model-picker-option" data-active={model === active}
           onClick={event => { event.stopPropagation(); choose(model); }}>
-          <span>{modelName(model)}</span>{selected?.model === model && <Check size={15} aria-hidden />}
-        </button>)}
+          <span>{modelName(model)}{hint && <small aria-hidden="true" className="ml-2 text-muted">{hint}</small>}</span>
+          {selected?.model === model && <Check size={15} aria-hidden />}
+        </button>;
+        })}
       </div>)}
     </div>, document.body)}
   </div>;
