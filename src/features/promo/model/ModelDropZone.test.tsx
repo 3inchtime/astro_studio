@@ -46,7 +46,9 @@ it("accepts native Finder paths only over the model zone and removes its listene
   const fetchFile = vi.fn()
     .mockResolvedValueOnce(new Response(null, { headers: { "content-length": String(MAX_GLB_BYTES + 1) } }))
     .mockResolvedValueOnce(new Response(null, { headers: { "content-length": "4" } }))
-    .mockResolvedValueOnce(new Response("data"));
+    // A browser response returns the same realm's Blob. Node's Response
+    // returns a Node Blob that jsdom File would stringify as "[object Blob]".
+    .mockResolvedValueOnce({ ok: true, blob: async () => new Blob([Uint8Array.of(100, 97, 116, 97)]) });
   vi.stubGlobal("fetch", fetchFile);
   const words = modelStrings("zh-CN");
   const onDropFile = vi.fn();
@@ -63,7 +65,17 @@ it("accepts native Finder paths only over the model zone and removes its listene
     expect(screen.getByRole("alert")).toHaveTextContent(words.modelTooLarge);
     expect(onDropFile).not.toHaveBeenCalled();
     await drop();
-    expect(onDropFile).toHaveBeenCalledWith(expect.objectContaining({ name: "样本.glb", size: 4 }));
+    expect(onDropFile).toHaveBeenCalledOnce();
+    const importedFile: File = onDropFile.mock.calls[0][0];
+    const bytes = await new Promise<Uint8Array>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
+      reader.onerror = () => reject(reader.error);
+      reader.readAsArrayBuffer(importedFile);
+    });
+    expect(importedFile.name).toBe("样本.glb");
+    expect(importedFile.size).toBe(4);
+    expect([...bytes]).toEqual([100, 97, 116, 97]);
     unmount();
     await Promise.resolve();
     expect(unsubscribe).toHaveBeenCalledOnce();
