@@ -10,6 +10,7 @@ import tempfile
 import threading
 import time
 import uuid
+from contextlib import closing
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
@@ -67,7 +68,9 @@ def fixture_server(folder, port, policy, reports):
                     model = library / "app-data" / "canvas" / "models" / f"{model_id}.glb"
                     model.parent.mkdir(parents=True, exist_ok=True)
                     model.write_bytes(triangle_glb())
-                    with sqlite3.connect(library / "library.db") as db:
+                    # The transaction context commits but does not close SQLite.
+                    # Release the file handle before Windows removes the fixture.
+                    with closing(sqlite3.connect(library / "library.db")) as db, db:
                         db.execute("INSERT OR IGNORE INTO promo_model_assets(id,file_path) VALUES(?,?)",
                                    (model_id, str(model.resolve())))
                 self.reply("application/json", json.dumps(state).encode())
