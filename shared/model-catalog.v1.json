@@ -262,6 +262,12 @@
       "i18nKey": "models.gptImage2",
       "profile": "gpt-image-2"
     },
+    "gemini-nano-banana-3": {
+      "label": "Nano Banana 3",
+      "i18nKey": "models.nanoBanana3",
+      "profile": "gemini-nano-banana-2.1",
+      "apiRevision": "2026-05-20"
+    },
     "gemini-nano-banana-2.1": {
       "label": "Nano Banana 2.1",
       "i18nKey": "models.nanoBanana21",

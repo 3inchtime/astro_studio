@@ -685,6 +685,7 @@
   "models.gptImage25": "GPT Image 2.5",
   "models.gptImageFlare": "GPT Image 2.5 Flare",
   "models.gptImageSunburst": "GPT Image 2.5 Sunburst",
+  "models.nanoBanana3": "Nano Banana 3",
   "models.nanoBanana21": "Nano Banana 2.1",
   "canvas.tool.rectangle": "Rechteck",
   "canvas.tool.ellipse": "Ellipse",

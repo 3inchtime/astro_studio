@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { IMAGE_MODEL_CATALOG, getImageModelCatalogEntry } from "./modelCatalog";
+import { IMAGE_MODEL_CATALOG, findImageModel, getImageModelCatalogEntry } from "./modelCatalog";
 
 describe("model catalog", () => {
   it("exposes common GPT Image 2 output sizes from the OpenAI API", () => {
@@ -94,4 +94,20 @@ it("resolves the same builtin aliases as the persisted provider profiles", () =>
 
 it("offers only OpenAI and Google image models", () => {
   expect(new Set(IMAGE_MODEL_CATALOG.map(model => model.provider))).toEqual(new Set(["openai", "google"]));
+});
+
+it("registers Nano Banana 3 on the existing basic Gemini workflow", () => {
+  const model = findImageModel("gemini-nano-banana-3");
+  const previous = getImageModelCatalogEntry("gemini-nano-banana-2.1");
+  expect(model).toMatchObject({
+    id: "gemini-nano-banana-3",
+    label: "Nano Banana 3",
+    providerModelId: "gemini-nano-banana-3",
+    provider: "google",
+    protocol: "gemini-interactions",
+    supportsEdit: true,
+    advancedOptions: false,
+    connectionDefaults: previous.connectionDefaults,
+    parameterCapabilities: previous.parameterCapabilities,
+  });
 });

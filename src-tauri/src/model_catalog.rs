@@ -58,6 +58,7 @@ pub(crate) struct ImageProfile {
 struct ImageModelDefinition {
     profile: String,
     provider_model_id: Option<String>,
+    api_revision: Option<String>,
     #[serde(default)]
     aliases: Vec<String>,
 }
@@ -66,6 +67,7 @@ struct ImageModelDefinition {
 pub(crate) struct ImageModelSpec<'a> {
     pub id: &'a str,
     pub provider_model_id: &'a str,
+    pub api_revision: Option<&'a str>,
     pub aliases: &'a [String],
     pub profile: &'a ImageProfile,
     pub endpoints: &'a ProtocolSettings,
@@ -151,6 +153,7 @@ impl ModelCatalog {
         Some(ImageModelSpec {
             id,
             provider_model_id: model.provider_model_id.as_deref().unwrap_or(id),
+            api_revision: model.api_revision.as_deref(),
             aliases: &model.aliases,
             profile,
             endpoints: &self.image_protocols[&profile.protocol],

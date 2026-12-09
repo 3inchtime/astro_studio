@@ -54,6 +54,7 @@ In **Generate → Nodes**, connect a text node to an image generator. Add a refe
 - [x] `nano banana 2`
 - [x] `nano banana pro` (GA)
 - [x] `nano banana 2.1`
+- [x] `nano banana 3` (basic generation and reference-image editing)
 - [ ] More third-party image generation APIs
 
 ## Why This Product Exists
@@ -208,7 +209,7 @@ This project is licensed under the [MIT License](LICENSE).
 | Provider | Models | Default API base URL |
 | --- | --- | --- |
 | OpenAI | GPT Image 2.6 Flare / Sunburst, GPT Image 2 / 2.5 | `https://api.openai.com/v1` |
-| Google | Nano Banana, Nano Banana 2 / Pro (GA), Nano Banana 2.1 | `https://generativelanguage.googleapis.com/v1beta/models` (legacy models); `https://generativelanguage.googleapis.com/v1beta` (2.1 Interactions) |
+| Google | Nano Banana, Nano Banana 2 / Pro (GA), Nano Banana 2.1 / 3 | `https://generativelanguage.googleapis.com/v1beta/models` (legacy models); `https://generativelanguage.googleapis.com/v1beta` (2.1 / 3 Interactions) |
 
 Configure each model's API key and named provider profiles in **Settings → Model configuration**. Custom base URLs and full generation/edit URLs must implement that provider's native protocol. OpenAI edits use multipart. Local reference images are sent as inline data; no public image hosting is needed.
 

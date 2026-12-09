@@ -1817,6 +1817,31 @@ describe("GeneratePage", () => {
       ),
     );
   });
+  it("submits Nano Banana 3 from the normal composer with basic image settings", async () => {
+    render(<GeneratePage />, { wrapper: TestWrapper });
+    await waitFor(() => expect(getImageModel).toHaveBeenCalled());
+    await chooseModel("gemini-nano-banana-3");
+    expect(screen.queryByLabelText("Quality")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("generate.advanced.stream")).not.toBeInTheDocument();
+    chooseParameter("Resolution", "2K");
+    chooseParameter("Aspect ratio", "16:9");
+    fireEvent.change(
+      screen.getByPlaceholderText("Describe the image you want to generate..."),
+      { target: { value: "A lighthouse at dusk" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Generate" }));
+    await waitFor(() =>
+      expect(generateImage).toHaveBeenCalledWith(expect.objectContaining({
+        model: "gemini-nano-banana-3",
+        prompt: "A lighthouse at dusk",
+        aspectRatio: "16:9",
+        resolution: "2K",
+        outputFormat: "png",
+      })),
+    );
+    expect(generateImage.mock.calls[0][0]).not.toHaveProperty("advancedOptions");
+  });
+
   it("submits 2.6 GIF settings from the composer without stale streaming controls", async () => {
     render(<GeneratePage />, { wrapper: TestWrapper });
     await waitFor(() => expect(getImageModel).toHaveBeenCalled());
