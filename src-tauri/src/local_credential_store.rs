@@ -36,7 +36,7 @@ impl LocalCredentialStore {
             }
         }
         #[cfg(not(unix))]
-        drop(directory);
+        let _ = directory;
         // Canonicalize the directory so a platform alias such as /var on macOS is supported.
         let path = self
             .directory
@@ -71,7 +71,7 @@ impl LocalCredentialStore {
             }
         }
         #[cfg(not(unix))]
-        drop(metadata);
+        let _ = metadata;
         // Open without CREATE: SQLite and its rollback journal inherit the private file mode.
         let conn = Connection::open_with_flags(
             path,
