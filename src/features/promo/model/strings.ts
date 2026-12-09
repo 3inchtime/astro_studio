@@ -1,5 +1,7 @@
 import { normalizeLanguage } from "../../../lib/languages";
 const terms = {
+  perspective: ["Perspective", "透视视图", "透視視圖", "透視投影", "원근 보기", "Perspectiva", "Perspective", "Perspektive"],
+  orthographic: ["Orthographic", "正交视图", "正交視圖", "平行投影", "직교 보기", "Ortográfica", "Orthographique", "Orthografisch"],
   modelTooLarge: ["Choose a model up to 64 MiB.", "请选择不超过 64 MiB 的模型。", "請選擇不超過 64 MiB 的模型。", "64 MiB 以下のモデルを選択してください。", "64 MiB 이하의 모델을 선택하세요.", "Elige un modelo de hasta 64 MiB.", "Choisissez un modèle de 64 Mio maximum.", "Ein Modell bis 64 MiB auswählen."],
   modelTransferError: ["Could not import the model.", "模型导入失败。", "模型匯入失敗。", "モデルを読み込めませんでした。", "모델을 가져올 수 없습니다.", "No se pudo importar el modelo.", "Impossible d’importer le modèle.", "Das Modell konnte nicht geladen werden."],
   replaceModel: ["Replace model", "替换模型", "替換模型", "モデルを置換", "모델 교체", "Sustituir modelo", "Remplacer le modèle", "Modell ersetzen"],

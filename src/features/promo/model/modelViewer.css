@@ -106,3 +106,8 @@
 .model-preview-dialog form { justify-self: end; }
 .model-viewer-footer .model-preview-dialog img { width: auto; height: auto; max-width: 85vw; max-height: 75vh; object-fit: contain; }
 .modeling-toolbar > .studio-labelled-action { width: auto; padding-inline: 8px; }
+
+.model-projection-switch { display: inline-flex; }
+.modeling-workspace .model-projection-switch button:first-child { border-start-end-radius: 0; border-end-end-radius: 0; }
+.modeling-workspace .model-projection-switch button:last-child { border-start-start-radius: 0; border-end-start-radius: 0; margin-inline-start: -1px; }
+.modeling-workspace .model-projection-switch button[aria-pressed="true"] { background: var(--color-primary); color: var(--color-primary-foreground); }

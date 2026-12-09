@@ -1,5 +1,5 @@
 import { IconButton } from "../../components/common/IconButton";
-import { Handle, Position, useViewport, type Node, type NodeProps } from "@xyflow/react";
+import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import {
   Aperture, Box, Frame, Images, Scan,
   GitBranchPlus, Columns2,
@@ -51,7 +51,6 @@ export type CardNode = Node<{
 export default function WorkflowCard({ data }: NodeProps<CardNode>) {
   const { t } = useTranslation();
   const { node, busy } = data;
-  const { zoom } = useViewport();
   const error = data.inputError || node.error;
   const title = data.referenceOrigin ? t(`nodes.referenceOrigin.${data.referenceOrigin}`) : t(`nodes.types.${node.kind}`);
   const Icon = nodeIcons[node.kind];
@@ -83,13 +82,7 @@ export default function WorkflowCard({ data }: NodeProps<CardNode>) {
       }} />;
   }
 
-  const summaryStatus = running ? t("nodes.running") : data.needsPrompt ? t("generationDesign.needsPrompt") :
-    error || (generator && !data.modelAvailable) ? t("generationDesign.needsAttention") :
-    path ? t("generationDesign.hasImage") : t(generator || node.text?.trim() ? "generationDesign.ready" : "generationDesign.emptyNode");
-  return <article data-overview={zoom < 0.52 || undefined} className={`workflow-card workflow-card-${node.kind}`}>
-    {zoom < 0.52 && <div aria-hidden className="workflow-overview" style={{fontSize: 12 / zoom}}>
-      <strong>{title}</strong>{summaryStatus && <span>{summaryStatus}</span>}
-    </div>}
+  return <article className={`workflow-card workflow-card-${node.kind}`}>
     <header className="workflow-card-header">
       <span className="workflow-card-icon"><Icon size={18} aria-hidden="true" /></span>
       <strong>{title}</strong>

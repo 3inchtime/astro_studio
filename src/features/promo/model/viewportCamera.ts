@@ -2,6 +2,27 @@ import { Box3, Vector3, Matrix4, OrthographicCamera, PerspectiveCamera } from "t
 
 export type ShotCamera = PerspectiveCamera | OrthographicCamera;
 
+// Match the vertical span on the orbit-target plane when changing projection.
+export function switchProjection(camera: ShotCamera, target: Vector3, fov: number) {
+  const offset = camera.position.clone().sub(target);
+  let next: ShotCamera;
+  if (camera instanceof PerspectiveCamera) {
+    const halfHeight = offset.length() * Math.tan(camera.getEffectiveFOV() * Math.PI / 360);
+    const halfWidth = halfHeight * camera.aspect;
+    next = new OrthographicCamera(-halfWidth, halfWidth, halfHeight, -halfHeight, camera.near, camera.far);
+  } else {
+    const distance = (camera.top - camera.bottom) / (2 * camera.zoom * Math.tan(fov * Math.PI / 360));
+    const aspect = (camera.right - camera.left) / (camera.top - camera.bottom);
+    next = new PerspectiveCamera(fov, aspect, camera.near, Math.max(camera.far, camera.far + distance - offset.length()));
+    offset.setLength(distance);
+  }
+  next.position.copy(target).add(offset);
+  next.up.copy(camera.up);
+  next.lookAt(target);
+  next.updateMatrixWorld();
+  return next;
+}
+
 export function centeredFrame(width: number, height: number, shotWidth: number, shotHeight: number) {
   const scale = 0.88 * Math.min(width / shotWidth, height / shotHeight);
   return { width: shotWidth * scale, height: shotHeight * scale };

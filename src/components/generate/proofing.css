@@ -175,15 +175,37 @@
 }
 .proof-composer-options > *, .proof-composer-tools > * { flex: none; }
 .proof-composer-tools { display: flex; align-items: center; gap: 4px; }
-.proof-composer-modes { --mode-size: 28px; }
-.proof-composer-modes button { min-height: var(--mode-size); }
-.proof-composer-tools > button { min-height: 32px; }
-.proof-generate-submit { flex-direction: row-reverse; height: 36px; border-radius: 10px; white-space: nowrap; }
-@container prompt-dock (max-width: 500px) {
-  .proof-generate-submit { width: 36px; padding: 0; }
-  .proof-generate-submit > span { display: none; }
-  .composer-advanced .proof-advanced-toggle > span { display: none; }
+.proof-composer-footer :is(.proof-composer-modes, .studio-icon-button, .model-picker-trigger,
+  .composer-output-choices > .composer-parameter-field, .proof-advanced-toggle, .proof-generate-submit) {
+  box-sizing: border-box;
+  height: var(--control-height);
+  min-height: var(--control-height);
+  padding-block: 0;
 }
+.proof-composer-footer .proof-composer-modes {
+  --mode-size: calc(var(--control-height) - 6px);
+  padding: 2px;
+}
+.proof-composer-footer .proof-composer-modes .studio-icon-button {
+  min-block-size: var(--mode-size);
+  min-inline-size: var(--mode-size);
+  block-size: var(--mode-size);
+  inline-size: var(--mode-size);
+}
+.proof-composer-footer .composer-output-choices > .composer-parameter-field { padding-inline: 10px 0; }
+.proof-composer-footer .composer-output-choices .custom-select-trigger {
+  height: calc(var(--control-height) - 2px);
+  min-height: 0;
+  padding-block: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.proof-composer-footer :is(.studio-icon-button, .proof-advanced-toggle, .proof-generate-submit) > svg {
+  width: 16px;
+  height: 16px;
+}
+.proof-generate-submit { flex-direction: row-reverse; height: 36px; border-radius: 10px; white-space: nowrap; }
 .proof-generate-submit:enabled { background: var(--color-foreground); color: var(--color-surface); border-color: transparent; }
 .proof-generate-submit:enabled > svg { box-sizing: content-box; padding: 4px; border-radius: 50%; background: var(--color-signal); color: var(--color-on-signal); }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
@@ -340,6 +362,29 @@
 .composer-parameter-choices > .configured-model-picker > label { position:static; width:auto; height:auto; clip-path:none; white-space:nowrap; }
 .composer-parameter-choices .custom-select-trigger { width:auto; }
 .composer-advanced .proof-advanced-toggle > span { display:inline; white-space:nowrap; }
+
+@container prompt-dock (max-width: 800px) {
+  .composer-advanced .proof-advanced-toggle { justify-content: center; width: var(--control-height); padding: 0; }
+  .composer-advanced .proof-advanced-toggle > span { display: none; }
+}
+@container prompt-dock (max-width: 740px) {
+  .composer-parameter-choices > .configured-model-picker > label,
+  .composer-output-choices .custom-select-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .proof-composer-footer .composer-output-choices > .composer-parameter-field { padding-inline: 0; }
+  .composer-parameters .model-picker-trigger { max-width: 150px; }
+  .composer-parameters .model-picker-trigger > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@container prompt-dock (max-width: 620px) {
+  .proof-generate-submit { width: var(--control-height); padding: 0; }
+  .proof-generate-submit > span { display: none; }
+}
 
 .proof-fit-controls { display:flex; justify-content:center; gap:4px; padding-block:4px; }
 .proof-fit-toggle { border:1px solid transparent; border-radius:6px; }

@@ -14,7 +14,7 @@ import { cubeTransform, directionLabel } from "./viewportCamera";
 import ModelDropZone from "./ModelDropZone";
 import { importDroppedModel, pickGlb } from "./modelAssets";
 import { attachModel, chooseView, frameModel } from "./viewerDocument";
-import { createSubject } from "./types";
+import { createSubject, type CameraRecipe } from "./types";
 import { hasDraftGeometry } from "./draftGeometry";
 import { modelStrings } from "./strings";
 import "./model.css";
@@ -53,6 +53,7 @@ export default function ModelDocumentEditor({ session, documentId, variant, init
   const scene = useRef<SceneApi>(null);
   const [poseKey, setPoseKey] = useState(0);
   const [navigationMode, setNavigationMode] = useState<"orbit" | "pan">("orbit");
+  const [projection, setProjection] = useState<CameraRecipe["projection"]>(camera?.projection ?? "perspective");
   const [showFrame, setShowFrame] = useState(true);
   const [showGrid, setShowGrid] = useState(false);
   const [showAxes, setShowAxes] = useState(false);
@@ -120,6 +121,11 @@ export default function ModelDocumentEditor({ session, documentId, variant, init
       </button>
       <span className="model-viewer-filename">{draft.source?.name ?? (geometry ? variant.label : "GLB · Three.js JSON")}</span>
       {geometry && <>
+        <div className="model-projection-switch">
+          {(["orthographic", "perspective"] as const).map(mode =>
+            <button type="button" key={mode} disabled={!ready} aria-pressed={projection === mode}
+              onClick={() => scene.current?.setProjection(mode)}>{words[mode]}</button>)}
+        </div>
         <button type="button" title={words.showFrame} aria-label={words.showFrame} aria-pressed={showFrame}
           onClick={() => setShowFrame(!showFrame)}><Scan size={17} /></button>
         <select aria-label={t("generate.aspectRatioLabel")} value={size.join("×")} disabled={busy}
@@ -139,7 +145,7 @@ export default function ModelDocumentEditor({ session, documentId, variant, init
     {error && <p role="alert" className="promo-error">{words[error as keyof typeof words] ?? error}</p>}
     {geometry ? <>
       <div className="model-viewer-stage">
-        <SceneView fullViewport onCameraOrientation={view => {
+        <SceneView fullViewport onProjectionChange={setProjection} onCameraOrientation={view => {
           if (cube.current) cube.current.style.transform = cubeTransform(view);
           setDirection(directionLabel(view));
         }} showFrame={showFrame} navigationMode={navigationMode}
