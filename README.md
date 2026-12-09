@@ -233,6 +233,9 @@ Flare and Sunburst now expose image complexity, SVG vector output (including tra
 
 GIF access and SVG author model selection depend on your provider/account. Original GIF/SVG files are preserved when exporting. The canvas shows GIFs as still frames; open the original to play them. SVG rendering accepts a bounded static subset. See [supported options, constraints, and validation](doc/gpt-image-2.6.md).
 
-## Reliability features
+## Recovery, backup and export
 
-Generation recovery, reusable generation recipes, original-image batch export, portable library backups with rollback, and non-generating provider diagnostics are described in [the reliability guide](RELIABILITY.md).
+- If a generation result failed to save, choose **Retry save** to recover the existing response. If the provider received a request and its result is unknown, submitting it again may incur another charge.
+- In **Settings → General**, create a portable `.astrobackup` before moving your library. Restore previews the archive and opens it as a separate library. You can switch back to the previous library from Settings. Enter your API credentials again after restoring.
+- From an image’s details, reuse its parameters to review them before generating again. Batch export copies every original image in the selected records. You can include a parameter JSON file and retry failed exports.
+- In model settings, **Check connection** probes the provider. **Test generation** submits a real image request after confirmation and may incur a charge.
