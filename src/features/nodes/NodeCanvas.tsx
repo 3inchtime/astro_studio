@@ -341,7 +341,7 @@ function Canvas({ missingPrompts, viewportRef, inputErrors, graph, onChange, onR
     const options = node.kind === "imageToImage" || imageInputs.length ? editingModels : generationModels;
     return {
       id: node.id, type: "workflow", ...layout[node.id], position: layout[node.id]?.position ?? { x: node.x, y: node.y },
-      ariaLabel: t(`nodes.types.${node.kind}`), dragHandle: ".workflow-card-header, .workflow-overview", draggable: !busyIds.has(node.id),
+      ariaLabel: t(`nodes.types.${node.kind}`), dragHandle: ".workflow-card-header", draggable: !busyIds.has(node.id),
       data: { node, published: publishedSources.has(node.id),
         referenceOrigin: node.kind === "reference" && node.snapshotSourceId
           ? (node.snapshotRequestId ? "generated" : "capture") : undefined,

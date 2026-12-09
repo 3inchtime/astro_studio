@@ -61,7 +61,7 @@ import type {
 } from "./types";
 import type { ModelStrings } from "./strings";
 
-import { centeredFrame, fitCameraToBounds, viewportCamera, type ShotCamera as Camera } from "./viewportCamera";
+import { centeredFrame, fitCameraToBounds, switchProjection, viewportCamera, type ShotCamera as Camera } from "./viewportCamera";
 import "./sceneViewport.css";
 
 export type ScenePreset = "front" | "rear" | "side" | "left" | "top" | "bottom" | "iso";
@@ -91,6 +91,7 @@ interface Engine {
   fill: HemisphereLight;
 }
 export interface SceneApi {
+  setProjection: (mode: CameraRecipe["projection"]) => void;
   fitModel: () => void;
   matchesCamera: (saved: CameraRecipe) => boolean;
   setView: (view: ScenePreset) => void;
@@ -105,6 +106,7 @@ export interface SceneApi {
 interface Props {
   freeViewport?: boolean;
   fullViewport?: boolean;
+  onProjectionChange?: (mode: CameraRecipe["projection"]) => void;
   onCameraOrientation?: (view: Matrix4) => void;
   showFrame?: boolean;
   navigationMode?: "orbit" | "pan";
@@ -491,6 +493,7 @@ export const SceneView = forwardRef<SceneApi, Props>(
         e.controls.object = camera;
         e.controls.target.fromArray(recipe.cameraTarget);
       }
+      props.onProjectionChange?.(e.camera instanceof PerspectiveCamera ? "perspective" : "orthographic");
       e.reviewFrame = props.review
         ? { view: props.review, base: props.reviewBase, draft: props.draft }
         : undefined;
@@ -546,9 +549,21 @@ export const SceneView = forwardRef<SceneApi, Props>(
     useImperativeHandle(
       ref,
       () => ({
+        setProjection(mode) {
+          const e = engine.current;
+          const p = latest.current;
+          if (!e?.ready || p.review || (e.camera instanceof PerspectiveCamera) === (mode === "perspective")) return;
+          e.camera = switchProjection(e.camera, e.controls.target, p.fov);
+          e.controls.object = e.camera;
+          e.controls.update();
+          draw(e);
+          p.onProjectionChange?.(mode);
+          p.onMove();
+        },
         matchesCamera(saved) {
           const e = engine.current;
           if (!e) return true;
+          if ((e.camera instanceof OrthographicCamera) !== (saved.projection === "orthographic")) return false;
           const tolerance = 1e-7 * Math.max(1, e.camera.position.distanceTo(e.controls.target));
           const near = (vector: Vector3, tuple: Vec3) => vector.distanceTo(new Vector3(...tuple)) <= tolerance;
           return near(e.camera.position, saved.position) && near(e.controls.target, saved.cameraTarget) &&

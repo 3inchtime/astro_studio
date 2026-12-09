@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { Box3, Matrix4, PerspectiveCamera, Vector3 } from "three";
 import { createCameraRecipe, restoreCamera } from "./cameraRecipe";
-import { centeredFrame, cubeTransform, directionLabel, fitCameraToBounds, viewportCamera } from "./viewportCamera";
+import { centeredFrame, cubeTransform, directionLabel, fitCameraToBounds, switchProjection, viewportCamera } from "./viewportCamera";
 
 describe.each(["perspective", "orthographic"] as const)("%s shot frame", projection => {
   it.each([[970, 420, 1080, 1920], [451, 711, 1920, 1080], [409, 412, 1024, 1024]])(
@@ -65,4 +65,20 @@ it("labels the actual camera direction between snapped views", () => {
     camera.position.fromArray([...pose]); camera.lookAt(0,0,0); camera.updateMatrixWorld();
     expect(directionLabel(camera.matrixWorldInverse)).toBe(expected);
   }
+});
+
+it("preserves framing at the target while perspective makes nearer features larger", () => {
+  const camera = new PerspectiveCamera(36, 1.5, 0.01, 1000);
+  const target = new Vector3(3, 2, 1);
+  camera.position.copy(target).add(new Vector3(0, 0, 10));
+  camera.lookAt(target);
+  camera.updateMatrixWorld();
+  const ortho = switchProjection(camera, target, 36);
+  const restored = switchProjection(ortho, target, 36);
+  const point = target.clone().add(new Vector3(1, 0, 0));
+  const nearPoint = point.clone().add(new Vector3(0, 0, 4));
+  expect(point.clone().project(ortho).x).toBeCloseTo(point.clone().project(camera).x);
+  expect(nearPoint.clone().project(ortho).x).toBeCloseTo(point.clone().project(ortho).x);
+  expect(nearPoint.clone().project(restored).x).toBeGreaterThan(point.clone().project(restored).x);
+  expect(restored.position.distanceTo(camera.position)).toBeLessThan(1e-9);
 });

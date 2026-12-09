@@ -1,5 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
+import dracoWrapper from "three/examples/jsm/libs/draco/gltf/draco_wasm_wrapper.js?url";
+import dracoWasm from "three/examples/jsm/libs/draco/gltf/draco_decoder.wasm?url";
 import { LoadingManager } from "three";
 import { generationErrorMessage } from "../../../lib/generationMessages";
 import { hasTauriRuntime, toAssetUrl } from "../../../lib/desktop";
@@ -13,6 +16,9 @@ import {
 } from "./types";
 import { checkEmbeddedGlb, MAX_GLB_BYTES, type PortableModel } from "./glb";
 import { parseThreeObject, readThreeObject } from "./threeObject";
+
+// Decoder assets are bundled with the app. Model resources use the restricted manager below.
+const dracoLoader = new DRACOLoader().setDecoderPath({ js: dracoWrapper, wasm: dracoWasm });
 
 function inspectModel(name: string, bytes: ArrayBuffer) {
   if (/\.json$/i.test(name)) { readThreeObject(bytes); return undefined; }
@@ -132,7 +138,7 @@ export async function parseModelGlb(data: ArrayBuffer, restoreAppUnits = true) {
     if (!/^(data:|blob:)/.test(url)) throw new Error("externalAsset");
     return url;
   });
-  const gltf = await new GLTFLoader(manager).parseAsync(data, "");
+  const gltf = await new GLTFLoader(manager).setDRACOLoader(dracoLoader).parseAsync(data, "");
   if (!portable) delete gltf.scene.userData.astroStudioModel;
   if (portable?.unit === "mm" && restoreAppUnits)
     gltf.scene.scale.multiplyScalar(1000);

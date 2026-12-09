@@ -23,12 +23,39 @@
 }
 .modeling-page-icon { flex: none; color: var(--color-muted); }
 .modeling-toolbar h1 { margin: 0; font-size: 1.08rem; white-space: nowrap; }
-.modeling-toolbar h1 + :is(span, select) {
+.modeling-toolbar h1 + span {
   min-width: 0; margin-inline-start: 4px; padding-inline-start: 14px;
   border-inline-start: 1px solid var(--color-border); text-overflow: ellipsis; overflow: hidden;
 }
 .modeling-toolbar > span { white-space: nowrap; color: var(--color-muted); }
-.modeling-toolbar .studio-icon-button:not(.studio-labelled-action) { width: 32px; min-height: 32px; padding: 0; border-color: transparent; background: transparent; }
+.modeling-workspace :is(.modeling-toolbar, .model-viewer-tools) :is(button, select) {
+  box-sizing: border-box;
+  height: var(--control-height);
+  min-height: var(--control-height);
+  padding-block: 0;
+  border-radius: 8px;
+}
+.modeling-workspace :is(.modeling-toolbar, .model-viewer-tools) svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.modeling-workspace :is(.modeling-toolbar, .model-viewer-tools) select {
+  appearance: none;
+  padding-inline: 10px 28px;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+                    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: right 13px center, right 9px center;
+  background-size: 4px 4px;
+  background-repeat: no-repeat;
+}
+.modeling-workspace .modeling-toolbar select { min-width: 0; max-width: min(18rem, 50%); text-overflow: ellipsis; }
+.modeling-workspace :is(.modeling-toolbar, .model-viewer-tools) button[aria-label]:not(.studio-labelled-action) {
+  flex: none;
+  width: var(--control-height);
+  padding-inline: 0;
+}
+.modeling-toolbar .studio-icon-button:not(.studio-labelled-action) { border-color: transparent; background: transparent; }
 .modeling-workspace .promo-production > .model-studio {
   padding: 0; gap: 0; border: 0; background: var(--color-surface);
 }
