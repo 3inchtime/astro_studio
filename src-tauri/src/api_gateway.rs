@@ -519,8 +519,16 @@ impl GptImageEngine {
         crate::model_registry::validate_model_options(model, options, sources.len())
             .map_err(|_| EngineCallError::request_rejected())?;
         let body = crate::image_engines::native::build_request(model, prompt, sources, options);
-        let request = self.client.post(endpoint_url).json(&body);
-        let request = request.header("x-goog-api-key", api_key);
+        let request = self
+            .client
+            .post(endpoint_url)
+            .json(&body)
+            .header("x-goog-api-key", api_key);
+        let request = if let Some(revision) = model.api_revision {
+            request.header("Api-Revision", revision)
+        } else {
+            request
+        };
         let response = request
             .send()
             .await
@@ -759,7 +767,13 @@ impl GptImageEngine {
         sources: &[PreparedEditImage],
         options: &GptImageRequestOptions,
     ) -> Result<ProviderAttemptBody, EngineCallError> {
-        if api_key.is_empty() {
+        if api_key.is_empty()
+            || (model.custom_gateway_only
+                && reqwest::Url::parse(endpoint).is_ok_and(|url| {
+                    url.host_str()
+                        .is_some_and(|host| host.trim_end_matches('.') == "api.openai.com")
+                }))
+        {
             return Err(EngineCallError::provider_configuration_invalid());
         }
         match model.profile.protocol {
@@ -1524,18 +1538,45 @@ mod tests {
         assert_eq!(body["response_format"]["mime_type"], "image/jpeg");
     }
 
+    #[test]
+    fn model_registry_rejects_unsupported_generation_parameter_combinations() {
+        use crate::model_registry::validate_request_options;
+        let mut options = test_options(1);
+        options.resolution = Some("8K".into());
+        assert!(validate_request_options("gemini-nano-banana-3", &options, 0).is_ok());
+        assert!(validate_request_options(ENGINE_NANO_BANANA_21, &options, 0).is_err());
+        options.resolution = Some("2K".into());
+        options.aspect_ratio = Some("8:1".into());
+        assert!(validate_request_options(ENGINE_NANO_BANANA_2, &options, 0).is_ok());
+        assert!(validate_request_options(ENGINE_NANO_BANANA_PRO, &options, 0).is_err());
+        assert!(validate_request_options(ENGINE_NANO_BANANA, &options, 0).is_err());
+        options.aspect_ratio = Some("2:1".into());
+        assert!(validate_request_options("gemini-nano-banana-3", &options, 0).is_err());
+        options.aspect_ratio = None;
+        options.resolution = None;
+        options.output_format = "gif".into();
+        assert!(validate_request_options(ENGINE_GPT_IMAGE_26_FLARE, &options, 0).is_ok());
+        assert!(validate_request_options(ENGINE_GPT_IMAGE_2, &options, 0).is_err());
+        assert!(validate_request_options(ENGINE_NANO_BANANA_21, &options, 0).is_err());
+        options.background = "transparent".into();
+        assert!(validate_request_options(ENGINE_GPT_IMAGE_26_FLARE, &options, 0).is_err());
+    }
+
     #[tokio::test]
     async fn new_provider_protocols_generate_edit_and_recover_without_resubmission() {
         use tokio::io::AsyncWriteExt;
+        let banana_3 = "gemini-nano-banana-3";
         for model in [
             ENGINE_GPT_IMAGE_FLARE,
             ENGINE_GPT_IMAGE_SUNBURST,
             ENGINE_NANO_BANANA_21,
+            banana_3,
         ] {
+            let interactions = model == ENGINE_NANO_BANANA_21 || model == banana_3;
             for editing in [false, true] {
                 let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
                 let address = listener.local_addr().unwrap();
-                let body = if model == ENGINE_NANO_BANANA_21 {
+                let body = if interactions {
                     r#"{"status":"completed","steps":[{"type":"model_output","content":[{"type":"image","mime_type":"image/png","data":"aW1hZ2UtYnl0ZXM="}]}]}"#
                 } else {
                     r#"{"data":[{"b64_json":"aW1hZ2UtYnl0ZXM="},{"error":{"code":"blocked"}}]}"#
@@ -1549,7 +1590,7 @@ mod tests {
                 });
                 let engine = local_test_engine(Some(3));
                 let mut options = test_options(1);
-                if !model.starts_with("gpt-image") {
+                if interactions {
                     options.resolution = Some("2K".to_string());
                 }
                 let url = format!("http://{address}/custom-endpoint");
@@ -1576,17 +1617,24 @@ mod tests {
                 let request = String::from_utf8(server.await.unwrap()).unwrap();
                 assert!(request.starts_with("POST /custom-endpoint HTTP/1.1"));
                 let (headers, payload) = request.split_once("\r\n\r\n").unwrap();
-                assert!(headers
-                    .to_ascii_lowercase()
-                    .contains(if model == ENGINE_NANO_BANANA_21 {
-                        "x-goog-api-key: test-key"
-                    } else {
-                        "authorization: bearer test-key"
-                    }));
-                if !model.starts_with("gpt-image") {
+                let lower_headers = headers.to_ascii_lowercase();
+                assert!(lower_headers.contains(if interactions {
+                    "x-goog-api-key: test-key"
+                } else {
+                    "authorization: bearer test-key"
+                }));
+                assert_eq!(
+                    lower_headers.contains("api-revision: 2026-05-20"),
+                    model == banana_3,
+                );
+                if interactions {
                     assert!(headers.contains("application/json"));
                     let json: Value = serde_json::from_str(payload).unwrap();
                     assert_eq!(json["model"], model);
+                    assert_eq!(json["store"], false);
+                    assert_eq!(json["input"][0]["type"], "text");
+                    assert_eq!(json["response_format"]["mime_type"], "image/png");
+                    assert!(json.get("generation_config").is_none());
                     assert!(json.get("input_fidelity").is_none());
                     assert_eq!(json["response_format"]["image_size"], "2K");
                     assert_eq!(

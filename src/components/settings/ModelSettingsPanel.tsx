@@ -11,7 +11,7 @@ import type {
   ImageModel,
   ModelProviderProfilesState,
 } from "../../types";
-import { getImageModelCatalogEntry, IMAGE_MODEL_CATALOG } from "../../lib/modelCatalog";
+import { getImageModelCatalogEntry, IMAGE_MODEL_CATALOG, isImageModelRetired } from "../../lib/modelCatalog";
 import {
   defaultBaseUrlForModel,
   defaultEditUrlForModel,
@@ -110,7 +110,7 @@ export function ModelSettingsPanel({
         ))}
       </div>
       <div className="settings-model-list" role="group" aria-label={brandNames[brand] ?? brand}>
-        {IMAGE_MODEL_CATALOG.filter(entry => entry.provider === brand).map(entry => {
+        {IMAGE_MODEL_CATALOG.filter(entry => entry.provider === brand && !isImageModelRetired(entry)).map(entry => {
           const selected = imageModel === entry.id;
           const Indicator = selected ? CircleCheck : Circle;
           return (

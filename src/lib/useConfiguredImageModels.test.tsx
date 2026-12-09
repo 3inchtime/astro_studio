@@ -32,3 +32,11 @@ it("offers only active configured routes and keeps other providers when one read
   await waitFor(() => expect(result.current.loading).toBe(false));
   expect(result.current.models).toEqual([{ model: "gpt-image-2", provider: "My provider" }]);
 });
+
+it("does not advertise the unlisted GPT Image 2.5 ID on the official OpenAI endpoint", () => {
+  expect(isConfiguredImageProfile("gpt-image-2.5", { ...ready, generation_available: true }, false)).toBe(false);
+  expect(isConfiguredImageProfile("gpt-image-2.5", {
+    ...ready, generation_available: true,
+    endpoint_settings: { ...ready.endpoint_settings, base_url: "https://gateway.example/v1" },
+  }, false)).toBe(true);
+});

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { IMAGE_MODEL_CATALOG, getImageModelCatalogEntry } from "./modelCatalog";
+import { IMAGE_MODEL_CATALOG, findImageModel, getImageModelCatalogEntry, isImageModelRetired } from "./modelCatalog";
 
 describe("model catalog", () => {
   it("exposes common GPT Image 2 output sizes from the OpenAI API", () => {
@@ -94,4 +94,69 @@ it("resolves the same builtin aliases as the persisted provider profiles", () =>
 
 it("offers only OpenAI and Google image models", () => {
   expect(new Set(IMAGE_MODEL_CATALOG.map(model => model.provider))).toEqual(new Set(["openai", "google"]));
+});
+
+it("registers Nano Banana 3 on the existing basic Gemini workflow", () => {
+  const model = findImageModel("gemini-nano-banana-3");
+  const previous = getImageModelCatalogEntry("gemini-nano-banana-2.1");
+  expect(model).toMatchObject({
+    id: "gemini-nano-banana-3",
+    label: "Nano Banana 3",
+    providerModelId: "gemini-nano-banana-3",
+    provider: "google",
+    protocol: "gemini-interactions",
+    supportsEdit: true,
+    advancedOptions: false,
+    connectionDefaults: previous.connectionDefaults,
+    parameterCapabilities: { ...previous.parameterCapabilities, resolutions: ["1K", "2K", "4K", "8K"] },
+  });
+});
+
+it("audits every model's selectable resolution, alpha and animated format", () => {
+  const expected = {
+    "gpt-image-2.6-flare": [[], true, true],
+    "gpt-image-2.6-sunburst": [[], true, true],
+    "gpt-image-2.5": [[], false, false],
+    "gpt-image-2.5-flare": [[], true, false],
+    "gpt-image-2.5-sunburst": [[], true, false],
+    "gpt-image-2": [[], true, false],
+    "gemini-nano-banana-3": [["1K", "2K", "4K", "8K"], false, false],
+    "gemini-nano-banana-2.1": [["1K", "2K", "4K"], false, false],
+    "nano-banana": [["1K"], false, false],
+    "nano-banana-2": [["512", "1K", "2K", "4K"], false, false],
+    "nano-banana-pro": [["1K", "2K", "4K"], false, false],
+  };
+  expect(IMAGE_MODEL_CATALOG.map(({ id }) => id).sort()).toEqual(Object.keys(expected).sort());
+  for (const { id, parameterCapabilities: caps } of IMAGE_MODEL_CATALOG) {
+    expect([caps.resolutions ?? [], caps.backgrounds.includes("transparent"), caps.outputFormats.includes("gif")], id).toEqual(expected[id]);
+  }
+  for (const id of ["gemini-nano-banana-3", "gemini-nano-banana-2.1", "nano-banana-2"]) {
+    expect(findImageModel(id)?.parameterCapabilities.aspectRatios).toEqual(
+      ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9", "1:4", "4:1", "1:8", "8:1"],
+    );
+  }
+  for (const id of ["nano-banana", "nano-banana-pro"]) {
+    expect(findImageModel(id)?.parameterCapabilities.aspectRatios).toEqual(
+      ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"],
+    );
+  }
+});
+
+it("retains stable IDs and historical preview aliases without offering retired previews", () => {
+  const gpt2 = getImageModelCatalogEntry("gpt-image-2");
+  expect(isImageModelRetired(gpt2, "2027-02-09")).toBe(false);
+  expect(isImageModelRetired(gpt2, "2027-02-10")).toBe(true);
+  const original = getImageModelCatalogEntry("nano-banana");
+  expect(isImageModelRetired(original, "2027-03-14")).toBe(false);
+  expect(isImageModelRetired(original, "2027-03-15")).toBe(true);
+  expect(findImageModel("gemini-2.5-flash-image")).toBe(original);
+  expect(getImageModelCatalogEntry("nano-banana-2").deprecated).toBe(true);
+  expect(isImageModelRetired(getImageModelCatalogEntry("nano-banana-2"), "2027-03-15")).toBe(false);
+  for (const [preview, stable] of [
+    ["gemini-3.1-flash-image-preview", "gemini-3.1-flash-image"],
+    ["gemini-3-pro-image-preview", "gemini-3-pro-image"],
+  ]) {
+    expect(findImageModel(preview)?.providerModelId).toBe(stable);
+    expect(IMAGE_MODEL_CATALOG.some(entry => entry.providerModelId === preview)).toBe(false);
+  }
 });

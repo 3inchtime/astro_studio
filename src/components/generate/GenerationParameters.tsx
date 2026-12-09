@@ -29,7 +29,6 @@ const outputFormatOptions: ImageOutputFormat[] = [
 const backgroundOptions: ImageBackground[] = ["auto", "opaque", "transparent"];
 const moderationOptions: ImageModeration[] = ["auto", "low"];
 const inputFidelityOptions: ImageInputFidelity[] = ["high", "low"];
-const imageCountOptions = Array.from({ length: 10 }, (_, index) => index + 1);
 
 type Props = Pick<
   GenerationComposerProps,
@@ -126,9 +125,17 @@ export default function GenerationParameters({
   // ── Model catalog ───────────────────────────────────────────────────────────
   const modelCatalogEntry = getImageModelCatalogEntry(imageModel);
   const { parameterCapabilities } = modelCatalogEntry;
+  // GIF pixel budgets depend on frames and count; raster presets are not GIF presets.
+  const gif = outputFormat === "gif";
+  const sizeChoices = gif ? (["auto"] as const) : parameterCapabilities.sizes;
+  const showStandardCompression = modelCatalogEntry.protocol === "openai-images" &&
+    !modelCatalogEntry.advancedOptions && ["jpeg", "webp"].includes(outputFormat) &&
+    parameterCapabilities.outputFormats.includes(outputFormat);
   const showQuality = parameterCapabilities.qualities.length > 1;
   const showBackground = parameterCapabilities.backgrounds.length > 1;
-  const showImageCount = parameterCapabilities.imageCounts.length > 0;
+  const allowedCounts = outputFormat === "svg"
+    ? parameterCapabilities.imageCounts.filter(count => count === 1)
+    : parameterCapabilities.imageCounts;
   const showOutputFormat = parameterCapabilities.outputFormats.length > 1;
   const showModeration = parameterCapabilities.moderationLevels.length > 1;
   const showSourceEditing = modelCatalogEntry.supportsEdit;
@@ -202,7 +209,7 @@ export default function GenerationParameters({
                         value,
                         label: t(`generate.background.${value}`),
                         disabled:
-                          !["png", "webp", "svg"].includes(outputFormat) &&
+                          !["png", "webp"].includes(outputFormat) &&
                           value === "transparent",
                       }))}
                   />
@@ -225,7 +232,7 @@ export default function GenerationParameters({
                         label: t(`generate.format.${value}`),
                         disabled:
                           background === "transparent" &&
-                          !["png", "webp", "svg"].includes(value),
+                          !["png", "webp"].includes(value),
                       }))}
                   />
                 )}
@@ -245,6 +252,15 @@ export default function GenerationParameters({
                         label: t(`generate.moderation.${value}`),
                       }))}
                   />
+                )}
+                {showStandardCompression && onOutputCompressionChange && (
+                  <label className="text-xs text-muted">
+                    {t("generate.advanced.compression")}
+                    <input type="number" min={0} max={100} step={1}
+                      className="studio-input focus-ring mt-1 w-full rounded-lg px-3 py-2 text-sm"
+                      value={outputCompression ?? 100}
+                      onChange={event => onOutputCompressionChange(Number(event.target.value))} />
+                  </label>
                 )}
                 {showInputFidelity && (
                   <SelectField
@@ -297,18 +313,20 @@ export default function GenerationParameters({
               label={t("generate.sizeLabel")}
               showCaption
               value={
-                parameterCapabilities.sizes.includes(size) ? size : "custom"
+                sizeChoices.some(choice => choice === size) ? size : "custom"
               }
               onChange={(value) =>
                 value !== "custom" && onSizeChange?.(value as ImageSize)
               }
               options={[
-                ...parameterCapabilities.sizes.map((value) => ({
+                ...sizeChoices.map((value) => ({
                   value,
-                  label: value === "auto" ? t("generate.quality.auto") : value,
+                  label: value === "auto" ? t("generate.quality.auto")
+                    : parameterCapabilities.experimentalSizes?.includes(value)
+                      ? `${value} · ${t("modelPicker.experimental", { defaultValue: "Experimental" })}` : value,
                 })),
-                ...(!parameterCapabilities.sizes.includes(size)
-                  ? [{ value: "custom", label: size }]
+                ...(!sizeChoices.some(choice => choice === size)
+                  ? [{ value: "custom", label: size, disabled: true }]
                   : []),
               ]}
             />
@@ -337,20 +355,21 @@ export default function GenerationParameters({
             }))}
           />
         )}
-        {showImageCount && (
+        {allowedCounts.length > 0 && (
           <SelectField
             label={t("generate.countLabel")}
+            showCaption
             value={String(imageCount)}
             onChange={(value) => onImageCountChange(Number(value))}
-            options={[...imageCountOptions
-              .filter((value) =>
-                parameterCapabilities.imageCounts.includes(value),
-              )
-              .map((value) => ({
+            options={[
+              ...allowedCounts.map((value) => ({
                 value: String(value),
                 label: t("generate.countValue", { count: value }),
-                disabled: outputFormat === "svg" && value !== 1,
-              })), ...(!parameterCapabilities.imageCounts.includes(imageCount) ? [{value: String(imageCount), label: String(imageCount), disabled: true}] : [])]}
+              })),
+              ...(outputFormat !== "svg" && !allowedCounts.includes(imageCount)
+                ? [{ value: String(imageCount), label: String(imageCount), disabled: true }]
+                : []),
+            ]}
           />
         )}
       </div>
@@ -417,10 +436,10 @@ function SelectField({ label, value, onChange, options, showCaption }: SelectFie
     <div data-caption={showCaption || undefined} className="composer-parameter-field flex min-w-0 flex-col gap-1.5">
       <CustomSelect
         label={label}
-        value={value}
+        value={options.some(option => option.value === value) ? value : options[0]?.value ?? ""}
         options={options}
         onChange={onChange}
-        disabled={options.length === 1}
+        disabled={options.length <= 1 || options.every(option => option.disabled)}
         size="sm"
         className="w-full"
       />

@@ -1817,6 +1817,88 @@ describe("GeneratePage", () => {
       ),
     );
   });
+  it("submits Nano Banana 3 from the normal composer with basic image settings", async () => {
+    render(<GeneratePage />, { wrapper: TestWrapper });
+    await waitFor(() => expect(getImageModel).toHaveBeenCalled());
+    await chooseModel("gemini-nano-banana-3");
+    expect(screen.queryByLabelText("Quality")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("generate.advanced.stream")).not.toBeInTheDocument();
+    chooseParameter("Resolution", "2K");
+    chooseParameter("Aspect ratio", "16:9");
+    fireEvent.change(
+      screen.getByPlaceholderText("Describe the image you want to generate..."),
+      { target: { value: "A lighthouse at dusk" } },
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Generate" }));
+    await waitFor(() =>
+      expect(generateImage).toHaveBeenCalledWith(expect.objectContaining({
+        model: "gemini-nano-banana-3",
+        prompt: "A lighthouse at dusk",
+        aspectRatio: "16:9",
+        resolution: "2K",
+        outputFormat: "png",
+      })),
+    );
+    expect(generateImage.mock.calls[0][0]).not.toHaveProperty("advancedOptions");
+  });
+
+  it("offers only the selected model's resolutions and locks fixed values after switching", async () => {
+    render(<GeneratePage />, { wrapper: TestWrapper });
+    await waitFor(() => expect(getImageModel).toHaveBeenCalled());
+    await chooseModel("gemini-nano-banana-3");
+    chooseParameter("Resolution", "8K");
+    chooseParameter("Aspect ratio", "8:1");
+    await chooseModel("gemini-nano-banana-2.1");
+    const res = screen.getByRole("button", { name: "Resolution" });
+    expect(res).toHaveTextContent("1K");
+    fireEvent.click(res);
+    expect(within(screen.getByRole("listbox")).getAllByRole("option").map(option => option.getAttribute("value")))
+      .toEqual(["1K", "2K", "4K"]);
+    fireEvent.keyDown(document, { key: "Escape" });
+    await chooseModel("nano-banana");
+    expect(screen.getByRole("button", { name: "Resolution" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Resolution" })).toHaveTextContent("1K");
+    expect(screen.getByRole("button", { name: "Count" })).toBeDisabled();
+    const ratio = screen.getByRole("button", { name: "Aspect ratio" });
+    expect(ratio).toHaveTextContent("1:1");
+    fireEvent.click(ratio);
+    const ratioValues = within(screen.getByRole("listbox")).getAllByRole("option").map(option => option.getAttribute("value"));
+    expect(ratioValues).not.toContain("8:1");
+    expect(ratioValues).not.toContain("1:2");
+  });
+
+  it("limits GPT format and size choices when switching models and output modes", async () => {
+    render(<GeneratePage />, { wrapper: TestWrapper });
+    await waitFor(() => expect(getImageModel).toHaveBeenCalled());
+    const formatValues = () => {
+      fireEvent.click(screen.getByRole("button", { name: "Format", hidden: true }));
+      const values = within(screen.getByRole("listbox")).getAllByRole("option").map(option => option.getAttribute("value"));
+      fireEvent.keyDown(document, { key: "Escape" });
+      return values;
+    };
+    await chooseModel("gpt-image-2.6-flare");
+    expect(formatValues()).toEqual(expect.arrayContaining(["gif", "svg"]));
+    chooseParameter("Format", "gif");
+    expect(screen.getByRole("button", { name: "Size" })).toBeDisabled();
+    expect(screen.queryByLabelText("generate.advanced.stream")).not.toBeInTheDocument();
+    chooseParameter("Format", "svg");
+    expect(screen.getByRole("button", { name: "Count" })).toBeDisabled();
+    chooseParameter("Format", "jpeg");
+    fireEvent.click(screen.getByRole("button", { name: "Background", hidden: true }));
+    expect(within(screen.getByRole("listbox")).getAllByRole("option").find(option => option.getAttribute("value") === "transparent")).toBeDisabled();
+    fireEvent.keyDown(document, { key: "Escape" });
+    await chooseModel("gpt-image-2.5-sunburst");
+    expect(formatValues()).not.toContain("gif");
+    fireEvent.click(screen.getByRole("button", { name: "Size" }));
+    expect(within(screen.getByRole("listbox")).getByRole("option", { name: /3840x2160.*experimental/i })).toBeEnabled();
+    fireEvent.keyDown(document, { key: "Escape" });
+    await chooseModel("gpt-image-2");
+    expect(formatValues()).toEqual(expect.arrayContaining(["png", "jpeg", "webp"]));
+    expect(formatValues()).not.toContain("svg");
+    chooseParameter("Format", "webp");
+    expect(screen.getByLabelText("generate.advanced.compression")).toBeInTheDocument();
+  });
+
   it("submits 2.6 GIF settings from the composer without stale streaming controls", async () => {
     render(<GeneratePage />, { wrapper: TestWrapper });
     await waitFor(() => expect(getImageModel).toHaveBeenCalled());

@@ -24,12 +24,14 @@ function supported<T>(value: T, choices: readonly T[] | undefined, fallback: T):
 }
 
 export function reconcileParameters(draft: ComposerParameters, model: ImageModel): ComposerParameters {
-  const { parameterDefaults: defaults, parameterCapabilities: options, supportsEdit } = getImageModelCatalogEntry(model);
+  const { parameterDefaults: defaults, parameterCapabilities: options, supportsEdit, advancedOptions } = getImageModelCatalogEntry(model);
   return {
     ...draft,
+    advancedOptions: advancedOptions ? draft.advancedOptions : {},
+    outputCompression: advancedOptions ? draft.outputCompression : 100,
     aspectRatio: supported(draft.aspectRatio, options.aspectRatios, defaults.aspectRatio),
     resolution: supported(draft.resolution, options.resolutions, defaults.resolution),
-    size: supported(draft.size, options.sizes, defaults.size),
+    size: advancedOptions ? draft.size : supported(draft.size, options.sizes, defaults.size),
     quality: supported(draft.quality, options.qualities, defaults.quality),
     background: supported(draft.background, options.backgrounds, defaults.background),
     outputFormat: supported(draft.outputFormat, options.outputFormats, defaults.outputFormat),
@@ -45,11 +47,19 @@ export function applyAgentSuggestions(
   suggested: PromptAgentMessage["suggested_params"],
 ): RetryGenerationRequest {
   const model = suggested.model ?? request.model;
-  const defaults = model === request.model ? request : getImageModelCatalogEntry(model).parameterDefaults;
-  return {
-    ...request, model, prompt, aspectRatio: defaults.aspectRatio, resolution: defaults.resolution,
-    size: suggested.size ?? request.size, quality: suggested.quality ?? request.quality,
-    background: suggested.background ?? request.background, outputFormat: suggested.output_format ?? request.outputFormat,
-    moderation: suggested.moderation ?? request.moderation, imageCount: suggested.image_count ?? request.imageCount,
-  };
+  const defaults = model === request.model ? parametersFromRequest(request) : defaultParameters(model);
+  if (request.sourceGenerationId && model === request.model && ![
+    suggested.size, suggested.quality, suggested.background, suggested.output_format,
+    suggested.moderation, suggested.image_count,
+  ].some(value => value !== undefined)) return { ...request, prompt };
+  const resolved = reconcileParameters({
+    ...defaults,
+    size: suggested.size ?? defaults.size,
+    quality: suggested.quality ?? defaults.quality,
+    background: suggested.background ?? defaults.background,
+    outputFormat: suggested.output_format ?? defaults.outputFormat,
+    moderation: suggested.moderation ?? defaults.moderation,
+    imageCount: suggested.image_count ?? defaults.imageCount,
+  }, model);
+  return { ...request, ...resolved, model, prompt };
 }

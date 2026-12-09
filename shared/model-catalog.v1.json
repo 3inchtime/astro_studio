@@ -67,6 +67,7 @@
       },
       "parameterCapabilities": {
         "sizes": ["auto", "1024x1024", "1536x1024", "1024x1536", "2048x2048", "2048x1152", "3840x2160", "2160x3840"],
+        "experimentalSizes": ["2048x2048", "3840x2160", "2160x3840"],
         "qualities": ["auto", "low", "medium", "high", "xhigh", "max"],
         "backgrounds": ["auto", "opaque", "transparent"],
         "outputFormats": ["png", "jpeg", "webp"],
@@ -75,6 +76,38 @@
         "imageCounts": [1, 2, 3, 4]
       },
       "acceptedRequestValues": {
+        "imageCounts": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+        "moderationLevels": ["auto", "low"],
+        "inputFidelityOptions": ["high", "low"]
+      }
+    },
+    "gpt-image-2.5-compat": {
+      "protocol": "openai-images",
+      "supportsEdit": true,
+      "maxReferenceImages": 16,
+      "advancedOptions": false,
+      "parameterDefaults": {
+        "size": "auto",
+        "quality": "auto",
+        "background": "auto",
+        "outputFormat": "png",
+        "moderation": "auto",
+        "inputFidelity": "high",
+        "imageCount": 1
+      },
+      "parameterCapabilities": {
+        "sizes": ["auto", "1024x1024", "1536x1024", "1024x1536"],
+        "qualities": ["auto"],
+        "backgrounds": ["auto"],
+        "outputFormats": ["png"],
+        "moderationLevels": ["auto"],
+        "inputFidelityOptions": ["high"],
+        "imageCounts": [1]
+      },
+      "acceptedRequestValues": {
+        "qualities": ["auto", "low", "medium", "high", "xhigh", "max"],
+        "backgrounds": ["auto", "opaque", "transparent"],
+        "outputFormats": ["png", "jpeg", "webp"],
         "imageCounts": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
         "moderationLevels": ["auto", "low"],
         "inputFidelityOptions": ["high", "low"]
@@ -109,6 +142,34 @@
         "inputFidelityOptions": ["high", "low"]
       }
     },
+    "gemini-nano-banana-3": {
+      "protocol": "gemini-interactions",
+      "supportsEdit": true,
+      "maxReferenceImages": 14,
+      "advancedOptions": false,
+      "parameterDefaults": {
+        "aspectRatio": "1:1",
+        "resolution": "1K",
+        "size": "1024x1024",
+        "quality": "auto",
+        "background": "auto",
+        "outputFormat": "png",
+        "moderation": "auto",
+        "inputFidelity": "high",
+        "imageCount": 1
+      },
+      "parameterCapabilities": {
+        "aspectRatios": ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9", "1:4", "4:1", "1:8", "8:1"],
+        "resolutions": ["1K", "2K", "4K", "8K"],
+        "sizes": ["1024x1024", "1536x1024", "1024x1536"],
+        "qualities": ["auto"],
+        "backgrounds": ["auto"],
+        "outputFormats": ["png", "jpeg"],
+        "moderationLevels": ["auto"],
+        "inputFidelityOptions": ["high"],
+        "imageCounts": [1]
+      }
+    },
     "gemini-nano-banana-2.1": {
       "protocol": "gemini-interactions",
       "supportsEdit": true,
@@ -126,7 +187,7 @@
         "imageCount": 1
       },
       "parameterCapabilities": {
-        "aspectRatios": ["1:1", "1:2", "2:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9", "1:4", "4:1", "1:8", "8:1"],
+        "aspectRatios": ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9", "1:4", "4:1", "1:8", "8:1"],
         "resolutions": ["1K", "2K", "4K"],
         "sizes": ["1024x1024", "1536x1024", "1024x1536"],
         "qualities": ["auto"],
@@ -135,6 +196,9 @@
         "moderationLevels": ["auto"],
         "inputFidelityOptions": ["high"],
         "imageCounts": [1]
+      },
+      "acceptedRequestValues": {
+        "aspectRatios": ["1:2", "2:1"]
       }
     },
     "nano-banana": {
@@ -185,7 +249,7 @@
         "imageCount": 1
       },
       "parameterCapabilities": {
-        "aspectRatios": ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"],
+        "aspectRatios": ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9", "1:4", "4:1", "1:8", "8:1"],
         "resolutions": ["512", "1K", "2K", "4K"],
         "sizes": ["1024x1024", "1536x1024", "1024x1536"],
         "qualities": ["auto"],
@@ -245,7 +309,8 @@
     "gpt-image-2.5": {
       "label": "GPT Image 2.5",
       "i18nKey": "models.gptImage25",
-      "profile": "gpt-image-2.5"
+      "profile": "gpt-image-2.5-compat",
+      "customGatewayOnly": true
     },
     "gpt-image-2.5-flare": {
       "label": "GPT Image 2.5 Flare",
@@ -260,7 +325,14 @@
     "gpt-image-2": {
       "label": "GPT Image 2",
       "i18nKey": "models.gptImage2",
-      "profile": "gpt-image-2"
+      "profile": "gpt-image-2",
+      "shutdownDate": "2027-02-10"
+    },
+    "gemini-nano-banana-3": {
+      "label": "Nano Banana 3",
+      "i18nKey": "models.nanoBanana3",
+      "profile": "gemini-nano-banana-3",
+      "apiRevision": "2026-05-20"
     },
     "gemini-nano-banana-2.1": {
       "label": "Nano Banana 2.1",
@@ -271,13 +343,15 @@
       "label": "Nano Banana",
       "i18nKey": "models.nanoBanana",
       "profile": "nano-banana",
-      "providerModelId": "gemini-2.5-flash-image"
+      "providerModelId": "gemini-2.5-flash-image",
+      "shutdownDate": "2027-03-15"
     },
     "nano-banana-2": {
       "label": "Nano Banana 2",
       "i18nKey": "models.nanoBanana2",
       "profile": "nano-banana-2",
       "providerModelId": "gemini-3.1-flash-image",
+      "deprecated": true,
       "aliases": ["gemini-3.1-flash-image-preview"]
     },
     "nano-banana-pro": {

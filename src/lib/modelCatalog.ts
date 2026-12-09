@@ -9,6 +9,9 @@ type ModelDefinition = {
   profile: string;
   providerModelId?: string;
   aliases?: string[];
+  customGatewayOnly?: boolean;
+  deprecated?: boolean;
+  shutdownDate?: string;
 };
 
 export function createImageCatalog<Id extends string>(
@@ -28,6 +31,9 @@ export function createImageCatalog<Id extends string>(
     const entry: Entry = {
       id, label: model.label, i18nKey: model.i18nKey,
       providerModelId, provider, protocol,
+      customGatewayOnly: model.customGatewayOnly,
+      deprecated: model.deprecated,
+      shutdownDate: model.shutdownDate,
       supportsEdit: profile.supportsEdit,
       advancedOptions: profile.advancedOptions,
       maxReferenceImages: profile.maxReferenceImages,
@@ -58,4 +64,20 @@ export function getImageModelCatalogEntry(model: string): ImageModelCatalogEntry
   if (entry) return entry;
   console.error(new Error(`Unknown image model "${model}" was requested from the frontend model catalog.`));
   return findImageModel("gpt-image-2")!;
+}
+
+// Keep registered historical models resolvable even after they leave pickers.
+export function isImageModelRetired(
+  entry: Pick<ImageModelCatalogEntry, "shutdownDate">,
+  date = new Date().toISOString().slice(0, 10),
+): boolean {
+  return entry.shutdownDate !== undefined && entry.shutdownDate <= date;
+}
+
+export function imageModelStatus(
+  entry: Pick<ImageModelCatalogEntry, "shutdownDate" | "deprecated" | "customGatewayOnly">,
+) {
+  if (entry.shutdownDate) return "shutdown" as const;
+  if (entry.deprecated) return "deprecated" as const;
+  if (entry.customGatewayOnly) return "gatewayOnly" as const;
 }

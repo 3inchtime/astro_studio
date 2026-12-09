@@ -1,3 +1,4 @@
+import { isConfiguredImageProfile } from "../../lib/useConfiguredImageModels";
 import { useVariantEditor } from "./useVariantEditor";
 import { IconButton } from "../../components/common/IconButton";
 import { lazy, Suspense, useRef, useState } from "react";
@@ -28,6 +29,7 @@ import { getModelProviderProfiles } from "../settings/commands";
 import { DesignSettingsLink } from "./DesignSettingsLink";
 import {
   IMAGE_MODEL_CATALOG,
+  isImageModelRetired,
   findImageModel,
   DEFAULT_IMAGE_MODEL,
   getImageModelCatalogEntry,
@@ -162,7 +164,7 @@ function ProductionPanel({
   const profileId =
     draft.providerProfileId ?? profiles.data?.active_provider_id;
   const profile = profiles.data?.profiles.find((p) => p.id === profileId);
-  const configured = !!selectedModel && !!profile?.api_key_configured;
+  const configured = !!selectedModel && isConfiguredImageProfile(selectedModel.id, profile, true);
   const refSupported = (catalog.maxReferenceImages ?? 16) >= 2;
   const caps = catalog.parameterCapabilities;
   const settingsHref = providerSettingsHref(documentId, catalog.id, profileId);
@@ -729,7 +731,7 @@ function ProductionPanel({
                   {requestedModel} · {c.unavailable}
                 </option>
               )}
-              {IMAGE_MODEL_CATALOG.filter((m) => m.supportsEdit).map((m) => (
+              {IMAGE_MODEL_CATALOG.filter((m) => m.supportsEdit && !isImageModelRetired(m)).map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.label}
                 </option>

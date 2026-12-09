@@ -129,6 +129,13 @@ export default function GenerationSession({ scope, activeProjectId, activeConver
   }>({});
   const [recipeWarnings, setRecipeWarnings] = useState<string[]>([]);
   useEffect(() => {
+    // Raster references switch a fresh SVG draft into the supported edit path.
+    if (editSources.length > 0 && outputFormat === "svg" && !recipeIdentity.sourceGenerationId) {
+      patchParameters({ outputFormat: "png" });
+    }
+  }, [editSources.length, outputFormat, patchParameters, recipeIdentity.sourceGenerationId]);
+
+  useEffect(() => {
     if (!recipeIdentity.providerProfileId) return;
     const exact = providerQuery.data?.profiles.find(profile => profile.id === recipeIdentity.providerProfileId);
     if (exact?.api_key_configured) setRecipeWarnings(current => current.includes("provider_missing") ? current.filter(warning => warning !== "provider_missing") : current);
@@ -369,7 +376,7 @@ export default function GenerationSession({ scope, activeProjectId, activeConver
       patchParameters({ background: value });
       if (
         value === "transparent" &&
-        !["png", "webp", "svg"].includes(outputFormat)
+        !["png", "webp"].includes(outputFormat)
       ) {
         patchParameters({ outputFormat: "png" });
       }
@@ -387,7 +394,7 @@ export default function GenerationSession({ scope, activeProjectId, activeConver
         setAdvancedOptions((current) => ({ ...current, maskPath: undefined }));
       }
       if (
-        !["png", "webp", "svg"].includes(value) &&
+        !["png", "webp"].includes(value) &&
         background === "transparent"
       ) {
         patchParameters({ background: "auto" });

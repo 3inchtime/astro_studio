@@ -54,6 +54,7 @@ In **Generate → Nodes**, connect a text node to an image generator. Add a refe
 - [x] `nano banana 2`
 - [x] `nano banana pro` (GA)
 - [x] `nano banana 2.1`
+- [x] `nano banana 3` (basic generation and reference-image editing)
 - [ ] More third-party image generation APIs
 
 ## Why This Product Exists
@@ -208,13 +209,15 @@ This project is licensed under the [MIT License](LICENSE).
 | Provider | Models | Default API base URL |
 | --- | --- | --- |
 | OpenAI | GPT Image 2.6 Flare / Sunburst, GPT Image 2 / 2.5 | `https://api.openai.com/v1` |
-| Google | Nano Banana, Nano Banana 2 / Pro (GA), Nano Banana 2.1 | `https://generativelanguage.googleapis.com/v1beta/models` (legacy models); `https://generativelanguage.googleapis.com/v1beta` (2.1 Interactions) |
+| Google | Nano Banana (scheduled shutdown March 15, 2027), Nano Banana 2 (deprecated, no shutdown date), Nano Banana Pro, 2.1 and 3 | `https://generativelanguage.googleapis.com/v1beta/models` (legacy models); `https://generativelanguage.googleapis.com/v1beta` (2.1 / 3 Interactions) |
 
 Configure each model's API key and named provider profiles in **Settings → Model configuration**. Custom base URLs and full generation/edit URLs must implement that provider's native protocol. OpenAI edits use multipart. Local reference images are sent as inline data; no public image hosting is needed.
 
 The composer shows only model-supported controls. GPT Image 2.5 / 2.6 support `xhigh` and `max`; Google separates aspect ratio from resolution. Google requests produce one image per submission in this release; no automatic paid fan-out is performed.
 
 New installations default to GPT Image 2.6 Flare. Existing model selections and legacy GPT Image 2 configuration are retained. Retired Google preview IDs resolve to GA models; only exact official default URLs are upgraded automatically. Custom gateway URLs and submitted job snapshots remain unchanged. Persisted responses can be recovered locally without resubmitting image generation.
+
+GPT Image 2 is scheduled to shut down February 10, 2027; use GPT Image 2.6 Flare or Sunburst for new configurations that need a supported replacement. The legacy `gpt-image-2.5` ID is a custom-gateway compatibility entry, not a listed OpenAI Images API model. For the official API, select GPT Image 2.5 Flare or Sunburst. Available parameter combinations depend on the selected model, output and operation.
 
 Official protocols: [OpenAI](https://developers.openai.com/api/docs/guides/image-generation), [Google](https://ai.google.dev/gemini-api/docs/image-generation).
 

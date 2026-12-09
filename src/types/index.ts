@@ -530,6 +530,7 @@ export interface ModelParameterCapabilities {
   aspectRatios?: string[];
   resolutions?: string[];
   sizes: ImageSize[];
+  experimentalSizes?: ImageSize[];
   qualities: ImageQuality[];
   backgrounds: ImageBackground[];
   outputFormats: ImageOutputFormat[];
@@ -541,6 +542,9 @@ export interface ModelParameterCapabilities {
 export interface ImageModelCatalogEntry {
   id: ImageModel;
   label: string;
+  customGatewayOnly?: boolean;
+  deprecated?: boolean;
+  shutdownDate?: string;
   i18nKey: string;
   provider: string;
   providerModelId: string;

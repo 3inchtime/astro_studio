@@ -11,84 +11,68 @@ export function modelSupportsEdit(model: ImageModel): boolean {
   return getImageModelCatalogEntry(model).supportsEdit;
 }
 
+function selectedValue<T>(
+  value: T | undefined,
+  choices: readonly T[] | undefined,
+  fallback: T | undefined,
+): T | undefined {
+  if (value === undefined || !choices?.length) return undefined;
+  return choices.includes(value) ? value : fallback;
+}
+
 export function buildGenerationParams(
   request: RetryGenerationRequest,
+  editing = false,
 ): GenerationParams {
-  const capabilities = getImageModelCatalogEntry(
-    request.model,
-  ).parameterCapabilities;
-
-  // Saved requests are checked against the backend model registry. UI preset
-  // lists are intentionally narrower and must not rewrite a recipe.
-  const savedRecipe = Boolean(request.sourceGenerationId);
+  const { parameterCapabilities: caps, parameterDefaults: defaults, protocol } =
+    getImageModelCatalogEntry(request.model);
+  const advanced = supportsAdvancedImageOptions(request.model);
+  // Preset lists are intentionally narrower than the backend's historical
+  // recipe contract. Never silently rewrite a stored recipe.
+  const saved = Boolean(request.sourceGenerationId);
+  const format = saved || (caps.outputFormats.includes(request.outputFormat) &&
+    !(editing && request.outputFormat === "svg"))
+    ? request.outputFormat : defaults.outputFormat;
+  const background = saved ? request.background
+    : caps.backgrounds.includes(request.background) &&
+      (request.background !== "transparent" || ["png", "webp"].includes(format))
+      ? request.background : defaults.background;
+  const ratio = saved ? request.aspectRatio
+    : selectedValue(request.aspectRatio, caps.aspectRatios, defaults.aspectRatio);
+  const resolution = saved ? request.resolution
+    : selectedValue(request.resolution, caps.resolutions, defaults.resolution);
   const params: GenerationParams = {
-    ...(request.providerOverrideConfirmed
-      ? { providerOverrideConfirmed: true }
+    ...(request.providerOverrideConfirmed ? { providerOverrideConfirmed: true } : {}),
+    ...(request.providerProfileId ? { providerProfileId: request.providerProfileId } : {}),
+    ...(request.sourceGenerationId ? { sourceGenerationId: request.sourceGenerationId } : {}),
+    ...(advanced && request.advancedOptions
+      ? { advancedOptions: normalizeAdvancedOptions(request.advancedOptions, format, editing) }
       : {}),
-    ...(request.providerProfileId
-      ? { providerProfileId: request.providerProfileId }
-      : {}),
-    ...(request.sourceGenerationId
-      ? { sourceGenerationId: request.sourceGenerationId }
-      : {}),
-    ...(supportsAdvancedImageOptions(request.model) && request.advancedOptions
-      ? {
-          advancedOptions: normalizeAdvancedOptions(
-            request.advancedOptions,
-            request.outputFormat,
-            false,
-          ),
-        }
-      : {}),
-    ...((savedRecipe || supportsAdvancedImageOptions(request.model)) &&
-    ["jpeg", "webp"].includes(request.outputFormat) &&
-    request.outputCompression !== undefined
-      ? { outputCompression: request.outputCompression }
-      : {}),
+    ...((saved || protocol === "openai-images") && ["jpeg", "webp"].includes(format) &&
+      request.outputCompression !== undefined && (saved || advanced || request.outputCompression !== 100)
+      ? { outputCompression: request.outputCompression } : {}),
     prompt: request.prompt,
     model: request.model,
     size: request.size,
-    ...((savedRecipe || capabilities.aspectRatios?.includes(request.aspectRatio ?? ""))
-      ? { aspectRatio: request.aspectRatio }
-      : {}),
-    ...((savedRecipe || capabilities.resolutions?.includes(request.resolution ?? ""))
-      ? { resolution: request.resolution }
-      : {}),
-    ...((savedRecipe || capabilities.qualities.length > 1)
-      ? {
-          quality: savedRecipe || capabilities.qualities.includes(request.quality)
-            ? request.quality
-            : "auto",
-        }
-      : {}),
-    ...((savedRecipe || capabilities.backgrounds.length > 1)
-      ? { background: request.background }
-      : {}),
-    ...((savedRecipe || capabilities.outputFormats.length > 1)
-      ? {
-          outputFormat: savedRecipe || capabilities.outputFormats.includes(
-            request.outputFormat,
-          )
-            ? request.outputFormat
-            : capabilities.outputFormats[0],
-        }
-      : {}),
-    ...((savedRecipe || capabilities.moderationLevels.length > 1)
-      ? { moderation: request.moderation }
-      : {}),
-    ...(capabilities.imageCounts.length > 0
-      ? {
-          imageCount: savedRecipe || capabilities.imageCounts.includes(request.imageCount)
-            ? request.imageCount
-            : 1,
-        }
-      : {}),
+    ...(ratio !== undefined ? { aspectRatio: ratio } : {}),
+    ...(resolution !== undefined ? { resolution } : {}),
+    ...(saved || caps.qualities.length > 1 ? {
+      quality: saved || caps.qualities.includes(request.quality) ? request.quality : defaults.quality,
+    } : {}),
+    ...(saved || caps.backgrounds.length > 1 ? { background } : {}),
+    ...(saved || caps.outputFormats.length > 1 ? { outputFormat: format } : {}),
+    ...(saved || caps.moderationLevels.length > 1 ? {
+      moderation: saved || caps.moderationLevels.includes(request.moderation)
+        ? request.moderation : defaults.moderation,
+    } : {}),
+    ...(caps.imageCounts.length > 0 ? {
+      imageCount: saved ? request.imageCount : format === "svg" ? 1
+        : caps.imageCounts.includes(request.imageCount) ? request.imageCount : defaults.imageCount,
+    } : {}),
     conversationId: request.conversationId,
     projectId: request.projectId,
   };
-  if (request.clientRequestId) {
-    params.clientRequestId = request.clientRequestId;
-  }
+  if (request.clientRequestId) params.clientRequestId = request.clientRequestId;
   return params;
 }
 
@@ -98,24 +82,14 @@ export function buildEditParams(
   sourceImagePaths: string[];
   inputFidelity?: ImageInputFidelity;
 } {
-  const capabilities = getImageModelCatalogEntry(
-    request.model,
-  ).parameterCapabilities;
-
+  const { parameterCapabilities: caps, parameterDefaults: defaults } =
+    getImageModelCatalogEntry(request.model);
   return {
-    ...buildGenerationParams(request),
+    ...buildGenerationParams(request, true),
     sourceImagePaths: request.editSources.map((source) => source.path),
-    ...(supportsAdvancedImageOptions(request.model) && request.advancedOptions
-      ? {
-          advancedOptions: normalizeAdvancedOptions(
-            request.advancedOptions,
-            request.outputFormat,
-            true,
-          ),
-        }
-      : {}),
-    ...((request.sourceGenerationId || capabilities.inputFidelityOptions.length > 1)
-      ? { inputFidelity: request.inputFidelity }
+    ...(request.sourceGenerationId || caps.inputFidelityOptions.length > 1
+      ? { inputFidelity: request.sourceGenerationId || caps.inputFidelityOptions.includes(request.inputFidelity)
+        ? request.inputFidelity : defaults.inputFidelity }
       : {}),
   };
 }
