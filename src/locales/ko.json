@@ -285,8 +285,11 @@
     "deleteConversationError": "대화를 삭제할 수 없습니다.",
     "conversationCount": "대화 수",
     "imageCount": "이미지 수",
+    "conversationCountValue_one": "{{count}}개 대화",
     "conversationCountValue": "{{count}}개 대화",
+    "imageCountValue_one": "{{count}}개 이미지",
     "imageCountValue": "{{count}}개 이미지",
+    "conversationImageCount_one": "{{count}}개 이미지",
     "conversationImageCount": "{{count}}개 이미지"
   },
   "projectDialog": {
@@ -354,6 +357,7 @@
     "editingSources_other": "소스 이미지 {{count}}개 편집 중",
     "removeSource": "소스 이미지 제거",
     "editPlaceholder": "이 소스 이미지를 어떻게 편집할지 설명하세요...",
+    "countValue_one": "이미지 {{count}}개",
     "countValue": "이미지 {{count}}개",
     "quality": {
       "auto": "자동",
@@ -733,7 +737,7 @@
   "canvas.importError": "가져오기 실패",
   "canvas.generationInterrupted": "생성이 중단되었습니다",
   "canvas.strokeSize": "선 두께",
-  "canvas.customAspect": "사용자 지정",
+  "canvas.customAspect": "자유",
   "models.gptImage26Flare": "GPT Image 2.6 Flare",
   "models.gptImage26Sunburst": "GPT Image 2.6 Sunburst",
   "generate.format.svg": "SVG",

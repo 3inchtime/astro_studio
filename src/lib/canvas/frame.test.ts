@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CanvasRect } from "./bounds";
 import {
+  applyFramePreset,
   clampZoom,
   fitViewportToCanvasRect,
   frameToScreenRect,
@@ -12,6 +13,18 @@ import {
 } from "./frame";
 
 describe("canvas frame helpers", () => {
+  it.each(["1:8", "8:1", "1:1", "21:9"])("fits %s within native export limits while keeping the center", aspect => {
+    const original = { x: -4000, y: -600, width: 8192, height: 1200, aspect: "free" };
+    const next = applyFramePreset(original, aspect);
+    const [w, h] = aspect.split(":").map(Number);
+    expect(next.width / next.height).toBeCloseTo(w / h, 10);
+    expect(Math.max(next.width, next.height)).toBeLessThanOrEqual(8192);
+    expect(Math.round(next.width) * Math.round(next.height)).toBeLessThanOrEqual(16_777_216);
+    expect(next.x + next.width / 2).toBeCloseTo(96);
+    expect(next.y + next.height / 2).toBeCloseTo(0);
+    expect(applyFramePreset(next, "custom")).toEqual({ ...next, aspect: "free" });
+  });
+
   it("projects frame coordinates into screen space", () => {
     expect(
       frameToScreenRect(

@@ -1,6 +1,6 @@
 import { BoxGeometry, Box3, Mesh, MeshStandardMaterial, Scene } from "three";
 import { describe, expect, it } from "vitest";
-import { parseThreeObject } from "./threeObject";
+import { parseThreeObject } from "./modelLoaders";
 
 function file(value: unknown) {
   return new TextEncoder().encode(JSON.stringify(value)).buffer;
@@ -56,6 +56,8 @@ import { modelStrings } from "./strings";
 
 it.each(LANGUAGE_CODES)("supplies model browsing, capture and failure messages in %s", language => {
   const words = modelStrings(language);
+  expect(words.fileRequirements).toMatch(/256 Mi[Bo]/);
+  expect(words.modelTooLarge).toMatch(/256 Mi[Bo]/);
   for (const key of ["uploadModel", "fixFrame", "updateFrame", "recallFrame", "browseHelp",
     "invalidScene", "invalidGlb", "modelTooLarge", "modelTransferError", "externalAsset", "missingModel", "webgl"] as const)
     expect(words[key]?.trim(), key).toBeTruthy();

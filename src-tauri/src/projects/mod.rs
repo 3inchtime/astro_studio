@@ -122,18 +122,9 @@ pub(crate) fn get_projects(
         projects_base_sql("p.deleted_at IS NULL AND p.archived_at IS NULL")
     };
 
-    let mut stmt = conn.prepare(&sql).map_err(|e| AppError::Database {
-        message: format!("Prepare projects query failed: {}", e),
-    })?;
-    let projects = stmt
-        .query_map([], row_to_project)
-        .map_err(|e| AppError::Database {
-            message: format!("Query projects failed: {}", e),
-        })?
-        .filter_map(|r| r.ok())
-        .collect();
-
-    Ok(projects)
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map([], row_to_project)?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
 pub(crate) fn rename_project(
@@ -263,6 +254,20 @@ pub(crate) fn delete_project(tx: &rusqlite::Transaction<'_>, id: &str) -> Result
 mod tests {
     use super::*;
     use crate::db::Database;
+
+    #[test]
+    fn unreadable_project_and_conversation_rows_are_reported() {
+        let db = Database::open(std::path::Path::new(":memory:")).unwrap();
+        db.run_migrations().unwrap();
+        let conn = db.conn.lock().unwrap();
+        conn.execute_batch(
+            "INSERT INTO projects(id,name) VALUES('broken',X'ff');
+            INSERT INTO conversations(id,project_id,title) VALUES('c','default',X'ff');",
+        )
+        .unwrap();
+        assert!(get_projects(&conn, None).is_err());
+        assert!(conversations::get_conversations(&conn, None, None, None).is_err());
+    }
 
     #[test]
     fn archive_rolls_back_project_when_a_conversation_update_fails() {

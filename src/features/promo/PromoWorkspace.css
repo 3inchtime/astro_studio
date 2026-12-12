@@ -54,7 +54,6 @@
 }
 .promo-workspace .promo-primary:not(:disabled):hover {
   filter: brightness(0.92);
-  background: var(--color-primary);
 }
 .promo-topbar,
 .promo-nav,
@@ -152,7 +151,7 @@
   border-color: transparent;
   background: transparent;
 }
-.promo-workspace button[aria-pressed="true"]:not(.promo-object) {
+.promo-workspace :where(button[aria-pressed="true"]:not(.promo-object)) {
   background: var(--color-subtle);
   color: var(--color-foreground);
 }

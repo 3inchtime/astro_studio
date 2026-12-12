@@ -581,6 +581,40 @@ describe("CanvasPage", () => {
     });
   });
 
+  it("keeps the toolbar, inspector, export and generation in sync for a tall preset", async () => {
+    getImageModel.mockResolvedValue("gemini-nano-banana-3");
+    editImage.mockResolvedValueOnce({ generation_id: "g", conversation_id: "c", images: [] });
+    render(<CanvasPage />, { wrapper: TestWrapper });
+    await screen.findByText("Canvas objects: none");
+    const aspect = screen.getByRole("combobox", { name: "generate.aspectRatioLabel" });
+    fireEvent.change(aspect, { target: { value: "1:8" } });
+    fireEvent.click(screen.getByRole("tab", { name: "Generation" }));
+    expect(screen.getByRole("combobox", { name: "canvas.framePreset" })).toHaveValue("1:8");
+    fireEvent.change(screen.getByPlaceholderText("Describe how to develop this framed sketch..."), { target: { value: "Panorama" } });
+    fireEvent.click(screen.getByRole("button", { name: "Generate" }));
+    await waitFor(() => expect(editImage).toHaveBeenCalledWith(expect.objectContaining({
+      model: "gemini-nano-banana-3", aspectRatio: "1:8",
+    })));
+    expect(exportCanvasFrame).toHaveBeenCalledWith(expect.objectContaining({
+      frame: { x: 0, y: -3584, width: 1024, height: 8192, aspect: "1:8" },
+    }));
+  });
+
+  it("keeps a large frame centered within export limits and lets the user return to free resize", async () => {
+    const doc = canvasDocumentWithImage();
+    doc.content.frame = { x: -100, y: 30, width: 2048, height: 1024, aspect: "free" };
+    getCanvasDocument.mockResolvedValueOnce(doc);
+    render(<CanvasPage />, { wrapper: TestWrapper });
+    const aspect = await screen.findByRole("combobox", { name: "generate.aspectRatioLabel" });
+    fireEvent.change(aspect, { target: { value: "1:8" } });
+    expect(aspect).toHaveValue("1:8");
+    fireEvent.change(aspect, { target: { value: "custom" } });
+    expect(aspect).toHaveValue("custom");
+    await waitFor(() => expect(saveCanvasDocument).toHaveBeenCalledWith("canvas-1", expect.objectContaining({
+      frame: { x: 412, y: -3554, width: 1024, height: 8192, aspect: "free" },
+    }), expect.anything(), expect.anything()));
+  });
+
   it("submits generation with an exported frame path", async () => {
     let resolveEditImage: (value: unknown) => void = () => {};
     editImage.mockReturnValueOnce(

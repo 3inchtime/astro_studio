@@ -5,10 +5,27 @@ import { PhysicalPosition } from "@tauri-apps/api/dpi";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import ModelDropZone from "./ModelDropZone";
-import { MAX_GLB_BYTES } from "./glb";
+import { MAX_MODEL_BYTES } from "./glb";
 import { modelStrings } from "./strings";
 
 vi.mock("@tauri-apps/api/window", () => ({ getCurrentWindow: vi.fn() }));
+
+it.each(["scene.GLB", "scene.json"])("accepts a 256 MiB %s and rejects the next byte without reading it", name => {
+  const words = modelStrings("en");
+  const onDropFile = vi.fn();
+  render(<ModelDropZone words={words} busy={false} onPick={vi.fn()} onDropFile={onDropFile} />);
+  const zone = screen.getByText(words.dropModel).parentElement!;
+  function drop(size: number) {
+    const file = new File([], name);
+    Object.defineProperty(file, "size", { value: size });
+    fireEvent.drop(zone, { dataTransfer: { files: [file] } });
+  }
+  drop(256 * 1024 * 1024);
+  expect(onDropFile).toHaveBeenCalledOnce();
+  drop(256 * 1024 * 1024 + 1);
+  expect(onDropFile).toHaveBeenCalledOnce();
+  expect(screen.getByRole("alert")).toHaveTextContent(words.modelTooLarge);
+});
 
 it("offers click and drop imports and rejects multiselect or oversized files before import", () => {
   const words = modelStrings("zh-CN");
@@ -26,7 +43,7 @@ it("offers click and drop imports and rejects multiselect or oversized files bef
   drop([file]);
   expect(zone).not.toHaveAttribute("data-dragging");
   expect(onDropFile).toHaveBeenCalledWith(file);
-  Object.defineProperty(file, "size", { value: MAX_GLB_BYTES + 1 });
+  Object.defineProperty(file, "size", { value: MAX_MODEL_BYTES + 1 });
   drop([file]);
   expect(screen.getByRole("alert")).toHaveTextContent(words.modelTooLarge);
   expect(onDropFile).toHaveBeenCalledTimes(1);
@@ -36,19 +53,13 @@ it("accepts native Finder paths only over the model zone and removes its listene
   let receive!: (payload: DragDropEvent) => Promise<void>;
   const unsubscribe = vi.fn();
   vi.spyOn(desktop, "hasTauriRuntime").mockReturnValue(true);
-  vi.spyOn(desktop, "toAssetUrl").mockReturnValue("asset://localhost/model.glb");
   vi.mocked(tauri.getCurrentWindow).mockReturnValue({
     onDragDropEvent(handler) {
       receive = async payload => { await handler({ event: "test", id: 1, payload }); };
       return Promise.resolve(unsubscribe);
     },
   } as tauri.Window);
-  const fetchFile = vi.fn()
-    .mockResolvedValueOnce(new Response(null, { headers: { "content-length": String(MAX_GLB_BYTES + 1) } }))
-    .mockResolvedValueOnce(new Response(null, { headers: { "content-length": "4" } }))
-    // A browser response returns the same realm's Blob. Node's Response
-    // returns a Node Blob that jsdom File would stringify as "[object Blob]".
-    .mockResolvedValueOnce({ ok: true, blob: async () => new Blob([Uint8Array.of(100, 97, 116, 97)]) });
+  const fetchFile = vi.fn();
   vi.stubGlobal("fetch", fetchFile);
   const words = modelStrings("zh-CN");
   const onDropFile = vi.fn();
@@ -59,23 +70,12 @@ it("accepts native Finder paths only over the model zone and removes its listene
     const position = new PhysicalPosition(400, 300);
     const drop = () => act(() => receive({ type: "drop", paths: ["/tmp/样本.glb"], position }));
     await drop();
-    expect(fetchFile).not.toHaveBeenCalled();
+    expect(onDropFile).not.toHaveBeenCalled();
     hit.mockReturnValue(screen.getByText(words.dropModel));
     await drop();
-    expect(screen.getByRole("alert")).toHaveTextContent(words.modelTooLarge);
-    expect(onDropFile).not.toHaveBeenCalled();
-    await drop();
+    expect(fetchFile).not.toHaveBeenCalled();
     expect(onDropFile).toHaveBeenCalledOnce();
-    const importedFile: File = onDropFile.mock.calls[0][0];
-    const bytes = await new Promise<Uint8Array>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
-      reader.onerror = () => reject(reader.error);
-      reader.readAsArrayBuffer(importedFile);
-    });
-    expect(importedFile.name).toBe("样本.glb");
-    expect(importedFile.size).toBe(4);
-    expect([...bytes]).toEqual([100, 97, 116, 97]);
+    expect(onDropFile).toHaveBeenCalledWith("/tmp/样本.glb");
     unmount();
     await Promise.resolve();
     expect(unsubscribe).toHaveBeenCalledOnce();

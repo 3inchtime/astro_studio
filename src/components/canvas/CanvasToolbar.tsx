@@ -133,7 +133,7 @@ export default function CanvasToolbar(props: CanvasToolbarProps) {
   return (
     <div className="pointer-events-none absolute inset-0">
       {palette === "properties" && (
-        <div ref={popupRef} id="canvas-brush-properties" role="group" aria-label={t("canvas.properties")} className="pointer-events-auto absolute left-[68px] top-3 z-30 flex w-56 max-w-[calc(100%-88px)] flex-col items-stretch gap-3 rounded-lg border border-border bg-surface px-3 py-3 shadow-float">
+        <div ref={popupRef} id="canvas-brush-properties" role="group" aria-label={t("canvas.properties")} className="pointer-events-auto absolute bottom-14 left-[68px] z-30 flex max-h-[calc(100%-64px)] w-56 max-w-[calc(100%-88px)] flex-col items-stretch gap-3 overflow-y-auto rounded-lg border border-border bg-surface px-3 py-3 shadow-float">
           <label className="flex items-center gap-2 text-xs text-muted">
             {t("canvas.strokeWidth")}
             <input
@@ -235,9 +235,11 @@ export default function CanvasToolbar(props: CanvasToolbarProps) {
               <Frame size={17} />
             </button>
           )}
-          {button("canvas.importImage", props.onImportImage, ImagePlus)}
         </div>
-        <span className="my-1 h-px w-6 shrink-0 bg-border-subtle" />
+      </div>
+      <div role="group" aria-label={t("canvas.actions")} className="canvas-tool-options">
+        {button("canvas.importImage", props.onImportImage, ImagePlus)}
+        <span className="mx-1 h-4 w-px shrink-0 bg-border-subtle" />
         <input
           aria-label={t("canvas.strokeColor")}
           title={t("canvas.strokeColor")}
@@ -272,7 +274,7 @@ export default function CanvasToolbar(props: CanvasToolbarProps) {
           selectionCount={props.selectedObjectCount}
           trigger={opener.current}
           onClose={() => setPalette(null)}
-          style={{ bottom: 80, left: 76, pointerEvents: "auto" }}
+          style={{ bottom: 56, left: 68, pointerEvents: "auto" }}
         />
       )}
       <div role="toolbar" aria-label={t("studio.canvas.viewControls", { defaultValue: "History and view" })} className="canvas-viewbar">

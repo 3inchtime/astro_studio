@@ -72,7 +72,11 @@
 }
 
 .project-no-images .project-mark { position: relative; z-index: 1; font-size: 2rem; }
-.project-home .studio-control-primary { max-width: min(38vw, 24rem); }
+.project-home .proof-heading h1 {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  line-height: 1.18; overflow: hidden; overflow-wrap: anywhere;
+}
+.project-home .studio-control-primary { max-width: min(38cqi, 24rem); }
 .project-home .studio-control-primary span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .project-directory-link[aria-current="page"] { background: var(--color-signal); color: var(--studio-on-signal); }

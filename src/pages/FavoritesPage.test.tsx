@@ -17,8 +17,8 @@ const deletePromptFavorite = vi.fn();
 const getFavoriteImages = vi.fn();
 const getPromptFavorites = vi.fn();
 const navigate = vi.fn();
-const reloadFolders = vi.fn();
-const reloadPromptFolders = vi.fn();
+const getFolders = vi.fn();
+const getPromptFolders = vi.fn();
 const savePendingEditSources = vi.fn();
 const setActiveConversationId = vi.fn();
 
@@ -33,6 +33,8 @@ vi.mock("../lib/api", () => ({
   deletePromptFavorite: (...args: unknown[]) => deletePromptFavorite(...args),
   getFavoriteImages: (...args: unknown[]) => getFavoriteImages(...args),
   getPromptFavorites: (...args: unknown[]) => getPromptFavorites(...args),
+  getFolders: () => getFolders(),
+  getPromptFolders: () => getPromptFolders(),
 }));
 
 vi.mock("react-router-dom", () => ({
@@ -51,20 +53,6 @@ vi.mock("../lib/editSources", async (importOriginal) => {
 vi.mock("../components/layout/AppLayout", () => ({
   useLayoutContext: () => ({
     setActiveConversationId,
-  }),
-}));
-
-vi.mock("../hooks/useFolders", () => ({
-  useFolders: () => ({
-    folders: [],
-    reload: reloadFolders,
-  }),
-}));
-
-vi.mock("../hooks/usePromptFolders", () => ({
-  usePromptFolders: () => ({
-    folders: [],
-    reload: reloadPromptFolders,
   }),
 }));
 
@@ -241,8 +229,8 @@ describe("FavoritesPage", () => {
     getFavoriteImages.mockReset();
     getPromptFavorites.mockReset();
     navigate.mockReset();
-    reloadFolders.mockReset();
-    reloadPromptFolders.mockReset();
+    getFolders.mockReset().mockResolvedValue([]);
+    getPromptFolders.mockReset().mockResolvedValue([]);
     savePendingEditSources.mockReset();
     setActiveConversationId.mockReset();
     intersectionCallback = null;
@@ -285,12 +273,44 @@ describe("FavoritesPage", () => {
     await waitFor(() => expect(getFavoriteImages).toHaveBeenLastCalledWith(undefined, undefined, 1));
   });
 
-  it("shows a retry action when favorites cannot load", async () => {
+  it("retries the submitted search without applying or losing newer edits", async () => {
     getFavoriteImages.mockRejectedValueOnce(new Error("offline"));
     render(<FavoritesPage />);
     await screen.findByRole("alert");
+    const input = screen.getByPlaceholderText("favorites.search");
+    fireEvent.change(input, { target: { value: "unsubmitted" } });
     fireEvent.click(screen.getByRole("button", { name: "studio.collection.retry" }));
     await waitFor(() => expect(getFavoriteImages).toHaveBeenCalledTimes(2));
+    expect(getFavoriteImages).toHaveBeenLastCalledWith(undefined, undefined, 1);
+    expect(input).toHaveValue("unsubmitted");
+  });
+
+  it.each(["images", "prompts"])("retries only the failed %s folders without discarding results", async kind => {
+    const read = kind === "images" ? getFolders : getPromptFolders;
+    read.mockRejectedValueOnce(new Error("offline")).mockResolvedValue([{ id: "f", name: "Studio" }]);
+    render(<FavoritesPage />);
+    await screen.findByTestId("grid");
+    if (kind === "prompts") {
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: /favorites.promptsTab/ }));
+    }
+    expect(await screen.findByRole("alert")).toHaveTextContent("studio.folder.loadFailed");
+    fireEvent.click(screen.getByRole("button", { name: "studio.collection.retry" }));
+    expect(await screen.findByRole("option", { name: "Studio" })).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(getFavoriteImages).toHaveBeenCalledOnce();
+    expect(getPromptFavorites).toHaveBeenCalledOnce();
+  });
+
+  it("retries both the folder list and the image list from a single error message", async () => {
+    getFolders.mockRejectedValueOnce(new Error("offline"));
+    getFavoriteImages.mockRejectedValueOnce(new Error("offline"));
+    render(<FavoritesPage />);
+    const alert = await screen.findByRole("alert");
+    fireEvent.click(within(alert).getByRole("button", { name: "studio.collection.retry" }));
+    await screen.findByTestId("grid");
+    expect(getFolders).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("reports a prompt clipboard failure without showing copied success", async () => {

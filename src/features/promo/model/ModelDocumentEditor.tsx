@@ -9,6 +9,7 @@ import type { useCanvasDocumentSession } from "../../canvas/useCanvasDocumentSes
 import type { PromoVariant } from "../types";
 import { generationErrorMessage } from "../../../lib/generationMessages";
 import { toAssetUrl } from "../../../lib/desktop";
+import { captureSize, FRAME_ASPECTS } from "../../../lib/framePresets";
 import { SceneView, type SceneApi } from "./SceneView";
 import { cubeTransform, directionLabel } from "./viewportCamera";
 import ModelDropZone from "./ModelDropZone";
@@ -46,8 +47,9 @@ export default function ModelDocumentEditor({ session, documentId, variant, init
   const natural = [Math.max(1, Math.round(slot?.width ?? session.content.frame.width)),
     Math.max(1, Math.round(slot?.height ?? session.content.frame.height))];
   const [size, setSize] = useState(() => camera ? [camera.width, camera.height] : natural);
-  const formats = new Map([[natural.join("×"), natural.join(" × ")], ["1024×1024", "1:1"],
-    ["1024×1280", "4:5"], ["1920×1080", "16:9"], ["1080×1920", "9:16"]]);
+  const formats = new Map([[natural.join("×"), natural.join(" × ")]]);
+  if (camera) formats.set(`${camera.width}×${camera.height}`, `${camera.width} × ${camera.height}`);
+  for (const aspect of FRAME_ASPECTS) formats.set(captureSize(aspect).join("×"), aspect);
   if (!formats.has(size.join("×"))) formats.set(size.join("×"), size.join(" × "));
   const cube = useRef<HTMLDivElement>(null);
   const scene = useRef<SceneApi>(null);
@@ -78,7 +80,7 @@ export default function ModelDocumentEditor({ session, documentId, variant, init
     finally { pending.current = false; setBusy(false); }
   }
 
-  async function upload(dropped?: File) {
+  async function upload(dropped?: File | string) {
     const before = current();
     const file = dropped ? await importDroppedModel(dropped) : await pickGlb();
     if (!file) return;
@@ -115,33 +117,31 @@ export default function ModelDocumentEditor({ session, documentId, variant, init
   }
 
   return <div className="model-viewer">
-    <div className="model-viewer-tools">
-      <button type="button" onClick={() => void run(upload)} disabled={busy}>
-        <Upload size={16} />{geometry ? words.replaceModel : words.uploadModel}
+    {geometry && <div className="model-viewer-tools">
+      <button type="button" className="model-replace" title={words.replaceModel} onClick={() => void run(upload)} disabled={busy}>
+        <Upload size={16} /><span>{words.replaceModel}</span>
       </button>
-      <span className="model-viewer-filename">{draft.source?.name ?? (geometry ? variant.label : "GLB · Three.js JSON")}</span>
-      {geometry && <>
-        <div className="model-projection-switch">
-          {(["orthographic", "perspective"] as const).map(mode =>
-            <button type="button" key={mode} disabled={!ready} aria-pressed={projection === mode}
-              onClick={() => scene.current?.setProjection(mode)}>{words[mode]}</button>)}
-        </div>
-        <button type="button" title={words.showFrame} aria-label={words.showFrame} aria-pressed={showFrame}
-          onClick={() => setShowFrame(!showFrame)}><Scan size={17} /></button>
-        <select aria-label={t("generate.aspectRatioLabel")} value={size.join("×")} disabled={busy}
-          onChange={e => setSize(e.target.value.split("×").map(Number))}>
-          {Array.from(formats, ([key, value]) => <option key={key} value={key}>{value}</option>)}
-        </select>
-        <span className="text-xs tabular-nums">{size.join(" × ")} px</span>
-        {camera && <button type="button" title={words.recallFrame} aria-label={words.recallFrame}
-          disabled={busy || !ready} onClick={() => { setSize([camera.width, camera.height]); setMoved(false); setPoseKey(key => key + 1); }}>
-          <RotateCcw size={16} />
-        </button>}
-        <button type="button" className="promo-primary" disabled={busy || !ready} onClick={() => void run(publish)}>
-          <Camera size={16} />{camera ? words.updateFrame : words.fixFrame}
-        </button>
-      </>}
-    </div>
+      <span className="model-viewer-filename" title={draft.source?.name ?? variant.label}>{draft.source?.name ?? variant.label}</span>
+      <div className="model-projection-switch">
+        {(["orthographic", "perspective"] as const).map(mode =>
+          <button type="button" key={mode} disabled={!ready} aria-pressed={projection === mode}
+            onClick={() => scene.current?.setProjection(mode)}>{words[mode]}</button>)}
+      </div>
+      <button type="button" title={words.showFrame} aria-label={words.showFrame} aria-pressed={showFrame}
+        onClick={() => setShowFrame(!showFrame)}><Scan size={17} /></button>
+      <select aria-label={t("generate.aspectRatioLabel")} value={size.join("×")} disabled={busy}
+        onChange={e => setSize(e.target.value.split("×").map(Number))}>
+        {Array.from(formats, ([key, value]) => <option key={key} value={key}>{value}</option>)}
+      </select>
+      <span className="model-viewer-size text-xs tabular-nums">{size.join(" × ")} px</span>
+      {camera && <button type="button" title={words.recallFrame} aria-label={words.recallFrame}
+        disabled={busy || !ready} onClick={() => { setSize([camera.width, camera.height]); setMoved(false); setPoseKey(key => key + 1); }}>
+        <RotateCcw size={16} />
+      </button>}
+      <button type="button" className="promo-primary" disabled={busy || !ready} onClick={() => void run(publish)}>
+        <Camera size={16} />{camera ? words.updateFrame : words.fixFrame}
+      </button>
+    </div>}
     {error && <p role="alert" className="promo-error">{words[error as keyof typeof words] ?? error}</p>}
     {geometry ? <>
       <div className="model-viewer-stage">

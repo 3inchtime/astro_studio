@@ -59,6 +59,23 @@ function Canvas({ missingPrompts, viewportRef, inputErrors, graph, onChange, onR
     !busyIds.has(edge.source) && !busyIds.has(edge.target));
   const nodeToFocus = useRef<string | null>(null);
   const fitAfterAdd = useRef<string | null>(null);
+  const previousNodes = useRef(graph.nodes);
+  useEffect(() => {
+    const previous = previousNodes.current;
+    previousNodes.current = graph.nodes;
+    if (previous.length >= graph.nodes.length) return;
+    const known = new Set(previous.map(node => node.id));
+    const added = graph.nodes.filter(node => !known.has(node.id));
+    const frameId = added.find(node =>
+      node.kind === "reference" && node.snapshotSourceId && !node.snapshotRequestId,
+    )?.snapshotSourceId;
+    if (!frameId || !added.some(node => isGenerator(node.kind))) return;
+    // A newly published frame adds a prompt and generator outside the old
+    // viewport. Replacing its preview leaves the user's pan and zoom alone.
+    nodeToFocus.current = added.find(node => node.kind === "text")?.id ?? null;
+    const nodes = [frameId, ...added.map(node => node.id)].map(id => ({ id }));
+    void fitView({ ...fitOptions, nodes, duration: 0 });
+  }, [graph.nodes, fitView]);
   const [selectedEdge, setSelectedEdge] = useState<string | null>(null);
   const [pending, setPending] = useState<Port | null>(null);
   const [notice, setNotice] = useState("");

@@ -25,7 +25,8 @@ import type { CanvasClipboard } from "../lib/canvas/clipboard";
 import { getCombinedCanvasBounds } from "../lib/canvas/bounds";
 import { cloneCanvasDocumentContent, createCanvasLayer, createImageObject, getActiveLayer, removeCanvasObjects, resetImageObjectAspect, updateImageObject } from "../lib/canvas/document";
 import { exportCanvasFrame, readImageSize } from "../lib/canvas/export";
-import { clampZoom, fitViewportToCanvasRect, resizeFrameByAspect } from "../lib/canvas/frame";
+import { applyFramePreset, fitViewportToCanvasRect, zoomViewportAtScreenPoint } from "../lib/canvas/frame";
+import CanvasFramePreset from "../components/canvas/CanvasFramePreset";
 import { reorderCanvasObjects } from "../lib/canvas/ordering";
 import type { CanvasOrderDirection } from "../lib/canvas/ordering";
 import { getSelectableCanvasObjects, reconcileSelectedObjectIds } from "../lib/canvas/selection";
@@ -222,7 +223,20 @@ function CanvasEditor({ node }: { node?: CanvasNodeContext }) {
   const readOnlyPromo = session.isReadOnlyPromo;
   const activeDocument = documents.find(entry => entry.id === selectedDocumentId);
   const previewPath = activeDocument?.preview_path;
-  const visualContent = useMemo(() => readOnlyPromo ? content : projectPromoVariant(content), [content,readOnlyPromo]);
+  const [fitMode, setFitMode] = useState<{ id: string | null; active: boolean }>();
+  const fitFrame = fitMode?.id === selectedDocumentId ? fitMode.active
+    : content.viewport.x === 0 && content.viewport.y === 0 && content.viewport.scale === 1 &&
+      content.layers.every(layer => !layer.objects.length);
+  useEffect(() => {
+    if (isEditorReady && selectedDocumentId && fitMode?.id !== selectedDocumentId) {
+      setFitMode({ id: selectedDocumentId, active: fitFrame });
+    }
+  }, [isEditorReady, selectedDocumentId, fitMode, fitFrame]);
+  const projected = useMemo(() => readOnlyPromo ? content : projectPromoVariant(content), [content, readOnlyPromo]);
+  // Resizing a window should not dirty the document or append an undo entry.
+  const visualContent = useMemo(() => fitFrame
+    ? { ...projected, viewport: fitViewportToCanvasRect(projected.frame, stageSize) }
+    : projected, [projected, fitFrame, stageSize]);
   function updateContent(...[next, options, documentId]: Parameters<typeof updateSessionContent>) {
     try {
       const safe = reconcileCanvasEdit(historyPresentRef.current, next);
@@ -300,7 +314,7 @@ function CanvasEditor({ node }: { node?: CanvasNodeContext }) {
     if (!isDocumentReady(selectedDocumentId)) {
       return;
     }
-    handleViewportChange(fitViewportToCanvasRect(content.frame, stageSize));
+    handleViewportChange(fitViewportToCanvasRect(content.frame, stageSize), true);
   }
 
   function handleFitSelection() {
@@ -314,14 +328,10 @@ function CanvasEditor({ node }: { node?: CanvasNodeContext }) {
 
 
 
-  function handleViewportChange(viewport: CanvasDocumentContent["viewport"]) {
-    updateContent(
-      {
-        ...cloneCanvasDocumentContent(content),
-        viewport,
-      },
-      { replace: true },
-    );
+  function handleViewportChange(viewport: CanvasDocumentContent["viewport"], active = false) {
+    if (updateContent({ ...content, viewport }, { replace: true })) {
+      setFitMode({ id: selectedDocumentId, active });
+    }
   }
 
   function handleAddStroke(stroke: CanvasStrokeObject) {
@@ -504,7 +514,22 @@ function CanvasEditor({ node }: { node?: CanvasNodeContext }) {
     if (bounds) handleFrameChange({ ...bounds, aspect: "custom" });
   }
   function handleFrameChange(nextFrame: CanvasFrame) {
-    updateContent({ ...content, frame: nextFrame });
+    if (updateContent({ ...content, frame: nextFrame, viewport: visualContent.viewport })) {
+      setFitMode({ id: selectedDocumentId, active: false });
+    }
+  }
+  function fitNewFrame(next: CanvasFrame) {
+    const viewport = fitViewportToCanvasRect(next, stageSize);
+    if (!updateContent({ ...historyPresentRef.current, frame: next, viewport })) return false;
+    setFitMode({ id: selectedDocumentId, active: true });
+    return true;
+  }
+  function handleFrameAspectChange(aspect: string) {
+    if (!isDocumentReady(selectedDocumentId) || readOnlyPromo) return;
+    const next = applyFramePreset(frame, aspect);
+    if (!fitNewFrame(next)) return;
+    if (aspect === "custom") setFrameEditing(true);
+    if (compactPanel === "inspector") setCompactPanel(null);
   }
   function handleTransformSelection(rect: CanvasRect) {
     updateContent(scaleCanvasObjects(content, selectedObjectIds, rect));
@@ -558,10 +583,9 @@ function CanvasEditor({ node }: { node?: CanvasNodeContext }) {
 
   function handleZoom(direction: "in" | "out") {
     const factor = direction === "in" ? 1.12 : 0.9;
-    handleViewportChange({
-      ...content.viewport,
-      scale: clampZoom(content.viewport.scale * factor, content.viewport.scale),
-    });
+    const { viewport } = visualContent;
+    handleViewportChange(zoomViewportAtScreenPoint(viewport,
+      { x: stageSize.width / 2, y: stageSize.height / 2 }, viewport.scale * factor));
   }
 
   useEffect(() => {
@@ -727,9 +751,7 @@ function CanvasEditor({ node }: { node?: CanvasNodeContext }) {
       />
       {node && <CanvasNodeControls context={node} session={session} activeLayerId={activeLayerId}
         update={updateContent} restore={saved => {
-          const latest = historyPresentRef.current;
-          updateContent({ ...latest, frame: saved, viewport: fitViewportToCanvasRect(saved, stageSize) });
-          setFrameEditing(true);
+          if (fitNewFrame(saved)) setFrameEditing(true);
         }}/>}
       <header className="canvas-document-bar">
         {!node && <button
@@ -749,7 +771,10 @@ function CanvasEditor({ node }: { node?: CanvasNodeContext }) {
           <h1 className="canvas-document-name min-w-0 truncate" title={activeDocument?.name}>
             {activeDocument?.name ?? t("canvas.title")}
           </h1>
-          {isEditorReady && <span className="hidden shrink-0 border-l border-border pl-2 text-xs tabular-nums text-muted sm:inline">{Math.round(frame.width)} × {Math.round(frame.height)}</span>}
+          {isEditorReady && !readOnlyPromo && <CanvasFramePreset
+            aspect={frame.aspect} label={t("generate.aspectRatioLabel")} onChange={handleFrameAspectChange}
+          />}
+          {isEditorReady && <span className="hidden shrink-0 text-xs tabular-nums text-muted sm:inline">{Math.round(frame.width)} × {Math.round(frame.height)}</span>}
         </div>
         {selectedDocumentId && isEditorReady && !readOnlyPromo && <>
           <span role={hasSaveError ? "alert" : "status"} className={`text-xs ${hasSaveError ? "text-error" : "hidden text-muted sm:inline"}`}>
@@ -870,7 +895,7 @@ function CanvasEditor({ node }: { node?: CanvasNodeContext }) {
                     setStageSize(size);
                     if (refitAfterDockResize.current) {
                       refitAfterDockResize.current = false;
-                      handleFitAll(size);
+                      if (!fitFrame) handleFitAll(size);
                     }
                   }}
                   onExport={() => exportCanvasFrame(content)}
@@ -899,7 +924,7 @@ function CanvasEditor({ node }: { node?: CanvasNodeContext }) {
                     canUndo={history.past.length > 0}
                     canRedo={history.future.length > 0}
                     selectedObjectCount={selectedObjectIds.length}
-                    zoomPercent={Math.round(content.viewport.scale * 100)}
+                    zoomPercent={Math.round(visualContent.viewport.scale * 100)}
                     canPaste={Boolean(clipboard?.entries.length)}
                     onToolChange={(tool) => {
                       setActiveTool(tool);
@@ -1144,9 +1169,7 @@ function CanvasEditor({ node }: { node?: CanvasNodeContext }) {
                   : []
               }
               onRetry={() => void retryGeneration()}
-              onFrameAspectChange={(aspect) =>
-                handleFrameChange(resizeFrameByAspect(frame, aspect))
-              }
+              onFrameAspectChange={handleFrameAspectChange}
               onFrameFromSelection={
                 selectedObjectIds.length ? handleFrameFromSelection : undefined
               }

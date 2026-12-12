@@ -239,16 +239,18 @@
   }
 }
 
-.astro-day-picker {
+.astro-day-picker.rdp-root {
   --rdp-accent-color: var(--color-primary);
   --rdp-accent-background-color: color-mix(in srgb, var(--color-primary) 12%, transparent);
-  --rdp-day-height: 27px;
-  --rdp-day-width: 27px;
-  --rdp-day_button-height: 23px;
-  --rdp-day_button-width: 23px;
+  --rdp-day-height: 30px;
+  --rdp-day-width: 30px;
+  --rdp-day_button-height: 28px;
+  --rdp-day_button-width: 28px;
   --rdp-months-gap: 8px;
-  --rdp-nav_button-height: 20px;
-  --rdp-nav_button-width: 20px;
+  --rdp-nav-height: 32px;
+  --rdp-nav_button-height: 28px;
+  --rdp-nav_button-width: 28px;
+  --rdp-weekday-padding: 4px 0;
   width: 100%;
   margin: 0;
   color: var(--color-foreground);
@@ -258,13 +260,6 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
-  column-gap: 8px;
-  max-width: none;
-}
-
-.astro-day-picker-months {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: 8px;
   max-width: none;
 }
@@ -304,10 +299,10 @@
 
 .astro-day-picker .rdp-months > .rdp-nav {
   position: absolute;
-  top: 4px;
+  top: 0;
   right: 0;
   left: 0;
-  height: 20px;
+  height: var(--rdp-nav_button-height);
   pointer-events: none;
 }
 
@@ -329,6 +324,7 @@
 }
 
 .astro-day-picker .rdp-day_button {
+  margin: auto;
   border-radius: 6px;
   border: 1px solid transparent;
   font-size: max(12px, calc(12px * var(--app-font-scale)));
@@ -357,37 +353,19 @@
 }
 
 .astro-day-picker .rdp-range_middle .rdp-day_button {
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--color-primary) 10%, transparent);
-  color: color-mix(in srgb, var(--color-primary) 72%, var(--color-foreground));
+  background: transparent;
+  color: var(--color-foreground);
   box-shadow: none;
 }
 
-.astro-day-picker .rdp-week {
-  height: 24px;
+.astro-day-picker .rdp-day_button:focus-visible {
+  outline: 2px solid var(--color-foreground);
+  outline-offset: -3px;
 }
 
 .astro-day-picker .rdp-month_grid {
   table-layout: fixed;
   width: 100%;
-}
-
-.astro-day-picker .rdp-weekdays {
-  margin-bottom: 2px;
-}
-
-.astro-day-picker .rdp-weeks {
-  gap: 2px;
-}
-
-.astro-day-picker .rdp-range_start .rdp-day_button,
-.astro-day-picker .rdp-range_end .rdp-day_button {
-  background: var(--color-primary);
-  color: var(--color-primary-foreground);
-}
-
-.astro-day-picker .rdp-outside {
-  opacity: 0.35;
 }
 
 .astro-day-picker .rdp-chevron {
@@ -469,13 +447,14 @@
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    min-inline-size: 36px;
-    min-block-size: 36px;
+    min-inline-size: var(--control-height);
+    min-block-size: var(--control-height);
+    cursor: pointer;
     border-radius: var(--radius-button);
     vertical-align: middle;
   }
   .studio-labelled-action { min-height: 36px; gap: 8px; padding: 4px 12px; border-radius: 12px; font-weight: 600; }
-  .studio-icon-button > svg { flex-shrink: 0; }
+  .studio-icon-button > svg { flex: none; width: 16px; height: 16px; }
   .studio-icon-button:disabled { cursor: not-allowed; opacity: .5; }
 }
 
@@ -552,6 +531,7 @@
   border: 1px solid transparent;
   background-color: transparent;
   color: var(--color-muted);
+  &:hover:not(:disabled) { background-color: var(--color-subtle); color: var(--color-foreground); }
   transition:
     background-color var(--motion-feedback) var(--ease-out),
     color var(--motion-feedback) var(--ease-out),
@@ -809,13 +789,8 @@ button:disabled,
 @utility studio-page-heading { font-size: calc(20px * var(--app-font-scale)); font-weight: 600; letter-spacing: -.025em; }
 @layer components {
   .studio-context-panel { width: var(--sidebar-width); background: var(--color-surface); color: var(--color-foreground); }
-  .studio-context-toggle { display: none; }
-  .studio-context-panel[data-collapsed="true"] { display: none; }
-  .studio-context-toggle[data-collapsed="true"] { display: flex; }
   @media (max-width: 959px) {
-    .studio-context-toggle { display: flex; }
     .studio-context-panel { position: absolute; left: 0; top: 0; bottom: 0; z-index: 40; width: min(320px, calc(100% - 40px)); box-shadow: var(--shadow-float); }
-    .studio-context-panel[data-open="false"] { display: none; }
     .studio-context-resizer { display: none; }
   }
 }
@@ -841,14 +816,12 @@ button:disabled,
 [data-message-role]:is(:hover, :focus-within) [data-context-actions] { opacity: 1; }
 @media (hover: none) { [data-context-actions] { opacity: 1; } }
 
-.studio-icon-button:not(.studio-labelled-action) { inline-size: 36px; padding-inline: 0; }
-.studio-icon-button > svg { width: 18px; height: 18px; }
+.studio-icon-button:not(.studio-labelled-action) { inline-size: var(--control-height); padding-inline: 0; border-radius: 50%; }
 .studio-control-tooltip { position: fixed; z-index: 1000; pointer-events: none; max-width: min(280px, calc(100vw - 16px)); padding: 7px 10px; border-radius: 6px; color: var(--color-primary-foreground); background: var(--color-primary); box-shadow: var(--shadow-float); font-size: var(--text-xs); line-height: 1.4; overflow-wrap: anywhere; }
 h1, h2, h3, label { text-align: start; }
 
 /* Editorial monochrome workspace. Signal is a fill, not a low-contrast text color. */
 :root { --studio-on-signal: var(--color-on-signal); }
-.studio-icon-button:not(.studio-labelled-action) { border-radius: 50%; }
 .studio-screen-title { font-weight: 630; letter-spacing: -.04em; }
 
 
@@ -860,11 +833,6 @@ h1, h2, h3, label { text-align: start; }
   font-weight: 610;
 }
 .studio-app-shell .settings-chapter { font-size: calc(21px * var(--app-font-scale)); }
-.studio-app-shell :is(.studio-icon-button > svg,.generation-mode > svg) { width: 16px; height: 16px; }
-.studio-app-shell .generation-mode[aria-pressed="true"] {
-  background: radial-gradient(circle 15px at center, var(--color-signal) 14.5px, transparent 15px);
-}
-.studio-app-shell :is(.generation-mode,.studio-icon-button) { min-inline-size: 36px; min-block-size: 36px; }
 .studio-app-shell :is(.proof-tools button,.settings-section-link,.proof-create,.extract-action,.project-home .studio-labelled-action) {
   font-size: var(--text-body-sm);
   min-block-size: 36px;

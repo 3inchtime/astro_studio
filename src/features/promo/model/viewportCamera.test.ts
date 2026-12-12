@@ -3,6 +3,12 @@ import { Box3, Matrix4, PerspectiveCamera, Vector3 } from "three";
 import { createCameraRecipe, restoreCamera } from "./cameraRecipe";
 import { centeredFrame, cubeTransform, directionLabel, fitCameraToBounds, switchProjection, viewportCamera } from "./viewportCamera";
 
+it.each([[21, 9], [8, 1], [16, 9]])("keeps %i:%i captures clear of both viewport toolbars", (w, h) => {
+  const frame = centeredFrame(842, 494, w, h);
+  expect((842 - frame.width) / 2).toBeGreaterThanOrEqual(90);
+  expect(frame.width / frame.height).toBeCloseTo(w / h);
+});
+
 describe.each(["perspective", "orthographic"] as const)("%s shot frame", projection => {
   it.each([[970, 420, 1080, 1920], [451, 711, 1920, 1080], [409, 412, 1024, 1024]])(
     "matches projected export pixels in a %i by %i viewport", (w, h, outputW, outputH) => {

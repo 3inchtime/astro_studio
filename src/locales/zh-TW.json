@@ -285,8 +285,11 @@
     "deleteConversationError": "無法刪除對話。",
     "conversationCount": "會話數",
     "imageCount": "圖片數",
+    "conversationCountValue_one": "{{count}} 個會話",
     "conversationCountValue": "{{count}} 個會話",
+    "imageCountValue_one": "{{count}} 張圖片",
     "imageCountValue": "{{count}} 張圖片",
+    "conversationImageCount_one": "{{count}} 張圖片",
     "conversationImageCount": "{{count}} 張圖片"
   },
   "projectDialog": {
@@ -354,6 +357,7 @@
     "editingSources_other": "正在編輯 {{count}} 張來源圖",
     "removeSource": "移除來源圖",
     "editPlaceholder": "描述你想如何編輯這些來源圖...",
+    "countValue_one": "{{count}} 張圖片",
     "countValue": "{{count}} 張圖片",
     "quality": {
       "auto": "自動",

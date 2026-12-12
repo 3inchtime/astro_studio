@@ -29,7 +29,7 @@ export default function FavoriteFolderLinks({ item, folders, onChoose }: {
   return <div className="favorite-folder-links">
     <FolderIcon size={13} aria-hidden />
     {(expanded ? matches : matches.slice(0, 1)).map(folder => <button type="button" className="focus-ring" key={folder.id}
-      onClick={() => onChoose(folder.id)}>{folder.name}</button>)}
+      title={folder.name} onClick={() => onChoose(folder.id)}>{folder.name}</button>)}
     {matches.length > 1 && <button type="button" className="focus-ring" aria-expanded={expanded}
       onClick={() => setExpanded(value => !value)}>{expanded ? t("studio.collapsePrompt") : `+${matches.length - 1}`}</button>}
   </div>;

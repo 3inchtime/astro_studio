@@ -20,7 +20,7 @@ export default function CollectionHeading({ title, total, subtitle, actions, lea
         {leading}
         <div className="min-w-0">
           <div className="flex min-w-0 items-baseline gap-3">
-            <Heading className={section ? "text-base font-medium" : "text-[20px] font-semibold"}>{title}</Heading>
+            <Heading title={title} className={section ? "text-base font-medium" : "text-[20px] font-semibold"}>{title}</Heading>
             {total !== undefined && total > 0 && <span className="proof-count">{total}</span>}
           </div>
           {subtitle && <div className="proof-heading-note">{subtitle}</div>}

@@ -285,8 +285,11 @@
     "deleteConversationError": "Unterhaltung konnte nicht gelöscht werden.",
     "conversationCount": "Konversationen",
     "imageCount": "Bilder",
+    "conversationCountValue_one": "{{count}} Konversation",
     "conversationCountValue": "{{count}} Konversationen",
+    "imageCountValue_one": "{{count}} Bild",
     "imageCountValue": "{{count}} Bilder",
+    "conversationImageCount_one": "{{count}} Bild",
     "conversationImageCount": "{{count}} Bilder"
   },
   "projectDialog": {
@@ -354,6 +357,7 @@
     "editingSources_other": "{{count}} Quellbilder bearbeiten",
     "removeSource": "Quellbild entfernen",
     "editPlaceholder": "Beschreibe, wie du diese Quellbilder bearbeiten möchtest...",
+    "countValue_one": "{{count}} Bild",
     "countValue": "{{count}} Bilder",
     "quality": {
       "auto": "Auto",
@@ -733,7 +737,7 @@
   "canvas.importError": "Import fehlgeschlagen",
   "canvas.generationInterrupted": "Generierung wurde unterbrochen",
   "canvas.strokeSize": "Linienstärke",
-  "canvas.customAspect": "Benutzerdefiniert",
+  "canvas.customAspect": "Frei",
   "models.gptImage26Flare": "GPT Image 2.6 Flare",
   "models.gptImage26Sunburst": "GPT Image 2.6 Sunburst",
   "generate.format.svg": "SVG",

@@ -28,6 +28,7 @@ vi.mock("../features/promo/model/ModelDocumentEditor", () => ({
 }));
 
 beforeEach(() => {
+  state.publish = undefined;
   state.ready = true;
   state.loadError = false;
   state.selected = state.loaded = "first";
@@ -54,6 +55,7 @@ it.each(["unmount", "switch"])("discards late publication after %s and preserves
   let resolve!: (key: string) => void;
   state.persist.mockImplementation(() => new Promise<string>(done => { resolve = done; }));
   const ui = render(<ModelingPage />);
+  await screen.findByText("Viewer");
   const pending = state.publish!("new.png", "camera");
   if (action === "unmount") ui.unmount();
   else await act(async () => fireEvent.change(screen.getByRole("combobox"), { target: { value: "second" } }));

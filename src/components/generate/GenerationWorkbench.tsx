@@ -1,5 +1,6 @@
 import { designModeEnabled } from "../../features/promo/designMode";
-import { ArrowUpLeft, PanelsTopLeft, Images, PanelLeftOpen, Waypoints } from "lucide-react";
+import { ArrowUpLeft, PanelsTopLeft, Images, Waypoints } from "lucide-react";
+import ProjectContextToggle from "../projects/ProjectContextToggle";
 import { IconButton } from "../common/IconButton";
 import type { ReactNode } from "react";
 
@@ -22,28 +23,13 @@ export default function GenerationWorkbench({
 }) {
   const { t } = useTranslation();
   const { projectId } = useParams();
-  const {
-    activeWorkspaceDrawer, activeConversationTitle,
-    toggleContextSidebar,
-    contextSidebarCollapsed,
-  } = useLayoutContext();
+  const { activeWorkspaceDrawer, activeConversationTitle } = useLayoutContext();
   return (
     <div className="generation-workbench relative flex h-full min-h-0 min-w-0">
       <section className="flex min-h-0 min-w-0 flex-1 flex-col">
         <div className="generation-tools">
           <div className="flex min-w-0 flex-1 items-center gap-2">
-            {toggleContextSidebar && (
-              <IconButton
-                icon={PanelLeftOpen}
-                label={t("studio.openSidebar", {
-                  defaultValue: "Open sidebar",
-                })}
-                aria-controls="workspace-sidebar"
-                aria-expanded={!contextSidebarCollapsed || activeWorkspaceDrawer === "context"}
-                className={`studio-control-subtle focus-ring rounded-lg p-2 ${contextSidebarCollapsed ? "" : "min-[960px]:hidden"}`}
-                onClick={toggleContextSidebar}
-              />
-            )}
+            <ProjectContextToggle />
             {projectId && <Link
               to={ROUTES.projectHome(projectId)}
               aria-label={t("studio.project.title")}

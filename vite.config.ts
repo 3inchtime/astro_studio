@@ -23,6 +23,8 @@ export default defineConfig(async () => ({
     rollupOptions: {
       output: {
         manualChunks: {
+          "three-core": ["./node_modules/three/build/three.core.js"],
+          "three-renderer": ["three"],
           react: ["react", "react-dom", "react-router-dom"],
           query: ["@tanstack/react-query"],
           animation: ["framer-motion"],

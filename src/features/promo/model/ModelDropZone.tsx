@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { hasTauriRuntime, toAssetUrl } from "../../../lib/desktop";
+import { hasTauriRuntime } from "../../../lib/desktop";
 import { Box, Upload } from "lucide-react";
-import { MAX_GLB_BYTES } from "./glb";
+import { MAX_MODEL_BYTES } from "./glb";
 import type { ModelStrings } from "./strings";
 
 export default function ModelDropZone({ words, busy, onPick, onDropFile }: {
-  words: ModelStrings; busy: boolean; onPick: () => void; onDropFile: (file: File) => void;
+  words: ModelStrings; busy: boolean; onPick: () => void; onDropFile: (file: File | string) => void;
 }) {
   const [over, setOver] = useState(false);
   const [error, setError] = useState("");
@@ -14,8 +14,7 @@ export default function ModelDropZone({ words, busy, onPick, onDropFile }: {
   useEffect(() => {
     if (!hasTauriRuntime()) return;
     let active = true;
-    const controller = new AbortController();
-    const stop = getCurrentWindow().onDragDropEvent(async ({ payload }) => {
+    const stop = getCurrentWindow().onDragDropEvent(({ payload }) => {
       if (!active) return;
       if (payload.type === "leave") { setOver(false); return; }
       // WKWebView reports AppKit points. On Windows Wry reports device pixels.
@@ -26,26 +25,11 @@ export default function ModelDropZone({ words, busy, onPick, onDropFile }: {
       if (!inside || payload.type !== "drop") return;
       const path = payload.paths[0];
       if (payload.paths.length !== 1 || !/\.(glb|json)$/i.test(path)) { setError(words.fileRequirements); return; }
-      try {
-        const url = toAssetUrl(path);
-        const options = { signal: controller.signal };
-        const metadata = await fetch(url, { ...options, method: "HEAD" });
-        if (!metadata.ok) throw new Error();
-        if (Number(metadata.headers.get("content-length")) > MAX_GLB_BYTES) { if (active) setError(words.modelTooLarge); return; }
-        const response = await fetch(url, options);
-        if (!response.ok) throw new Error();
-        const blob = await response.blob();
-        if (!active) return;
-        if (blob.size > MAX_GLB_BYTES) { setError(words.modelTooLarge); return; }
-        setError("");
-        onDropFile(new File([blob], path.split(/[\\/]/).pop()!));
-      } catch {
-        if (active) setError(words.modelTransferError);
-      }
+      setError("");
+      onDropFile(path);
     });
     return () => {
       active = false;
-      controller.abort();
       void stop.then(unlisten => unlisten());
     };
   }, [busy, onDropFile, words]);
@@ -63,7 +47,7 @@ export default function ModelDropZone({ words, busy, onPick, onDropFile }: {
       if (busy) return;
       const files = event.dataTransfer.files;
       if (files.length !== 1 || !/\.(glb|json)$/i.test(files[0].name)) { setError(words.fileRequirements); return; }
-      if (files[0].size > MAX_GLB_BYTES) { setError(words.modelTooLarge); return; }
+      if (files[0].size > MAX_MODEL_BYTES) { setError(words.modelTooLarge); return; }
       setError("");
       onDropFile(files[0]);
     }}>

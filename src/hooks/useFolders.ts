@@ -1,38 +1,20 @@
-import { useState, useCallback, useEffect } from "react";
-import { getFolders, createFolder, renameFolder, deleteFolder } from "../lib/api";
+import { useEffect, useReducer, useState } from "react";
 import type { Folder } from "../types";
 
-export function useFolders() {
+export function useFolders(read: () => Promise<Folder[]>) {
   const [folders, setFolders] = useState<Folder[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [attempt, reload] = useReducer(n => n + 1, 0);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await getFolders();
-      setFolders(data);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  useEffect(() => {
+    let current = true;
+    setError(false);
+    read().then(
+      data => { if (current) setFolders(data); },
+      () => { if (current) setError(true); },
+    );
+    return () => { current = false; };
+  }, [read, attempt]);
 
-  useEffect(() => { load(); }, [load]);
-
-  const create = useCallback(async (name: string) => {
-    const folder = await createFolder(name);
-    setFolders((prev) => [...prev, folder]);
-    return folder;
-  }, []);
-
-  const rename = useCallback(async (id: string, name: string) => {
-    await renameFolder(id, name);
-    setFolders((prev) => prev.map((f) => f.id === id ? { ...f, name } : f));
-  }, []);
-
-  const remove = useCallback(async (id: string) => {
-    await deleteFolder(id);
-    setFolders((prev) => prev.filter((f) => f.id !== id));
-  }, []);
-
-  return { folders, loading, create, rename, remove, reload: load };
+  return { folders, error, reload };
 }

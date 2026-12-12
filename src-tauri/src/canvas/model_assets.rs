@@ -4,16 +4,45 @@ use crate::{
     canvas_assets::write_new_file, db::Database, error::AppError, storage::assets::ImageAsset,
 };
 use rusqlite::OptionalExtension;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::{
     fs,
     io::{Cursor, Read},
     path::Path,
+    sync::LazyLock,
 };
 
-const MAX_FILE: usize = 64 * 1024 * 1024;
-const MAX_JSON: usize = 8 * 1024 * 1024;
-const MAX_TEXTURE_PIXELS: u64 = 64 * 1024 * 1024;
+const MIB: usize = 1024 * 1024;
+#[derive(Deserialize)]
+struct ImportLimits {
+    file_mib: usize,
+    glb_metadata_mib: usize,
+    texture_count: usize,
+    texture_side: u32,
+    texture_pixels: u64,
+}
+static LIMITS: LazyLock<ImportLimits> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("../../../shared/model-import-limits.json"))
+        .expect("invalid bundled model import limits")
+});
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct PortableModel {
+    version: u8,
+    unit: String,
+    grounded: bool,
+    studio_environment: bool,
+}
+
+fn scene_metadata(doc: &Value) -> Option<PortableModel> {
+    let index = doc.get("scene").map_or(Some(0), Value::as_u64)?;
+    let info = &doc["scenes"][usize::try_from(index).ok()?]["extras"]["astroStudioModel"];
+    PortableModel::deserialize(info)
+        .ok()
+        .filter(|v| v.version == 1 && matches!(v.unit.as_str(), "relative" | "mm"))
+}
 
 fn number(data: &[u8], at: usize) -> Option<u32> {
     Some(u32::from_le_bytes(data.get(at..at + 4)?.try_into().ok()?))
@@ -31,13 +60,15 @@ fn integer(value: &Value, key: &str) -> Result<usize, AppError> {
         .and_then(|v| usize::try_from(v).ok())
         .ok_or_else(|| invalid(format!("Invalid GLB {key}")))
 }
-pub(crate) fn validate(bytes: &[u8]) -> Result<(), AppError> {
-    if bytes.len() > MAX_FILE
-        || bytes.get(..4) != Some(b"glTF")
+pub(crate) fn validate(bytes: &[u8]) -> Result<Option<PortableModel>, AppError> {
+    if bytes.len() > LIMITS.file_mib * MIB {
+        return Err(invalid("modelTooLarge"));
+    }
+    if bytes.get(..4) != Some(b"glTF")
         || number(bytes, 4) != Some(2)
         || number(bytes, 8) != Some(bytes.len() as u32)
     {
-        return Err(invalid("Expected a GLB 2.0 file up to 64 MiB"));
+        return Err(invalid("Expected a GLB 2.0 file"));
     }
     let mut pos = 12;
     let mut json = None;
@@ -54,7 +85,9 @@ pub(crate) fn validate(bytes: &[u8]) -> Result<(), AppError> {
             .filter(|_| len.is_multiple_of(4))
             .ok_or_else(|| invalid("GLB chunk exceeds its declared length"))?;
         match tag {
-            Some(0x4e4f534a) if json.is_none() && pos == 20 && len <= MAX_JSON => {
+            Some(0x4e4f534a)
+                if json.is_none() && pos == 20 && len <= LIMITS.glb_metadata_mib * MIB =>
+            {
                 json = Some(
                     serde_json::from_slice::<Value>(chunk)
                         .map_err(|_| invalid("Invalid GLB scene JSON"))?,
@@ -101,8 +134,8 @@ pub(crate) fn validate(bytes: &[u8]) -> Result<(), AppError> {
         ranges.push(offset..end);
     }
     let images = array(&doc, "images")?;
-    if images.len() > 64 {
-        return Err(invalid("GLB exceeds the 64 embedded texture limit"));
+    if images.len() > LIMITS.texture_count {
+        return Err(invalid("GLB exceeds the embedded texture limit"));
     }
     let mut pixels = 0;
     for image in images {
@@ -123,15 +156,30 @@ pub(crate) fn validate(bytes: &[u8]) -> Result<(), AppError> {
         let (w, h) = image::ImageReader::with_format(Cursor::new(&bin[range.clone()]), format)
             .into_dimensions()
             .map_err(|_| invalid("Invalid GLB texture"))?;
-        if w == 0 || h == 0 || w > 8192 || h > 8192 {
-            return Err(invalid("GLB texture exceeds 8192 pixels per side"));
+        if w == 0 || h == 0 || w > LIMITS.texture_side || h > LIMITS.texture_side {
+            return Err(invalid("GLB texture dimensions out of bounds"));
         }
         pixels += u64::from(w) * u64::from(h);
-        if pixels > MAX_TEXTURE_PIXELS {
+        if pixels > LIMITS.texture_pixels {
             return Err(invalid("GLB texture pixel budget exceeded"));
         }
     }
-    Ok(())
+    Ok(scene_metadata(&doc))
+}
+
+// Skip geometry arrays when validating Three.js JSON. Materializing every
+// vertex as a serde_json::Value costs several times the size of the file.
+#[derive(Deserialize)]
+struct ThreeScene {
+    metadata: ThreeType,
+    object: ThreeType,
+    #[serde(default)]
+    images: Vec<Value>,
+}
+
+#[derive(Deserialize)]
+struct ThreeType {
+    r#type: String,
 }
 
 fn embedded_scene_image(value: &Value) -> bool {
@@ -152,11 +200,13 @@ fn embedded_scene_image(value: &Value) -> bool {
     }
 }
 
-#[derive(serde::Serialize)]
+#[derive(Serialize)]
 pub(crate) struct ImportedModel {
     pub id: String,
     pub file_path: String,
     pub original_name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub portable: Option<PortableModel>,
 }
 
 pub(crate) fn import(db: &Database, root: &Path, source: &Path) -> Result<ImportedModel, AppError> {
@@ -166,11 +216,16 @@ pub(crate) fn import(db: &Database, root: &Path, source: &Path) -> Result<Import
         .to_string_lossy()
         .into_owned();
     let file = fs::File::open(source)?;
-    if file.metadata()?.len() > MAX_FILE as u64 {
+    let meta = file.metadata()?;
+    if !meta.is_file() {
+        return Err(invalid("fileRequirements"));
+    }
+    let limit = (LIMITS.file_mib * MIB) as u64;
+    if meta.len() > limit {
         return Err(invalid("modelTooLarge"));
     }
-    let mut data = Vec::new();
-    file.take(MAX_FILE as u64 + 1).read_to_end(&mut data)?;
+    let mut data = Vec::with_capacity(meta.len() as usize + 1);
+    file.take(limit + 1).read_to_end(&mut data)?;
     import_bytes(db, root, original_name, &data)
 }
 
@@ -180,31 +235,26 @@ pub(crate) fn import_bytes(
     original_name: String,
     data: &[u8],
 ) -> Result<ImportedModel, AppError> {
-    if data.len() > MAX_FILE {
+    if data.len() > LIMITS.file_mib * MIB {
         return Err(invalid("modelTooLarge"));
     }
-    let extension = if Path::new(&original_name)
-        .extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("json"))
-    {
-        let scene: Value = serde_json::from_slice(data).map_err(|_| invalid("invalidScene"))?;
-        if !scene["metadata"]["type"]
-            .as_str()
-            .is_some_and(|kind| kind.eq_ignore_ascii_case("object"))
-            || !scene["object"]["type"].is_string()
-        {
+    let ext = Path::new(&original_name).extension().unwrap_or_default();
+    let (extension, portable) = if ext.eq_ignore_ascii_case("json") {
+        let scene: ThreeScene =
+            serde_json::from_slice(data).map_err(|_| invalid("invalidScene"))?;
+        if !scene.metadata.r#type.eq_ignore_ascii_case("object") || scene.object.r#type.is_empty() {
             return Err(invalid("invalidScene"));
         }
-        if !array(&scene, "images")
-            .map_err(|_| invalid("invalidScene"))?
+        if !scene
+            .images
             .iter()
             .all(|image| embedded_scene_image(&image["url"]))
         {
             return Err(invalid("externalAsset"));
         }
-        "json"
-    } else {
-        validate(data).map_err(|error| match error {
+        ("json", None)
+    } else if ext.eq_ignore_ascii_case("glb") {
+        let portable = validate(data).map_err(|error| match error {
             AppError::Validation { message }
                 if message.starts_with("Embed textures")
                     || message.starts_with("Pack geometry") =>
@@ -213,7 +263,9 @@ pub(crate) fn import_bytes(
             }
             _ => invalid("invalidGlb"),
         })?;
-        "glb"
+        ("glb", portable)
+    } else {
+        return Err(invalid("fileRequirements"));
     };
     let dir = root.join("canvas/models");
     fs::create_dir_all(&dir)?;
@@ -240,6 +292,7 @@ pub(crate) fn import_bytes(
         id,
         file_path,
         original_name,
+        portable,
     })
 }
 
@@ -267,6 +320,48 @@ pub(crate) fn resolve(db: &Database, root: &Path, id: String) -> Result<ImageAss
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn accepts_only_the_supported_portable_metadata_from_the_default_scene() {
+        let mut doc = serde_json::json!({"asset":{"version":"2.0"}, "scene":1,
+            "scenes":[{},{"extras":{"astroStudioModel":{"version":1,"unit":"mm","grounded":false,"studioEnvironment":true}}}]});
+        let data = validate(&glb(doc.clone(), &[])).unwrap().unwrap();
+        assert_eq!(data.unit, "mm");
+        assert!(!data.grounded && data.studio_environment);
+        doc["scenes"][1]["extras"]["astroStudioModel"]["version"] = Value::from(2);
+        assert!(validate(&glb(doc, &[])).unwrap().is_none());
+    }
+
+    #[test]
+    fn accepts_glb_with_large_binary_buffers_without_relaxing_embedded_asset_rules() {
+        const LENGTH: usize = 64 * 1024 * 1024;
+        let mut data = glb(
+            serde_json::json!({"asset":{"version":"2.0"},"buffers":[{"byteLength":LENGTH}]}),
+            &[],
+        );
+        let total = data.len() + 8 + LENGTH;
+        data[8..12].copy_from_slice(&(total as u32).to_le_bytes());
+        data.extend((LENGTH as u32).to_le_bytes());
+        data.extend(0x004e4942u32.to_le_bytes());
+        data.resize(total, 0);
+        validate(&data).unwrap();
+    }
+
+    #[test]
+    fn rejects_oversized_models_before_read_or_publication() {
+        let tmp = crate::storage::temporary(&std::env::temp_dir(), "oversize-models").unwrap();
+        let db = Database::open(Path::new(":memory:")).unwrap();
+        for name in ["file.glb", "file.json"] {
+            let file = tmp.0.join(name);
+            fs::File::create(&file)
+                .unwrap()
+                .set_len(256 * 1024 * 1024 + 1)
+                .unwrap();
+            assert!(matches!(import(&db, &tmp.0, &file),
+                Err(AppError::Validation { message }) if message == "modelTooLarge"));
+        }
+        assert!(!tmp.0.join("canvas").exists());
+    }
+
     pub(crate) fn glb(doc: Value, bin: &[u8]) -> Vec<u8> {
         let mut json = serde_json::to_vec(&doc).unwrap();
         while !json.len().is_multiple_of(4) {

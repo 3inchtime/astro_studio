@@ -2,6 +2,11 @@ import { afterEach, expect, it } from "vitest";
 import i18n from "./i18n";
 
 afterEach(async () => { await i18n.changeLanguage("en"); });
+it("uses the singular image count for the default English generation", async () => {
+  await i18n.changeLanguage("en");
+  expect(i18n.t("generate.countValue", { count: 1 })).toBe("1 image");
+  expect(i18n.t("generate.countValue", { count: 2 })).toBe("2 images");
+});
 it("keeps the document language aligned with the selected interface language", async () => {
   await i18n.changeLanguage("de");
   expect(document.documentElement.lang).toBe("de");

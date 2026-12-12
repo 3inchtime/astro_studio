@@ -335,6 +335,13 @@ function chooseParameter(label: string, value: string) {
   fireEvent.click(option);
 }
 
+function parameterValues(name: string, hidden = false) {
+  fireEvent.click(screen.getByRole("button", { name, hidden }));
+  const options = within(screen.getByRole("listbox")).getAllByRole("option");
+  fireEvent.keyDown(document, { key: "Escape" });
+  return options.map(option => option.getAttribute("value"));
+}
+
 describe("GeneratePage", () => {
   it("keeps the current draft when cancelling an interrupted retry and hides the design mode entry", async () => {
     const view = render(<GeneratePage />, { wrapper: TestWrapper });
@@ -1845,23 +1852,18 @@ describe("GeneratePage", () => {
   it("only shows Nano Banana ratio and resolution combinations that Astro can save", async () => {
     render(<GeneratePage />, { wrapper: TestWrapper });
     await waitFor(() => expect(getImageModel).toHaveBeenCalled());
-    const options = (name: string) => {
-      fireEvent.click(screen.getByRole("button", { name }));
-      const values = within(screen.getByRole("listbox")).getAllByRole("option").map(option => option.getAttribute("value"));
-      fireEvent.keyDown(document, { key: "Escape" });
-      return values;
-    };
     await chooseModel("gemini-nano-banana-3");
-    expect(options("Resolution")).toEqual(["1K", "2K", "4K"]);
+    expect(parameterValues("Resolution")).toEqual(["1K", "2K", "4K"]);
     chooseParameter("Aspect ratio", "16:9");
     chooseParameter("Resolution", "4K");
-    expect(options("Aspect ratio")).not.toContain("8:1");
-    expect(options("Aspect ratio")).toContain("9:16");
+    const ratios = parameterValues("Aspect ratio");
+    expect(ratios).not.toContain("8:1");
+    expect(ratios).toContain("9:16");
     await chooseModel("gemini-nano-banana-2.1");
     chooseParameter("Aspect ratio", "16:9");
-    expect(options("Resolution")).not.toContain("4K");
+    expect(parameterValues("Resolution")).not.toContain("4K");
     chooseParameter("Aspect ratio", "1:1");
-    expect(options("Resolution")).toContain("4K");
+    expect(parameterValues("Resolution")).toContain("4K");
   });
 
   it("offers only the selected model's resolutions and locks fixed values after switching", async () => {
@@ -1873,18 +1875,14 @@ describe("GeneratePage", () => {
     await chooseModel("gemini-nano-banana-2.1");
     const res = screen.getByRole("button", { name: "Resolution" });
     expect(res).toHaveTextContent("1K");
-    fireEvent.click(res);
-    expect(within(screen.getByRole("listbox")).getAllByRole("option").map(option => option.getAttribute("value")))
-      .toEqual(["1K", "2K", "4K"]);
-    fireEvent.keyDown(document, { key: "Escape" });
+    expect(parameterValues("Resolution")).toEqual(["1K", "2K", "4K"]);
     await chooseModel("nano-banana");
     expect(screen.getByRole("button", { name: "Resolution" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Resolution" })).toHaveTextContent("1K");
     expect(screen.getByRole("button", { name: "Count" })).toBeDisabled();
     const ratio = screen.getByRole("button", { name: "Aspect ratio" });
     expect(ratio).toHaveTextContent("1:1");
-    fireEvent.click(ratio);
-    const ratioValues = within(screen.getByRole("listbox")).getAllByRole("option").map(option => option.getAttribute("value"));
+    const ratioValues = parameterValues("Aspect ratio");
     expect(ratioValues).not.toContain("8:1");
     expect(ratioValues).not.toContain("1:2");
   });
@@ -1892,12 +1890,7 @@ describe("GeneratePage", () => {
   it("limits GPT format and size choices when switching models and output modes", async () => {
     render(<GeneratePage />, { wrapper: TestWrapper });
     await waitFor(() => expect(getImageModel).toHaveBeenCalled());
-    const formatValues = () => {
-      fireEvent.click(screen.getByRole("button", { name: "Format", hidden: true }));
-      const values = within(screen.getByRole("listbox")).getAllByRole("option").map(option => option.getAttribute("value"));
-      fireEvent.keyDown(document, { key: "Escape" });
-      return values;
-    };
+    const formatValues = () => parameterValues("Format", true);
     await chooseModel("gpt-image-2.6-flare");
     expect(formatValues()).toEqual(expect.arrayContaining(["gif", "svg"]));
     chooseParameter("Format", "gif");
@@ -1915,8 +1908,9 @@ describe("GeneratePage", () => {
     expect(within(screen.getByRole("listbox")).getByRole("option", { name: /3840x2160.*experimental/i })).toBeEnabled();
     fireEvent.keyDown(document, { key: "Escape" });
     await chooseModel("gpt-image-2");
-    expect(formatValues()).toEqual(expect.arrayContaining(["png", "jpeg", "webp"]));
-    expect(formatValues()).not.toContain("svg");
+    const formats = formatValues();
+    expect(formats).toEqual(expect.arrayContaining(["png", "jpeg", "webp"]));
+    expect(formats).not.toContain("svg");
     chooseParameter("Format", "webp");
     expect(screen.getByLabelText("generate.advanced.compression")).toBeInTheDocument();
   });

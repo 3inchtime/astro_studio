@@ -74,8 +74,11 @@ impl FolderTable {
             self.members, self.item
         );
         let timestamp = current_timestamp();
-        for folder in folders {
-            tx.execute(&sql, params![folder, id, timestamp])?;
+        {
+            let mut stmt = tx.prepare(&sql)?;
+            for folder in folders {
+                stmt.execute(params![folder, id, timestamp])?;
+            }
         }
         tx.commit()
     }
@@ -86,8 +89,11 @@ impl FolderTable {
             "DELETE FROM {} WHERE folder_id = ?1 AND {} = ?2",
             self.members, self.item
         );
-        for folder in folders {
-            tx.execute(&sql, params![folder, id])?;
+        {
+            let mut stmt = tx.prepare(&sql)?;
+            for folder in folders {
+                stmt.execute(params![folder, id])?;
+            }
         }
         tx.commit()
     }

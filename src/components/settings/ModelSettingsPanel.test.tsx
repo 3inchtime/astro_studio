@@ -131,6 +131,15 @@ describe("ModelSettingsPanel provider profiles", () => {
     expect(screen.getByRole("button", { name: "GPT Image 2" })).not.toHaveAttribute("title");
   });
 
+  it("offers one labelled create action for an empty provider list", () => {
+    const create = vi.fn();
+    renderPanel({ providerState: { profiles: [], active_provider_id: null }, onCreateProvider: create });
+    const button = screen.getByRole("button", { name: "settings.newProvider" });
+    expect(button).toHaveTextContent("settings.newProvider");
+    fireEvent.click(button);
+    expect(create).toHaveBeenCalledOnce();
+  });
+
   it("keeps a stored key out of the input and offers an explicit clear action", async () => {
     vi.mocked(revealProviderApiKey).mockResolvedValue("test-provider-secret");
     const onClear = vi.fn();

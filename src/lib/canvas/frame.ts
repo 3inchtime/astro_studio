@@ -100,6 +100,27 @@ export function resizeFrameByAspect(
   return { ...frame, y, height, aspect };
 }
 
+export function applyFramePreset(frame: CanvasFrame, aspect: string): CanvasFrame {
+  if (aspect === "custom") return { ...frame, aspect: "free" };
+  const next = resizeFrameByAspect(frame, aspect);
+  if (next === frame) return frame;
+  const { width, height } = next;
+  if (width >= 1 && height >= 1 && width <= 8192 && height <= 8192 &&
+      Math.round(width) * Math.round(height) <= 16_777_216 && width * height <= 16_777_216) return next;
+
+  // A drag or selection may have produced an arbitrary size. Keep the whole
+  // preset inside both the long-edge and pixel budgets of native PNG export.
+  const [w, h] = aspect.split(":").map(Number);
+  const unit = Math.max(1, Math.floor(Math.min(
+    width / w, 8192 / Math.max(w, h), Math.sqrt(16_777_216 / (w * h)),
+  )));
+  return {
+    ...frame, aspect, width: unit * w, height: unit * h,
+    x: frame.x + (frame.width - unit * w) / 2,
+    y: frame.y + (frame.height - unit * h) / 2,
+  };
+}
+
 export function viewportFromWheel(
   viewport: CanvasViewport,
   point: { x: number; y: number },

@@ -366,8 +366,8 @@ describe("GalleryPage", () => {
       expect(searchGenerations).toHaveBeenLastCalledWith(undefined, 1, false, {}, undefined);
     });
     const dateTrigger = screen.getByRole("button", { name: /gallery.filterCreatedRange.*gallery.rangeAllTime/i });
-    expect(dateTrigger).toHaveTextContent(/^$/);
-    expect(dateTrigger.parentElement).toHaveTextContent("gallery.rangeAllTime");
+    expect(dateTrigger).toHaveTextContent("gallery.rangeAllTime");
+    expect(dateTrigger).toHaveAttribute("aria-haspopup", "dialog");
   });
 
   it("reset clears an active text query", async () => {

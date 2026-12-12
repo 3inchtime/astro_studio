@@ -573,6 +573,14 @@ pub fn run() {
         .manage(batch_export::ExportSessions::default())
         .manage(library_backup::BackupInspections::default())
         .manage(source_images::SelectedImageRegistry::default())
+        .manage(commands::canvas::ModelDrop::default())
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event {
+                window
+                    .state::<commands::canvas::ModelDrop>()
+                    .record(window.label(), paths);
+            }
+        })
         .manage(updater::PendingUpdate(Mutex::new(None)))
         .manage(updater::DownloadedUpdate::default())
         .invoke_handler(tauri::generate_handler![

@@ -168,20 +168,67 @@ pub(crate) fn get_canvas_generation_status(
     generation::read_canvas_generation_status(&*db.connection()?, &document_id, &request_id)
 }
 
+// Only a path from the current window's latest single-file OS drop can
+// bypass the picker. The webview never supplies the path used for I/O.
+#[derive(Default)]
+pub(crate) struct ModelDrop(std::sync::Mutex<Option<(String, PathBuf)>>);
+
+impl ModelDrop {
+    pub(crate) fn record(&self, label: &str, paths: &[PathBuf]) {
+        if let Ok(mut pending) = self.0.lock() {
+            *pending = match paths {
+                [path]
+                    if path.extension().is_some_and(|ext| {
+                        ext.eq_ignore_ascii_case("glb") || ext.eq_ignore_ascii_case("json")
+                    }) =>
+                {
+                    Some((label.to_owned(), path.clone()))
+                }
+                _ => None,
+            };
+        }
+    }
+
+    fn take(&self, label: &str, path: &Path) -> Result<PathBuf, AppError> {
+        self.0
+            .lock()
+            .ok()
+            .and_then(|mut pending| pending.take())
+            .filter(|(window, file)| window == label && file == path)
+            .map(|(_, file)| file)
+            .ok_or_else(|| AppError::Validation {
+                message: "modelTransferError".into(),
+            })
+    }
+}
+
 #[tauri::command]
 pub(crate) async fn pick_promo_model(
     app: tauri::AppHandle,
+    window: tauri::Window,
+    dropped_path: Option<PathBuf>,
 ) -> Result<Option<crate::canvas::model_assets::ImportedModel>, AppError> {
-    let Some(picked) = rfd::AsyncFileDialog::new()
+    let source = if let Some(path) = dropped_path {
+        app.state::<ModelDrop>().take(window.label(), &path)?
+    } else if let Some(file) = rfd::AsyncFileDialog::new()
         .add_filter("3D models", &["glb", "json"])
         .pick_file()
         .await
-    else {
+    {
+        file.path().to_path_buf()
+    } else {
         return Ok(None);
     };
-    let source = picked.path().to_path_buf();
     tokio::task::spawn_blocking(move || {
         let _operation = crate::storage::write_operation::<AppError>()?;
+        if !app
+            .asset_protocol_scope()
+            .is_allowed(source.canonicalize()?)
+        {
+            return Err(AppError::Validation {
+                message: "modelTransferError".into(),
+            });
+        }
         crate::canvas::model_assets::import(
             app.state::<Database>().inner(),
             &asset_root(&app)?,
@@ -307,4 +354,30 @@ pub(crate) fn save_promo_image(
     let _operation = crate::storage::write_operation::<AppError>()?;
     documents::read_canvas_document(&*db.connection()?, &document_id)?;
     crate::canvas_assets::save_poster_png(&db, &asset_root(&app)?, &png_base64)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_last_single_native_model_drop_can_be_claimed_once_by_its_window() {
+        let drop = ModelDrop::default();
+        let file = PathBuf::from("A.GLB");
+        let other = PathBuf::from("Scene.json");
+        let record = || drop.record("main", std::slice::from_ref(&file));
+        assert!(drop.take("main", &file).is_err());
+        record();
+        assert!(drop.take("other", &file).is_err());
+        record();
+        assert!(drop.take("main", &other).is_err());
+        record();
+        drop.record("main", &[file.clone(), other.clone()]);
+        assert!(drop.take("main", &file).is_err());
+        drop.record("main", &[PathBuf::from("private.txt")]);
+        assert!(drop.take("main", Path::new("private.txt")).is_err());
+        drop.record("main", std::slice::from_ref(&other));
+        assert_eq!(drop.take("main", &other).unwrap(), other);
+        assert!(drop.take("main", &other).is_err());
+    }
 }

@@ -104,6 +104,7 @@
 }
 .model-stage-column > .model-empty-guide { margin: 0; }
 .modeling-start { background: radial-gradient(var(--color-border) .8px, transparent 1px) center / 16px 16px var(--color-subtle); }
+.modeling-start[data-dragging] { outline: 3px dashed var(--color-primary); outline-offset: -12px; background-color: var(--color-subtle); }
 .modeling-start-art {
   width: 144px; aspect-ratio: 1; display: grid; place-items: center; border: 1px solid var(--color-border);
   border-radius: 50%; background: var(--color-surface); color: var(--color-foreground);

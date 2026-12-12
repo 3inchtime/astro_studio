@@ -285,8 +285,11 @@
     "deleteConversationError": "Impossible de supprimer la conversation.",
     "conversationCount": "Conversations",
     "imageCount": "Images",
+    "conversationCountValue_one": "{{count}} conversation",
     "conversationCountValue": "{{count}} conversations",
+    "imageCountValue_one": "{{count}} image",
     "imageCountValue": "{{count}} images",
+    "conversationImageCount_one": "{{count}} image",
     "conversationImageCount": "{{count}} images"
   },
   "projectDialog": {
@@ -354,6 +357,7 @@
     "editingSources_other": "Modification de {{count}} images sources",
     "removeSource": "Retirer l'image source",
     "editPlaceholder": "Décrivez comment vous voulez modifier ces images sources...",
+    "countValue_one": "{{count}} image",
     "countValue": "{{count}} images",
     "quality": {
       "auto": "Auto",
@@ -733,7 +737,7 @@
   "canvas.importError": "Échec de l’importation",
   "canvas.generationInterrupted": "La génération a été interrompue",
   "canvas.strokeSize": "Épaisseur du trait",
-  "canvas.customAspect": "Personnalisé",
+  "canvas.customAspect": "Libre",
   "models.gptImage26Flare": "GPT Image 2.6 Flare",
   "models.gptImage26Sunburst": "GPT Image 2.6 Sunburst",
   "generate.format.svg": "SVG",

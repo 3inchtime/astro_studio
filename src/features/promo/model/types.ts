@@ -8,7 +8,7 @@ export type Vec2 = readonly [number, number];
 export type Vec3 = [number, number, number];
 export type Axis = "x" | "y" | "z";
 export type Direction = "front" | "right" | "left" | "rear" | "top" | "plan";
-import {surfaceTriangles,type Surface} from "./freeform";
+import { surfaceTriangles, type Surface } from "./surfaceValidation";
 import {validateCourtyard,type Courtyard} from "./courtyard";
 export const modelingTools = ["box","cylinder","extrude","lathe","tube","loft","surface"] as const;
 export type Shape = typeof modelingTools[number] | "hull" | "pyramid" | "courtyard" | "sailVault";

@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import "./conversationList.css";
 import {
   archiveConversation,
   deleteConversation,
@@ -218,7 +219,7 @@ export default function ConversationList({
               onClick={() => navigate(ROUTES.projects)}
               aria-label={t("projects.backToList")}
               title={t("projects.backToList")}
-              className="focus-ring grid shrink-0 place-items-center rounded-sm after:absolute after:inset-0"
+              className="focus-ring -ml-1 grid size-8 shrink-0 place-items-center rounded-sm after:absolute after:inset-0"
             >
               <ArrowLeft size={15} aria-hidden="true" />
             </button>
@@ -236,7 +237,7 @@ export default function ConversationList({
         <div className="conversation-search-field">
           <Search size={14} aria-hidden />
           <input type="search" aria-label={t(activeProjectId ? "library.searchProjectChats" : "sidebar.search")} value={query} onChange={e => setQuery(e.target.value)}
-            placeholder={t(activeProjectId ? "library.searchProjectChats" : "sidebar.search")} className="focus-ring min-w-0 flex-1 bg-transparent text-xs" />
+            placeholder={t(activeProjectId ? "library.searchProjectChats" : "sidebar.search")} className="min-w-0 flex-1 bg-transparent text-xs" />
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-2.5 pb-4">

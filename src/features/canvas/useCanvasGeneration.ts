@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { generationErrorMessage } from "../../lib/generationMessages";
 import { image26ValidationError } from "../../lib/image26Options";
 import { normalizeAdvancedOptions } from "../../lib/generationRequests";
-import { DEFAULT_IMAGE_MODEL, getImageModelCatalogEntry } from "../../lib/modelCatalog";
+import { canSaveImageGeometry, DEFAULT_IMAGE_MODEL, getImageModelCatalogEntry } from "../../lib/modelCatalog";
 import { useTranslation } from "react-i18next";
 import { cancelGenerationJob, editImage, getImageModel, getCanvasGenerationStatus, hasTauriRuntime, onGenerationPartial, saveCanvasExport } from "../../lib/api";
 import { completeCanvasGeneration, failCanvasGeneration } from "../../lib/canvas/generation";
@@ -359,6 +359,10 @@ export function useCanvasGeneration(session: ReturnType<typeof useCanvasDocument
         }
       : defaults;
     const snapshot = cloneCanvasDocumentContent(historyPresentRef.current);
+    if (!target && !retry && catalog.parameterCapabilities.aspectRatios?.includes(snapshot.frame.aspect) &&
+        canSaveImageGeometry(catalog, snapshot.frame.aspect, parameters.resolution)) {
+      parameters.aspectRatio = snapshot.frame.aspect;
+    }
     const requestId = crypto.randomUUID();
     const projectId = retry?.project_id ??
       documents.find((d) => d.id === documentId)?.project_id ?? activeProjectId;

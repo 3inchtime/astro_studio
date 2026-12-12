@@ -4,6 +4,8 @@ import { getViewportForBounds } from "@xyflow/react";
 import { cleanup, fireEvent, render as renderUI, screen } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import NodeCanvas from "./NodeCanvas";
+import { makeNode, type WorkflowGraph } from "./graph";
+import { publishFrameBranch } from "./graphComposition";
 
 function render(ui: ReactElement) { return renderUI(<MemoryRouter>{ui}</MemoryRouter>); }
 vi.mock("../../lib/useConfiguredImageModels", () => ({
@@ -67,6 +69,25 @@ it("cancels interrupted and outside drops while preserving taps and keyboard act
   fireEvent.pointerUp(button, { ...down, clientX: down.clientX + 2 });
   fireEvent.click(button, { detail: 1 });
   expect(onChange).toHaveBeenCalledTimes(2);
+});
+
+it("brings the new framing branch into view once and preserves zoom when replacing its image", () => {
+  const source = makeNode("model", 100, 40);
+  const unrelated = makeNode("text", -2000, 0);
+  const graph: WorkflowGraph = { version: 1, nodes: [unrelated, source], edges: [] };
+  const view = (graph: WorkflowGraph) => <MemoryRouter>
+    <NodeCanvas graph={graph} busyIds={new Set()} onPick={vi.fn()} onRun={vi.fn()} onChange={vi.fn()} />
+  </MemoryRouter>;
+  const ui = renderUI(view(graph));
+  fitView.mockClear();
+  const published = publishFrameBranch(graph, source, "first.png");
+  ui.rerender(view(published));
+  expect(fitView).toHaveBeenCalledTimes(1);
+  expect(fitView.mock.lastCall![0].nodes.map((node: { id: string }) => node.id)).toEqual(
+    published.nodes.filter(node => node !== unrelated).map(node => node.id),
+  );
+  ui.rerender(view(publishFrameBranch(published, source, "update.png")));
+  expect(fitView).toHaveBeenCalledTimes(1);
 });
 
 it("fits widely separated nodes below 20% using an accessible icon button", () => {

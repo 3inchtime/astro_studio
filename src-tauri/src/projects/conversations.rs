@@ -219,50 +219,27 @@ pub(crate) fn get_conversations(
 ) -> Result<Vec<Conversation>, AppError> {
     backfill_conversations(conn)?;
 
-    // Now query conversations
-    let mut where_clauses = vec!["c.deleted_at IS NULL".to_string()];
-    let mut query_params: Vec<Box<dyn rusqlite::types::ToSql>> = Vec::new();
-    let include_archived = include_archived.unwrap_or(false);
-
-    if !include_archived {
-        where_clauses.push("c.archived_at IS NULL".to_string());
-        where_clauses.push("(p.archived_at IS NULL OR p.id IS NULL)".to_string());
+    let mut clauses = vec!["c.deleted_at IS NULL", "p.deleted_at IS NULL"];
+    let mut params = Vec::new();
+    if !include_archived.unwrap_or(false) {
+        clauses.extend(["c.archived_at IS NULL", "p.archived_at IS NULL"]);
     }
-    where_clauses.push("(p.deleted_at IS NULL OR p.id IS NULL)".to_string());
-
-    if let Some(project_id) = project_id
+    if let Some(id) = project_id
         .as_deref()
         .map(str::trim)
-        .filter(|value| !value.is_empty())
+        .filter(|id| !id.is_empty())
     {
-        query_params.push(Box::new(project_id.to_string()));
-        where_clauses.push(format!(
-            "COALESCE(c.project_id, 'default') = ?{}",
-            query_params.len()
-        ));
+        clauses.push("COALESCE(c.project_id, 'default') = ?");
+        params.push(id.to_owned());
     }
-
-    if let Some(q) = query
-        .as_deref()
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-    {
-        query_params.push(Box::new(format!("%{}%", q)));
-        where_clauses.push(format!("c.title LIKE ?{}", query_params.len()));
+    if let Some(query) = query.as_deref().map(str::trim).filter(|q| !q.is_empty()) {
+        clauses.push("c.title LIKE ?");
+        params.push(format!("%{query}%"));
     }
-
-    let sql = conversations_list_sql(&where_clauses.join(" AND "));
-
-    let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
-    let params_refs: Vec<&dyn rusqlite::types::ToSql> =
-        query_params.iter().map(|p| p.as_ref()).collect();
-    let conversations = stmt
-        .query_map(params_refs.as_slice(), row_to_conversation)
-        .map_err(|e| e.to_string())?
-        .filter_map(|r| r.ok())
-        .collect();
-
-    Ok(conversations)
+    let sql = conversations_list_sql(&clauses.join(" AND "));
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map(rusqlite::params_from_iter(params), row_to_conversation)?;
+    Ok(rows.collect::<rusqlite::Result<_>>()?)
 }
 
 pub(crate) fn rename_conversation(

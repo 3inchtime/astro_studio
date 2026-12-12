@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { ArrowLeft, Box, CopyPlus, Plus, Redo2, RotateCw, Undo2, X } from "lucide-react";
@@ -8,7 +8,6 @@ import { useCanvasDocumentSession } from "../features/canvas/useCanvasDocumentSe
 import { createCanvasDocument, getCanvasDocument, saveCanvasDocument } from "../features/canvas/commands";
 import { readFrameDocument, readFrameTarget, bindFrameDocument, publishNodeFrame, type FrameTarget } from "../features/nodes/frameBridge";
 import { persistNodeImage } from "../features/nodes/browserImages";
-import ModelDocumentEditor from "../features/promo/model/ModelDocumentEditor";
 import { modelStrings } from "../features/promo/model/strings";
 import { attachModel } from "../features/promo/model/viewerDocument";
 import ModelDropZone from "../features/promo/model/ModelDropZone";
@@ -16,6 +15,8 @@ import { importDroppedModel, pickGlb } from "../features/promo/model/modelAssets
 import { generationErrorMessage } from "../lib/generationMessages";
 import "../features/promo/PromoWorkspace.css";
 import "./ModelingPage.css";
+
+const ModelDocumentEditor = lazy(() => import("../features/promo/model/ModelDocumentEditor"));
 
 export default function ModelingPage() {
   const { search } = useLocation();
@@ -94,7 +95,7 @@ export function ModelLibrary({ target, requested, projectId, onClose, dialog = f
     setChosen(id);
     session.handleSelectDocument(id);
   }
-  async function uploadNew(dropped?: File) {
+  async function uploadNew(dropped?: File | string) {
     const file = dropped ? await importDroppedModel(dropped) : await pickGlb();
     if (!file || !mounted.current || selection.current !== renderedSelection) return;
     const model = attachModel(undefined, file);
@@ -155,9 +156,11 @@ export function ModelLibrary({ target, requested, projectId, onClose, dialog = f
         {session.hasLoadError && <IconButton icon={RotateCw} label={t("canvas.retryLoad")} onClick={session.handleRetryLoad} />}
       </div> : editing ? (
         <div className="promo-production">
-          <ModelDocumentEditor key={JSON.stringify([loadedDocumentId, variant.id])} documentId={loadedDocumentId}
-            session={session} variant={variant} initialCameraId={loadedDocumentId === starting.id ? starting.cameraId : undefined}
-            onCapturedSource={publish} />
+          <Suspense fallback={<p role="status">{t("canvas.loading")}</p>}>
+            <ModelDocumentEditor key={JSON.stringify([loadedDocumentId, variant.id])} documentId={loadedDocumentId}
+              session={session} variant={variant} initialCameraId={loadedDocumentId === starting.id ? starting.cameraId : undefined}
+              onCapturedSource={publish} />
+          </Suspense>
         </div>
       ) : waiting ? <p role="status">{t("canvas.loading")}</p> : (
         <ModelDropZone words={words} busy={busy} onPick={() => void run(uploadNew)}

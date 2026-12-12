@@ -1,5 +1,6 @@
-/** Browser import follows the same self-contained GLB envelope as the native asset registry. */
-export const MAX_GLB_BYTES = 64 * 1024 * 1024;
+import limits from "../../../../shared/model-import-limits.json";
+
+export const MAX_MODEL_BYTES = limits.file_mib * 1024 * 1024;
 function invalid(): never {
   throw new Error("invalidGlb");
 }
@@ -84,7 +85,8 @@ interface GlbMetadata {
   images?: { uri?: string; bufferView: number; mimeType: string }[];
 }
 export function checkEmbeddedGlb(bytes: ArrayBuffer) {
-  if (bytes.byteLength < 20 || bytes.byteLength > MAX_GLB_BYTES) invalid();
+  if (bytes.byteLength > MAX_MODEL_BYTES) throw new Error("modelTooLarge");
+  if (bytes.byteLength < 20) invalid();
   const header = new DataView(bytes);
   if (
     header.getUint32(0, true) !== 0x46546c67 ||
@@ -94,7 +96,7 @@ export function checkEmbeddedGlb(bytes: ArrayBuffer) {
   )
     invalid();
   const size = header.getUint32(12, true);
-  if (size % 4 || size > bytes.byteLength - 20 || size > 8 * 1024 * 1024)
+  if (size % 4 || size > bytes.byteLength - 20 || size > limits.glb_metadata_mib * 1024 * 1024)
     invalid();
   let json: GlbMetadata;
   try {
@@ -113,7 +115,7 @@ export function checkEmbeddedGlb(bytes: ArrayBuffer) {
     !Array.isArray(views) ||
     !Array.isArray(images) ||
     buffers.length > 1 ||
-    images.length > 64
+    images.length > limits.texture_count
   )
     invalid();
   if (
@@ -167,9 +169,9 @@ export function checkEmbeddedGlb(bytes: ArrayBuffer) {
     if (
       w <= 0 ||
       h <= 0 ||
-      w > 8192 ||
-      h > 8192 ||
-      (pixels += w * h) > 64 * 1024 * 1024
+      w > limits.texture_side ||
+      h > limits.texture_side ||
+      (pixels += w * h) > limits.texture_pixels
     )
       throw new Error("imageBudget");
   }

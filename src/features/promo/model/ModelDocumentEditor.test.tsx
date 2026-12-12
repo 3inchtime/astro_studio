@@ -7,6 +7,7 @@ import ModelDocumentEditor from "./ModelDocumentEditor";
 import { Box3, Vector3 } from "three";
 import { createCameraRecipe } from "./cameraRecipe";
 import { createSubject } from "./types";
+import { IMAGE_MODEL_CATALOG } from "../../../lib/modelCatalog";
 
 const renderer = vi.hoisted(() => ({ fitModel: vi.fn(), setView: vi.fn(), matchesCamera: vi.fn() }));
 vi.mock("./SceneView", () => ({
@@ -28,6 +29,14 @@ vi.mock("./SceneView", () => ({
     return <><button onClick={props.onMove}>Finish camera gesture</button><output data-testid="viewport">{JSON.stringify(props)}</output></>;
   },
 }));
+
+it("shows one upload action until a model is present", async () => {
+  await i18n.changeLanguage("en");
+  const session = { content: { layers: [], frame: { width: 1024, height: 1024 } } } as ComponentProps<typeof ModelDocumentEditor>["session"];
+  render(<ModelDocumentEditor documentId="doc" variant={{ id: "v", slotId: "slot", label: "Scene" }} session={session} />);
+  expect(screen.getAllByRole("button", { name: "Upload model" })).toHaveLength(1);
+  expect(screen.getByText(/256 MiB/)).toBeVisible();
+});
 
 it("operates the shared viewport and keeps the chosen output size when the frame is hidden", async () => {
   await i18n.changeLanguage("en");
@@ -57,6 +66,27 @@ it("operates the shared viewport and keeps the chosen output size when the frame
   press("Show capture frame");
   expect(props()).toMatchObject({ navigationMode: "orbit", showGrid: true, showAxes: true, wireframe: true,
     showFrame: false, width: 1080, height: 1920 });
+});
+
+it("frames every image preset at exact integer dimensions and retains the document size", async () => {
+  await i18n.changeLanguage("en");
+  const session = { content: { layers: [], frame: { width: 811, height: 613 }, promo: { model: createSubject() } } } as ComponentProps<typeof ModelDocumentEditor>["session"];
+  render(<ModelDocumentEditor documentId="doc" variant={{ id: "v", slotId: "slot", label: "Scene" }} session={session} />);
+  const select = screen.getByRole<HTMLSelectElement>("combobox");
+  const options = Array.from(select.options);
+  const ratios = new Set(IMAGE_MODEL_CATALOG.flatMap(model => model.parameterCapabilities.aspectRatios ?? []));
+  expect(options.map(option => option.text)).toEqual(expect.arrayContaining([...ratios]));
+  for (const ratio of ratios) {
+    const [horizontal, vertical] = ratio.split(":").map(Number);
+    const value = options.find(option => option.text === ratio)!.value;
+    fireEvent.change(select, { target: { value } });
+    const { width, height } = JSON.parse(screen.getByTestId("viewport").textContent!);
+    expect([width, height].every(n => Number.isInteger(n) && n > 0 && n <= 8192)).toBe(true);
+    expect(width * height).toBeLessThanOrEqual(16_777_216);
+    expect(width * vertical).toBe(height * horizontal);
+  }
+  fireEvent.change(select, { target: { value: "811×613" } });
+  expect(JSON.parse(screen.getByTestId("viewport").textContent!)).toMatchObject({ width: 811, height: 613 });
 });
 
 it("distinguishes the saved frame from camera edits and recalls the original camera", async () => {

@@ -496,8 +496,8 @@ export default function AppLayout() {
           update={pendingUpdate}
           onClose={() => setUpdateDialogOpen(false)}
         />
-        <ControlTooltip key={location.pathname + location.search} />
-        <KeyboardActionHint key={location.pathname} />
+        <ControlTooltip key={`tooltip-${location.pathname}${location.search}`} />
+        <KeyboardActionHint key={`shortcut-${location.pathname}`} />
       </div>
     </LayoutContext.Provider>
   );

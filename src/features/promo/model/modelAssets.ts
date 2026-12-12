@@ -1,9 +1,4 @@
 import { invoke } from "@tauri-apps/api/core";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { DRACOLoader } from "three/examples/jsm/loaders/DRACOLoader.js";
-import dracoWrapper from "three/examples/jsm/libs/draco/gltf/draco_wasm_wrapper.js?url";
-import dracoWasm from "three/examples/jsm/libs/draco/gltf/draco_decoder.wasm?url";
-import { LoadingManager } from "three";
 import { generationErrorMessage } from "../../../lib/generationMessages";
 import { hasTauriRuntime, toAssetUrl } from "../../../lib/desktop";
 import { importCanvasAsset } from "../../canvas/commands";
@@ -14,11 +9,8 @@ import {
   type Direction,
   type ModelDraft,
 } from "./types";
-import { checkEmbeddedGlb, MAX_GLB_BYTES, type PortableModel } from "./glb";
-import { parseThreeObject, readThreeObject } from "./threeObject";
-
-// Decoder assets are bundled with the app. Model resources use the restricted manager below.
-const dracoLoader = new DRACOLoader().setDecoderPath({ js: dracoWrapper, wasm: dracoWasm });
+import { checkEmbeddedGlb, MAX_MODEL_BYTES, type PortableModel } from "./glb";
+import { readThreeObject } from "./threeObject";
 
 function inspectModel(name: string, bytes: ArrayBuffer) {
   if (/\.json$/i.test(name)) { readThreeObject(bytes); return undefined; }
@@ -31,6 +23,7 @@ type FileRecord = {
   file_path: string;
   original_name?: string;
   name?: string;
+  portable?: PortableModel;
 };
 async function storeBrowserModel<T>(
   mode: IDBTransactionMode,
@@ -65,30 +58,25 @@ export function draftFromGlb({ portable, ...source }: PickedGlb): ModelDraft {
     grounded: portable?.grounded ?? true,
   };
 }
+function nativeImportError(cause: unknown): never {
+  const reason = generationErrorMessage(cause);
+  const known = ["invalidScene", "invalidGlb", "externalAsset", "modelTooLarge", "fileRequirements"];
+  throw new Error(reason && known.includes(reason) ? reason : "modelTransferError");
+}
+
+function nativeModel(item: FileRecord, name?: string): PickedGlb {
+  return {
+    modelAssetId: item.id,
+    path: item.file_path,
+    name: name ?? item.original_name ?? item.name ?? item.file_path.split(/[\\/]/).pop() ?? "GLB",
+    portable: item.portable,
+  };
+}
+
 export async function pickGlb(): Promise<PickedGlb | null> {
   if (hasTauriRuntime()) {
-    const item = await invoke<FileRecord | null>("pick_promo_model").catch((cause: unknown) => {
-      const reason = generationErrorMessage(cause);
-      if (reason && ["invalidScene", "invalidGlb", "externalAsset", "modelTooLarge"].includes(reason))
-        throw new Error(reason);
-      throw new Error("modelTransferError");
-    });
-    if (!item) return null;
-    const source = {
-      modelAssetId: item.id,
-      path: item.file_path,
-      name:
-        item.original_name ??
-        item.name ??
-        item.file_path.split(/[\\/]/).pop() ??
-        "GLB",
-    };
-    const response = await fetch(toAssetUrl(item.file_path));
-    if (!response.ok) throw new Error("missingModel");
-    return {
-      ...source,
-      portable: inspectModel(source.name, await response.arrayBuffer()),
-    };
+    const item = await invoke<FileRecord | null>("pick_promo_model").catch(nativeImportError);
+    return item && nativeModel(item);
   }
   const file = await new Promise<File | null>((resolve) => {
     const input = document.createElement("input");
@@ -100,16 +88,21 @@ export async function pickGlb(): Promise<PickedGlb | null> {
   });
   return file ? importDroppedModel(file) : null;
 }
-export async function importDroppedModel(file: File): Promise<PickedGlb> {
+export async function importDroppedModel(file: File | string): Promise<PickedGlb> {
+  if (typeof file === "string") {
+    const item = await invoke<FileRecord>("pick_promo_model", { droppedPath: file }).catch(nativeImportError);
+    return nativeModel(item);
+  }
   if (!/\.(glb|json)$/i.test(file.name)) throw new Error("fileRequirements");
-  if (file.size > MAX_GLB_BYTES) throw new Error("modelTooLarge");
+  if (file.size > MAX_MODEL_BYTES) throw new Error("modelTooLarge");
   const bytes = await file.arrayBuffer();
-  const portable = inspectModel(file.name, bytes);
   if (hasTauriRuntime()) {
     const format = file.name.toLowerCase().endsWith(".json") ? "json" : "glb";
-    const item = await invoke<FileRecord>("import_dropped_model", bytes, { headers: { "x-model-format": format } });
-    return { modelAssetId: item.id, path: item.file_path, name: file.name, portable };
+    const item = await invoke<FileRecord>("import_dropped_model", bytes, { headers: { "x-model-format": format } })
+      .catch(nativeImportError);
+    return nativeModel(item, file.name);
   }
+  const portable = inspectModel(file.name, bytes);
   const modelAssetId = crypto.randomUUID();
   await storeBrowserModel("readwrite", (s) => s.put(bytes, modelAssetId));
   return { modelAssetId, path: "", name: file.name, portable };
@@ -129,21 +122,15 @@ export async function loadGlb(source: ModelSource) {
     );
     if (!data) throw new Error("missingModel");
   }
-  return /\.json$/i.test(source.name) ? parseThreeObject(data) : parseModelGlb(data);
+  const loaders = await import("./modelLoaders");
+  return /\.json$/i.test(source.name) ? loaders.parseThreeObject(data) : loaders.parseModelGlb(data);
 }
+
 export async function parseModelGlb(data: ArrayBuffer, restoreAppUnits = true) {
-  const portable = checkEmbeddedGlb(data);
-  const manager = new LoadingManager();
-  manager.setURLModifier((url) => {
-    if (!/^(data:|blob:)/.test(url)) throw new Error("externalAsset");
-    return url;
-  });
-  const gltf = await new GLTFLoader(manager).setDRACOLoader(dracoLoader).parseAsync(data, "");
-  if (!portable) delete gltf.scene.userData.astroStudioModel;
-  if (portable?.unit === "mm" && restoreAppUnits)
-    gltf.scene.scale.multiplyScalar(1000);
-  return gltf.scene;
+  const loaders = await import("./modelLoaders");
+  return loaders.parseModelGlb(data, restoreAppUnits);
 }
+
 export function loadImageSource(path: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();

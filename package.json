@@ -12,6 +12,7 @@
     "tauri:build:local": "tauri build",
     "tauri:build:release:windows-updater": "tauri build --bundles nsis --config \"{\\\"bundle\\\":{\\\"createUpdaterArtifacts\\\":true}}\"",
     "test": "vitest run",
+    "test:ui": "node scripts/ui-smoke.mjs",
     "quality:entrypoint": "bash scripts/rearchitecture-quality.sh"
   },
   "dependencies": {
@@ -52,6 +53,7 @@
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^4.6.0",
     "jsdom": "^27.0.1",
+    "playwright-core": "1.65.2",
     "typescript": "~5.8.3",
     "vite": "^7.0.4",
     "vitest": "^3.2.4"

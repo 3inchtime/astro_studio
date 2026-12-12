@@ -125,7 +125,7 @@ export function ModelSettingsPanel({
             <button key={entry.id} type="button" className="settings-model-choice focus-ring"
               aria-pressed={selected} aria-description={configuredLabel} title={configuredLabel}
               onClick={() => onSelectImageModel(entry.id)}>
-              <span className="inline-flex min-w-0 items-center gap-1.5">
+              <span className="inline-flex min-w-0 flex-1 items-center justify-between gap-1.5">
                 <span>{entry.label}</span>
                 {configuredLabel && <KeyRound size={14} aria-hidden="true" />}
               </span>
@@ -136,78 +136,27 @@ export function ModelSettingsPanel({
       </div>
     </div>
   );
-  if (providerReadState === "error") {
+  if (providerReadState === "error" || !selectedProvider) {
     return (
       <section className="space-y-4">
         {modelPicker}
-        <div role="alert" className="flex items-center justify-between gap-2 text-sm text-error">
-          <span>{t("credentials.providerLoadFailed")}</span>
-          <IconButton icon={RotateCcw} label={t("studio.settings.retry")} onClick={onRetryProviderLoad} />
-        </div>
+        {providerReadState === "error" ? (
+          <div role="alert" className="flex items-center justify-between gap-2 text-sm text-error">
+            <span>{t("credentials.providerLoadFailed")}</span>
+            <IconButton icon={RotateCcw} label={t("studio.settings.retry")} onClick={onRetryProviderLoad} />
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-3 border-b border-border-subtle pb-4" aria-busy={providerReadState === "loading"}>
+            <div>
+              <h4 className="text-sm font-semibold text-foreground">{t("settings.providers")}</h4>
+              <p className="mt-1 text-xs leading-relaxed text-muted">{t("settings.providersDesc")}</p>
+            </div>
+            <IconButton showLabel icon={Plus} label={t("settings.newProvider")}
+              disabled={providerReadState === "loading"} onClick={onCreateProvider} className="studio-control" />
+          </div>
+        )}
         <LlmConfigSection />
       </section>
-    );
-  }
-  if (!selectedProvider) {
-    return (
-      <motion.div
-        key="model"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={{ duration: 0.18 }}
-      >
-        <motion.section
-          custom={0}
-          variants={sectionVariants}
-          initial="hidden"
-          animate="visible"
-          className="space-y-4"
-        >
-          <motion.div
-            custom={0}
-            variants={cardVariants}
-            initial="hidden"
-            animate="visible"
-            className="border-b border-border-subtle pb-6"
-          >
-            {modelPicker}
-            <div>
-              <div className="settings-provider-layout">
-                <div className="settings-provider-index space-y-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <h4 className="text-sm font-semibold text-foreground">{t("settings.providers")}</h4>
-                      <p className="mt-1 text-xs leading-relaxed text-muted">{t("settings.providersDesc")}</p>
-                    </div>
-                    <IconButton
-                      icon={Plus}
-                      label={t("settings.newProvider")}
-                      onClick={onCreateProvider}
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border-subtle bg-surface text-muted transition-colors hover:border-border hover:text-foreground"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex min-h-[220px] flex-col items-center justify-center rounded-[12px] border border-dashed border-border-subtle bg-surface text-center">
-                  <p className="text-xs text-muted">{t("settings.providersDesc")}</p>
-                  <motion.button
-                    aria-label={t("settings.newProvider")}
-                    title={t("settings.newProvider")}
-                    type="button"
-                    onClick={onCreateProvider}
-                    className="mt-3 flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-primary/20 bg-surface px-4 text-sm disabled:cursor-not-allowed disabled:opacity-50 font-medium text-foreground transition-colors hover:border-primary/35 hover:bg-subtle"
-                  >
-                    <Plus size={17} aria-hidden="true" />
-                  </motion.button>
-                </div>
-              </div>
-            </div>
-          </motion.div>
-
-          <LlmConfigSection />
-        </motion.section>
-      </motion.div>
     );
   }
   const hasSavedKey = selectedProvider.api_key_configured && selectedProvider.credential_update?.action !== "clear";
@@ -288,7 +237,7 @@ export function ModelSettingsPanel({
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <p className="truncate text-xs font-semibold text-foreground">{provider.name}</p>
+                            <p title={provider.name} className="truncate text-xs font-semibold text-foreground">{provider.name}</p>
                             <p className="mt-1 truncate font-mono text-xs text-muted">
                               {provider.api_key_configured ? t("credentials.configured") : t("settings.noApiKey")}
                             </p>

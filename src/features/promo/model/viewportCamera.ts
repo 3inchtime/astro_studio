@@ -24,7 +24,10 @@ export function switchProjection(camera: ShotCamera, target: Vector3, fov: numbe
 }
 
 export function centeredFrame(width: number, height: number, shotWidth: number, shotHeight: number) {
-  const scale = 0.88 * Math.min(width / shotWidth, height / shotHeight);
+  // Reserve both sides for orbit controls and the orientation cube. The
+  // projection uses this same inset, so the saved camera stays unchanged.
+  const inset = Math.min(width * 0.22, Math.max(112, width * 0.06));
+  const scale = Math.min((width - 2 * inset) / shotWidth, height * 0.88 / shotHeight);
   return { width: shotWidth * scale, height: shotHeight * scale };
 }
 

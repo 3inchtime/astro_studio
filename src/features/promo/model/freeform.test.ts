@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
-import { surfaceGeometry, surfaceTriangles, type Surface } from "./freeform";
+import { surfaceGeometry } from "./freeform";
+import { surfaceTriangles, type Surface } from "./surfaceValidation";
 
 it("scales an indexed triangle in local coordinates and preserves its winding", () => {
   const surface: Surface = {

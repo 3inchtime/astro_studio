@@ -3,7 +3,7 @@ import { Ratio } from "lucide-react";
 import "./proof-stage.css";
 import CanvasTextRotationHandle from "./CanvasTextRotationHandle";
 import { drawCanvasText, fitCanvasText, layoutCanvasText, normalizeTextStyle } from "../../lib/canvas/text";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import CanvasActionMenu, { type CanvasActionProps } from "./CanvasActionMenu";
 import CanvasResizeOverlay from "./CanvasResizeOverlay";
 import {
@@ -228,25 +228,24 @@ export default function CanvasStage({
     rerenderTick((value) => value + 1);
   }, []);
 
-  useEffect(() => {
-    if (!containerRef.current) {
-      return;
-    }
-
-    const resizeObserver = new ResizeObserver((entries) => {
-      const entry = entries[0];
-      if (!entry) {
-        return;
-      }
-      const nextSize = {
-        width: Math.max(1, Math.round(entry.contentRect.width)),
-        height: Math.max(1, Math.round(entry.contentRect.height)),
-      };
-      setStageSize(nextSize);
-      onStageSizeChangeRef.current(nextSize);
+  useLayoutEffect(() => {
+    const element = containerRef.current;
+    if (!element) return;
+    let width = 0, height = 0;
+    const measure = (rect: DOMRectReadOnly) => {
+      const w = Math.round(rect.width), h = Math.round(rect.height);
+      if (!w || !h || (width === w && height === h)) return;
+      width = w;
+      height = h;
+      const size = { width, height };
+      setStageSize(size);
+      onStageSizeChangeRef.current(size);
+    };
+    measure(element.getBoundingClientRect());
+    const resizeObserver = new ResizeObserver(([entry]) => {
+      if (entry) measure(entry.contentRect);
     });
-
-    resizeObserver.observe(containerRef.current);
+    resizeObserver.observe(element);
     return () => resizeObserver.disconnect();
   }, []);
 

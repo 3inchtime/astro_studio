@@ -87,6 +87,19 @@ describe("GenerationDetailPanel", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it("keeps the requested size separate from each image's decoded dimensions", () => {
+    const result = buildResult();
+    result.images[0].width = result.images[0].height = 1254;
+    render(<GenerationDetailPanel result={result} title="Detail" onClose={vi.fn()} onDelete={vi.fn()} />);
+
+    expect(screen.getByText("1024x1024")).toBeInTheDocument();
+    expect(screen.getByText("1254 × 1254 px")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "lightbox.preview 2" }));
+    expect(screen.getByText("1024x1024")).toBeInTheDocument();
+    expect(screen.getByText("1536 × 1024 px")).toBeInTheDocument();
+    expect(screen.queryByText("1254 × 1254 px")).not.toBeInTheDocument();
+  });
+
   it("opens the preview for the currently selected detail image", () => {
     const onPreview = vi.fn();
 

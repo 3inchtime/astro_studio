@@ -14,14 +14,15 @@ import {
 import { useTranslation } from "react-i18next";
 import {
   deletePromptFavorite,
+  getFolders,
   getPromptFavorites,
+  getPromptFolders,
 } from "../lib/api";
 import { buildEditSource, savePendingEditSources } from "../lib/editSources";
 import { getPromptFolderDisplayName } from "../lib/promptFolders";
 import { formatLocalDateTime } from "../lib/utils";
 import { useUIStore, type PreviewSource } from "../lib/store";
 import { useFolders } from "../hooks/useFolders";
-import { usePromptFolders } from "../hooks/usePromptFolders";
 import { useLayoutContext } from "../components/layout/AppLayout";
 import type { Folder as FavoriteFolder, GenerationResult, MessageImage, PromptFavorite } from "../types";
 import FavoriteFolderLinks from "../components/favorites/FavoriteFolderLinks";
@@ -50,9 +51,8 @@ export default function FavoritesPage() {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { setActiveConversationId } = useLayoutContext();
-  const { folders, reload: reloadFolders } = useFolders();
-  const { folders: promptFolders, reload: reloadPromptFolders } =
-    usePromptFolders();
+  const imageFolders = useFolders(getFolders);
+  const promptFolders = useFolders(getPromptFolders);
   const [activeKind, setActiveKind] = useState<FavoriteKind>("images");
 
   const {
@@ -137,18 +137,15 @@ export default function FavoritesPage() {
   );
 
   useEffect(() => {
-    loadImageFavorites(1).catch(() => {});
-    loadPromptFavorites().catch(() => {});
+    void loadImageFavorites(1);
+    void loadPromptFavorites();
     return () => { promptFavoritesRequestIdRef.current++; };
   }, []);
 
   function handleSearch() {
     clearSelection();
-    if (activeKind === "images") {
-      loadImageFavorites(1, imageQuery, selectedImageFolderId).catch(() => {});
-      return;
-    }
-    loadPromptFavorites(promptQuery, selectedPromptFolderId).catch(() => {});
+    if (activeKind === "images") void loadImageFavorites(1);
+    else void loadPromptFavorites();
   }
 
   function handleFolderFilterChange(folderId: string) {
@@ -156,12 +153,12 @@ export default function FavoritesPage() {
     if (activeKind === "images") {
       setSelectedImageFolderId(folderId);
       setSelectedImage(null);
-      loadImageFavorites(1, imageQuery, folderId).catch(() => {});
+      void loadImageFavorites(1, imageQuery, folderId);
       return;
     }
 
     setSelectedPromptFolderId(folderId);
-    loadPromptFavorites(promptQuery, folderId).catch(() => {});
+    void loadPromptFavorites(promptQuery, folderId);
   }
 
   function resetSearch() {
@@ -237,15 +234,16 @@ export default function FavoritesPage() {
 
   function handleImageFolderSelectorClose() {
     closeFolderSelector();
-    reloadFolders();
+    imageFolders.reload();
     const { query, folderId } = appliedImageSearch.current;
     void loadImageFavorites(1, query, folderId);
   }
 
   function handlePromptFolderSelectorClose() {
     setPromptFolderSelectorFavoriteId(null);
-    reloadPromptFolders();
-    loadPromptFavorites(promptQuery, selectedPromptFolderId).catch(() => {});
+    promptFolders.reload();
+    const { query, folderId } = appliedPromptSearch.current;
+    void loadPromptFavorites(query, folderId);
   }
 
   const openResultLightbox = useCallback(
@@ -257,9 +255,18 @@ export default function FavoritesPage() {
 
   const activeFolderId =
     activeKind === "images" ? selectedImageFolderId : selectedPromptFolderId;
-  const activeFolders = activeKind === "images" ? folders : promptFolders;
+  const activeFolders = activeKind === "images" ? imageFolders : promptFolders;
+  const loadError = activeKind === "images" ? imageLoadError : promptLoadError;
   const activeQuery = activeKind === "images" ? imageQuery : promptQuery;
   const appliedSearch = activeKind === "images" ? appliedImageSearch.current : appliedPromptSearch.current;
+  function retryLoad() {
+    if (activeFolders.error) activeFolders.reload();
+    if (!loadError) return;
+    const { query, folderId } = appliedSearch;
+    if (activeKind === "images") void loadImageFavorites(1, query, folderId);
+    else void loadPromptFavorites(query, folderId);
+  }
+
   const filtered = Boolean(appliedSearch.query.trim() || appliedSearch.folderId);
   const hasMoreImages = imageResults.length < imageTotal;
   const loadMoreImagesRef = useInfiniteScroll({
@@ -317,10 +324,11 @@ export default function FavoritesPage() {
           <div className="proof-tools flex flex-wrap items-center">
             <label className="proof-filter">
               <Folder size={15} />
-              <select value={activeFolderId} onChange={(event) => handleFolderFilterChange(event.target.value)}
+              <select value={activeFolderId} disabled={activeFolders.error && !activeFolders.folders.length}
+                onChange={(event) => handleFolderFilterChange(event.target.value)}
                 className="select-control studio-input focus-ring" aria-label={t("favorites.folderFilter")}>
                 <option value="">{t(activeKind === "images" ? "favorites.allFolders" : "favorites.allPromptFolders")}</option>
-                {activeFolders.map((folder) => <option key={folder.id} value={folder.id}>
+                {activeFolders.folders.map((folder) => <option key={folder.id} value={folder.id}>
                   {activeKind === "prompts" ? getPromptFolderDisplayName(folder) : folder.name}
                 </option>)}
               </select><ChevronDown size={13} aria-hidden className="favorite-filter-chevron" />
@@ -354,14 +362,15 @@ export default function FavoritesPage() {
         {activeKind === "images" && <CollectionBatchActions selectionMode={selectionMode} rows={displayedResults} selectedIds={selection.selectedIds} onSelectLoaded={selection.selectLoaded} onClear={clearSelection} onSucceeded={(ids, kind) => {
           selection.remove(ids);
           if (kind === "delete") ids.forEach(handleDeletedImage);
-          else void reloadFolders();
+          else imageFolders.reload();
         }} />}
         <div className="proof-scroll">
           {activeKind === "prompts" && promptCopyError && <p role="alert" className="mb-4 text-sm text-error">{promptCopyError}</p>}
           <CollectionStatus
             loading={activeKind === "images" ? isLoadingImages : isLoadingPrompts}
-            error={activeKind === "images" ? imageLoadError : promptLoadError}
-            onRetry={handleSearch}
+            error={loadError || activeFolders.error}
+            errorTitle={activeFolders.error && !loadError ? t("studio.folder.loadFailed") : undefined}
+            onRetry={retryLoad}
           />
           {activeKind === "images" ? (
             <>
@@ -374,7 +383,7 @@ export default function FavoritesPage() {
               )) : (
                 <GenerationGrid
                   results={displayedResults}
-                  folderLinks={row => <FavoriteFolderLinks folders={folders} item={row.images} onChoose={handleFolderFilterChange} />}
+                  folderLinks={row => <FavoriteFolderLinks folders={imageFolders.folders} item={row.images} onChoose={handleFolderFilterChange} />}
                   inspectedId={selectedImage?.generation.id}
                   selectedIds={selection.selectedIds}
                   selectionMode={selecting}
@@ -388,7 +397,7 @@ export default function FavoritesPage() {
             </>
           ) : (!isLoadingPrompts && !promptLoadError && (
             <PromptFavoritesList
-              favorites={promptFavorites} folders={promptFolders} onChooseFolder={handleFolderFilterChange}
+              favorites={promptFavorites} folders={promptFolders.folders} onChooseFolder={handleFolderFilterChange}
               filtered={filtered}
               copiedPromptId={copiedPromptId}
               onCopy={(favorite) => void handleCopyPrompt(favorite)}

@@ -1,14 +1,6 @@
 use crate::models::*;
-use rusqlite::{params, Connection};
+use rusqlite::{params_from_iter, types::Value, Connection};
 use std::collections::HashMap;
-
-fn active_generation_filter(alias: &str) -> String {
-    format!("{alias}.deleted_at IS NULL")
-}
-
-fn deleted_generation_filter(alias: &str) -> String {
-    format!("{alias}.deleted_at IS NOT NULL")
-}
 
 pub(crate) fn row_to_generation(row: &rusqlite::Row) -> rusqlite::Result<Generation> {
     let source_image_paths: String = row.get("source_image_paths")?;
@@ -37,77 +29,33 @@ pub(crate) fn row_to_generation(row: &rusqlite::Row) -> rusqlite::Result<Generat
     })
 }
 
-fn generation_search_value_clause(
-    clauses: &mut Vec<String>,
-    params: &mut Vec<Box<dyn rusqlite::types::ToSql>>,
-    column: &str,
-    value: Option<&str>,
-) {
-    if let Some(value) = value.map(str::trim).filter(|value| !value.is_empty()) {
-        clauses.push(format!("{column} = ?{}", params.len() + 1));
-        params.push(Box::new(value.to_string()));
-    }
-}
-
-fn generation_search_range_clause(
-    clauses: &mut Vec<String>,
-    params: &mut Vec<Box<dyn rusqlite::types::ToSql>>,
-    column: &str,
-    lower_bound: Option<&str>,
-    upper_bound: Option<&str>,
-) {
-    if let Some(value) = lower_bound.map(str::trim).filter(|value| !value.is_empty()) {
-        clauses.push(format!("date({column}) >= date(?{})", params.len() + 1));
-        params.push(Box::new(value.to_string()));
-    }
-    if let Some(value) = upper_bound.map(str::trim).filter(|value| !value.is_empty()) {
-        clauses.push(format!("date({column}) <= date(?{})", params.len() + 1));
-        params.push(Box::new(value.to_string()));
-    }
-}
-
 fn generation_filters_to_sql(
     only_deleted: bool,
     query: Option<&str>,
     filters: Option<&GenerationSearchFilters>,
     project_id: Option<&str>,
-) -> (String, Vec<Box<dyn rusqlite::types::ToSql>>) {
+) -> (String, Vec<Value>) {
     let mut clauses = vec![if only_deleted {
-        deleted_generation_filter("g")
+        "g.deleted_at IS NOT NULL"
     } else {
-        active_generation_filter("g")
+        "g.deleted_at IS NULL"
     }];
-    let mut params: Vec<Box<dyn rusqlite::types::ToSql>> = Vec::new();
-
+    let mut params = Vec::new();
     if let Some(query) = query.map(str::trim).filter(|value| !value.is_empty()) {
-        clauses.push(format!("g.prompt LIKE ?{}", params.len() + 1));
-        params.push(Box::new(format!("%{}%", query)));
+        clauses.push("g.prompt LIKE ?");
+        params.push(Value::Text(format!("%{query}%")));
     }
-
-    if let Some(project_id) = project_id.map(str::trim).filter(|value| !value.is_empty()) {
-        clauses.push(format!(
-            "EXISTS (SELECT 1 FROM conversations c WHERE c.id = g.conversation_id AND COALESCE(c.project_id, 'default') = ?{})",
-            params.len() + 1
-        ));
-        params.push(Box::new(project_id.to_string()));
+    for (value, clause) in [
+        (project_id, "EXISTS (SELECT 1 FROM conversations c WHERE c.id = g.conversation_id AND COALESCE(c.project_id, 'default') = ?)"),
+        (filters.and_then(|f| f.model.as_deref()), "g.engine = ?"),
+        (filters.and_then(|f| f.created_from.as_deref()), "date(g.created_at) >= date(?)"),
+        (filters.and_then(|f| f.created_to.as_deref()), "date(g.created_at) <= date(?)"),
+    ] {
+        if let Some(value) = value.map(str::trim).filter(|value| !value.is_empty()) {
+            clauses.push(clause);
+            params.push(Value::Text(value.into()));
+        }
     }
-
-    if let Some(filters) = filters {
-        generation_search_value_clause(
-            &mut clauses,
-            &mut params,
-            "g.engine",
-            filters.model.as_deref(),
-        );
-        generation_search_range_clause(
-            &mut clauses,
-            &mut params,
-            "g.created_at",
-            filters.created_from.as_deref(),
-            filters.created_to.as_deref(),
-        );
-    }
-
     (format!("WHERE {}", clauses.join(" AND ")), params)
 }
 
@@ -117,7 +65,9 @@ pub(crate) fn row_to_image(row: &rusqlite::Row) -> rusqlite::Result<GeneratedIma
         id: row.get("id")?,
         generation_id: row.get("generation_id")?,
         file_path: row.get("file_path")?,
-        thumbnail_path: row.get("thumbnail_path")?,
+        thumbnail_path: row
+            .get::<_, Option<String>>("thumbnail_path")?
+            .unwrap_or_default(),
         width: row.get("width")?,
         height: row.get("height")?,
         file_size: row.get("file_size")?,
@@ -127,7 +77,7 @@ pub(crate) fn row_to_image(row: &rusqlite::Row) -> rusqlite::Result<GeneratedIma
 pub(crate) fn generation_results_with_images(
     conn: &Connection,
     generations: Vec<Generation>,
-) -> Result<Vec<GenerationResult>, String> {
+) -> rusqlite::Result<Vec<GenerationResult>> {
     let mut image_map = images_for_generations(conn, &generations)?;
     Ok(generations
         .into_iter()
@@ -146,15 +96,14 @@ pub(crate) fn generation_results_with_images(
 fn images_for_generations(
     conn: &Connection,
     generations: &[Generation],
-) -> Result<HashMap<String, Vec<GeneratedImage>>, String> {
-    let gen_ids: Vec<&str> = generations.iter().map(|g| g.id.as_str()).collect();
+) -> rusqlite::Result<HashMap<String, Vec<GeneratedImage>>> {
     let mut image_map: HashMap<String, Vec<GeneratedImage>> = HashMap::new();
 
-    if gen_ids.is_empty() {
+    if generations.is_empty() {
         return Ok(image_map);
     }
 
-    let placeholders = (1..=gen_ids.len())
+    let placeholders = (1..=generations.len())
         .map(|index| format!("?{index}"))
         .collect::<Vec<_>>()
         .join(",");
@@ -167,21 +116,16 @@ fn images_for_generations(
          SELECT i.*, r.variant_number FROM ranked r JOIN images i ON i.id=r.id
          WHERE r.generation_id IN ({placeholders}) ORDER BY i.created_at ASC, i.rowid ASC"
     );
-    let params: Vec<&dyn rusqlite::types::ToSql> = gen_ids
-        .iter()
-        .map(|id| id as &dyn rusqlite::types::ToSql)
-        .collect();
-    let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
-    let images = stmt
-        .query_map(params.as_slice(), |row| {
-            let mut image = row_to_image(row)?;
-            image.variant_number = Some(row.get("variant_number")?);
-            Ok(image)
-        })
-        .map_err(|e| e.to_string())?
-        .filter_map(|r| r.ok());
+    let ids = generations.iter().map(|generation| &generation.id);
+    let mut stmt = conn.prepare(&sql)?;
+    let images = stmt.query_map(params_from_iter(ids), |row| {
+        let mut image = row_to_image(row)?;
+        image.variant_number = Some(row.get("variant_number")?);
+        Ok(image)
+    })?;
 
-    for img in images {
+    for image in images {
+        let img = image?;
         image_map
             .entry(img.generation_id.clone())
             .or_default()
@@ -199,49 +143,47 @@ pub(crate) fn search_generations(
     filters: Option<GenerationSearchFilters>,
     project_id: Option<String>,
 ) -> Result<SearchResult, String> {
-    let page = page.unwrap_or(1);
-    let page_size = DEFAULT_PAGE_SIZE;
-    let offset = (i64::from(page) - 1) * i64::from(page_size);
-    let only_deleted = only_deleted.unwrap_or(false);
-
-    let (where_sql, params_boxed) = generation_filters_to_sql(
-        only_deleted,
+    let (where_sql, params) = generation_filters_to_sql(
+        only_deleted.unwrap_or(false),
         query.as_deref(),
         filters.as_ref(),
         project_id.as_deref(),
     );
-    let count_sql = format!("SELECT COUNT(*) FROM generations g {}", where_sql);
-    let count: i32 = {
-        let params_refs: Vec<&dyn rusqlite::types::ToSql> =
-            params_boxed.iter().map(|param| param.as_ref()).collect();
-        conn.query_row(&count_sql, params_refs.as_slice(), |row| row.get(0))
-            .map_err(|e| e.to_string())?
-    };
+    generation_page(
+        conn,
+        &format!("FROM generations g {where_sql}"),
+        params,
+        "g.created_at",
+        page,
+    )
+    .map_err(|e| e.to_string())
+}
 
-    let mut query_params = params_boxed;
-    query_params.push(Box::new(page_size));
-    query_params.push(Box::new(offset));
-    let query_refs: Vec<&dyn rusqlite::types::ToSql> =
-        query_params.iter().map(|param| param.as_ref()).collect();
-
-    let query_sql = format!(
-        "SELECT g.* FROM generations g {} ORDER BY g.created_at DESC LIMIT ?{} OFFSET ?{}",
-        where_sql,
-        query_params.len() - 1,
-        query_params.len()
-    );
-    let mut stmt = conn.prepare(&query_sql).map_err(|e| e.to_string())?;
+fn generation_page(
+    conn: &Connection,
+    from: &str,
+    mut params: Vec<Value>,
+    order: &'static str,
+    page: Option<i32>,
+) -> rusqlite::Result<SearchResult> {
+    let page = page.unwrap_or(1).max(1);
+    let page_size = DEFAULT_PAGE_SIZE;
+    let offset = i64::from(page - 1) * i64::from(page_size);
+    let total = conn.query_row(
+        &format!("SELECT COUNT(*) {from}"),
+        params_from_iter(&params),
+        |row| row.get(0),
+    )?;
+    params.extend([Value::from(page_size), Value::from(offset)]);
+    let mut stmt = conn.prepare(&format!(
+        "SELECT g.* {from} ORDER BY {order} DESC, g.rowid DESC LIMIT ? OFFSET ?"
+    ))?;
     let generations = stmt
-        .query_map(query_refs.as_slice(), row_to_generation)
-        .map_err(|e| e.to_string())?
-        .filter_map(|r| r.ok())
-        .collect::<Vec<_>>();
-
-    let results = generation_results_with_images(conn, generations)?;
-
+        .query_map(params_from_iter(params), row_to_generation)?
+        .collect::<rusqlite::Result<_>>()?;
     Ok(SearchResult {
-        generations: results,
-        total: count,
+        generations: generation_results_with_images(conn, generations)?,
+        total,
         page,
         page_size,
     })
@@ -316,54 +258,100 @@ pub(crate) fn get_favorite_images(
     query: Option<String>,
     page: Option<i32>,
 ) -> Result<SearchResult, String> {
-    let page = page.unwrap_or(1);
-    let page_size = DEFAULT_PAGE_SIZE;
-    let offset = (i64::from(page) - 1) * i64::from(page_size);
-    let pattern = query.filter(|q| !q.is_empty()).map(|q| format!("%{q}%"));
-    let from = "FROM generations g JOIN images i ON i.generation_id = g.id
-                JOIN folder_images fi ON fi.image_id = i.id WHERE g.deleted_at IS NULL
-                AND (?1 IS NULL OR fi.folder_id = ?1) AND (?2 IS NULL OR g.prompt LIKE ?2)";
-    let count: i32 = conn
-        .query_row(
-            &format!("SELECT COUNT(DISTINCT g.id) {from}"),
-            params![folder_id, pattern],
-            |row| row.get(0),
-        )
-        .map_err(|e| e.to_string())?;
-    let order = if folder_id.is_some() {
-        "fi.added_at"
+    let (where_sql, mut params) = generation_filters_to_sql(false, query.as_deref(), None, None);
+    let (scope, order) = if let Some(id) = folder_id {
+        params.insert(0, Value::Text(id));
+        ("WHERE fi.folder_id = ?", "favorites.last_added")
     } else {
-        "g.created_at"
+        ("", "g.created_at")
     };
-    let mut stmt = conn
-        .prepare(&format!(
-            "SELECT DISTINCT g.* {from} ORDER BY {order} DESC LIMIT ?3 OFFSET ?4"
-        ))
-        .map_err(|e| e.to_string())?;
-    let generations = stmt
-        .query_map(
-            params![folder_id, pattern, page_size, offset],
-            row_to_generation,
-        )
-        .map_err(|e| e.to_string())?
-        .collect::<rusqlite::Result<_>>()
-        .map_err(|e| e.to_string())?;
-    Ok(SearchResult {
-        generations: generation_results_with_images(conn, generations)?,
-        total: count,
-        page,
-        page_size,
-    })
+    let from = format!(
+        "FROM generations g JOIN (
+           SELECT i.generation_id, MAX(fi.added_at) AS last_added
+           FROM folder_images fi JOIN images i ON i.id = fi.image_id
+           {scope} GROUP BY i.generation_id
+         ) favorites ON favorites.generation_id = g.id {where_sql}"
+    );
+    generation_page(conn, &from, params, order, page).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn variant_numbers_survive_query_order_and_filter_changes() {
+    fn library() -> crate::db::Database {
         let db = crate::db::Database::open(std::path::Path::new(":memory:")).unwrap();
         db.run_migrations().unwrap();
+        db
+    }
+
+    #[test]
+    fn search_reports_unreadable_generations_and_images_instead_of_dropping_rows() {
+        let db = library();
+        let conn = db.conn.lock().unwrap();
+        let search = || search_generations(&conn, None, None, None, None, None);
+        conn.execute_batch("INSERT INTO generations(id,prompt) VALUES('g',X'ff');")
+            .unwrap();
+        assert!(search().is_err());
+        conn.execute_batch(
+            "UPDATE generations SET prompt = 'Landscape';
+            INSERT INTO images(id,generation_id,file_path) VALUES('i','g',X'ff');",
+        )
+        .unwrap();
+        assert!(search().is_err());
+    }
+
+    #[test]
+    fn pages_have_stable_ties_and_clamp_invalid_page_numbers() {
+        let db = library();
+        let conn = db.conn.lock().unwrap();
+        for i in 0..=DEFAULT_PAGE_SIZE {
+            conn.execute(
+                "INSERT INTO generations(id,prompt,created_at) VALUES(?1,'Sky','2026-05-04')",
+                [i.to_string()],
+            )
+            .unwrap();
+        }
+        let page =
+            |n| search_generations(&conn, Some(" Sky ".into()), Some(n), None, None, None).unwrap();
+        let first = page(-1);
+        assert_eq!(first.page, 1);
+        assert_eq!(first.total, DEFAULT_PAGE_SIZE + 1);
+        assert_eq!(
+            first.generations[0].generation.id,
+            DEFAULT_PAGE_SIZE.to_string()
+        );
+        let second = page(2);
+        assert_eq!(second.generations.len(), 1);
+        assert_eq!(second.generations[0].generation.id, "0");
+    }
+
+    #[test]
+    fn favorite_groups_use_latest_matching_membership_and_ignore_deleted_items() {
+        let db = library();
+        let conn = db.conn.lock().unwrap();
+        conn.execute_batch("INSERT INTO generations(id,prompt) VALUES('g','Sky'),('h','Skyline'),('t','Sky');
+            UPDATE generations SET deleted_at = '2026-05-03' WHERE id = 't';
+            INSERT INTO folders(id,name) VALUES('other','Other');
+            INSERT INTO images(id,generation_id,file_path) VALUES('a','g','1'),('b','g','2'),('c','h','3'),('d','t','4');
+            INSERT INTO folder_images(folder_id,image_id,added_at) VALUES
+              ('default','a','2026-05-01'),('default','c','2026-05-02'),('default','b','2026-05-03'),
+              ('other','c','2026-05-04'),('default','d','2026-05-05');").unwrap();
+        let favorites =
+            |folder| get_favorite_images(&conn, folder, Some(" Sky ".into()), Some(0)).unwrap();
+        let result = favorites(Some("default".into()));
+        assert_eq!((result.page, result.total), (1, 2));
+        assert_eq!(result.generations[0].generation.id, "g");
+        assert_eq!(result.generations[0].images.len(), 2);
+        assert_eq!(result.generations[0].images[0].file_path, "1");
+        assert!(result.generations[0].images[0].thumbnail_path.is_empty());
+        assert_eq!(favorites(None).total, 2);
+        assert_eq!(favorites(Some("other".into())).total, 1);
+    }
+
+    #[test]
+    fn variant_numbers_survive_query_order_and_filter_changes() {
+        let db = library();
         let conn = db.conn.lock().unwrap();
         conn.execute_batch("INSERT INTO generations(id,prompt,engine) VALUES('first','Night sky','engine-a'),('other','Still life','engine-a'),('last','Night sky','engine-b');
            INSERT INTO images(id,generation_id,file_path,thumbnail_path) VALUES('img1','first','1','1'),('img2','other','2','2'),('img3','last','3','3'),('img4','last','4','4');").unwrap();

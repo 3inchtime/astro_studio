@@ -285,8 +285,11 @@
     "deleteConversationError": "会話を削除できませんでした。",
     "conversationCount": "会話数",
     "imageCount": "画像数",
+    "conversationCountValue_one": "{{count}} 件の会話",
     "conversationCountValue": "{{count}} 件の会話",
+    "imageCountValue_one": "{{count}} 枚の画像",
     "imageCountValue": "{{count}} 枚の画像",
+    "conversationImageCount_one": "{{count}} 枚の画像",
     "conversationImageCount": "{{count}} 枚の画像"
   },
   "projectDialog": {
@@ -354,6 +357,7 @@
     "editingSources_other": "{{count}} 枚のソース画像を編集中",
     "removeSource": "ソース画像を削除",
     "editPlaceholder": "これらのソース画像をどう編集したいか説明してください...",
+    "countValue_one": "{{count}} 枚の画像",
     "countValue": "{{count}} 枚の画像",
     "quality": {
       "auto": "自動",
