@@ -29,11 +29,19 @@ export function isConfiguredImageProfile(
   }
 }
 
-const profileQueries = IMAGE_MODEL_CATALOG.map(({ id }) => ({
+const profileQuery = (id: ImageModel) => ({
   queryKey: ["settings", "provider-profiles", id],
   queryFn: () => getModelProviderProfiles(id),
   retry: false,
-}));
+});
+const profileQueries = IMAGE_MODEL_CATALOG.map(({ id }) => profileQuery(id));
+
+export function useModelsWithSavedKeys(models: ImageModel[]) {
+  const queries = useQueries({ queries: models.map(profileQuery) });
+  return new Set(models.flatMap((id, index) =>
+    queries[index].data?.profiles.some(profile => profile.api_key_configured) ? [id] : [],
+  ));
+}
 
 export function useConfiguredImageModels(editing: boolean) {
   const queries = useQueries({ queries: profileQueries });

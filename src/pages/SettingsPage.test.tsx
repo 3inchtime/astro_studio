@@ -447,7 +447,7 @@ describe("SettingsPage logs", () => {
     expect(screen.queryByRole("button", { name: "Nano Banana" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Google" }));
     expect(screen.queryByRole("button", { name: "GPT Image 2" })).toBeNull();
-    expect(getModelProviderProfiles).not.toHaveBeenCalledWith("nano-banana");
+    expect(screen.getByDisplayValue("OpenAI Official")).toBeInTheDocument();
     expect(saveImageModel).not.toHaveBeenCalled();
     expect(
       await screen.findByRole("button", { name: "Nano Banana" }),

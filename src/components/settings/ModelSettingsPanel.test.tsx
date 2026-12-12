@@ -11,11 +11,13 @@ vi.mock("react-i18next", () => ({
 
 const apiMocks = vi.hoisted(() => ({
   getLlmConfigs: vi.fn(),
+  getModelProviderProfiles: vi.fn(),
   saveLlmConfigs: vi.fn(),
 }));
 
 vi.mock("../../lib/api", () => ({
   getLlmConfigs: apiMocks.getLlmConfigs,
+  getModelProviderProfiles: apiMocks.getModelProviderProfiles,
   saveLlmConfigs: apiMocks.saveLlmConfigs,
 }));
 
@@ -114,6 +116,19 @@ function renderPanel({
 describe("ModelSettingsPanel provider profiles", () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+    apiMocks.getModelProviderProfiles.mockResolvedValue({ profiles: [] });
+  });
+
+  it("marks an unselected model with a saved key on any profile", async () => {
+    apiMocks.getModelProviderProfiles.mockImplementation(async model => ({
+      active_provider_id: "empty",
+      profiles: [{ id: "empty" }, { id: "other", api_key_configured: model === "gpt-image-2.5" }],
+    }));
+    renderPanel();
+    const configured = screen.getByRole("button", { name: "GPT Image 2.5" });
+    await waitFor(() => expect(configured).toHaveAccessibleDescription("credentials.configured"));
+    expect(configured).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "GPT Image 2" })).not.toHaveAttribute("title");
   });
 
   it("keeps a stored key out of the input and offers an explicit clear action", async () => {

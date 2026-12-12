@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { CredentialInput } from "./CredentialInput";
 import { revealProviderApiKey } from "../../features/settings/commands";
-import { Check, Circle, CircleCheck, Globe, Plus, RotateCcw, Route, Save, SquarePen, Trash2, X } from "lucide-react";
+import { Check, Circle, CircleCheck, Globe, KeyRound, Plus, RotateCcw, Route, Save, SquarePen, Trash2, X } from "lucide-react";
 import { IconButton } from "../common/IconButton";
 import { motion } from "framer-motion";
 
@@ -19,6 +19,7 @@ import {
   modelSupportsEdit,
   usesSharedEditEndpoint,
 } from "../../lib/settingsEndpoints";
+import { useModelsWithSavedKeys } from "../../lib/useConfiguredImageModels";
 import { cardVariants, sectionVariants } from "./settingsMotion";
 import { ProviderDiagnostics } from "./ProviderDiagnostics";
 import { LlmConfigSection } from "./LlmConfigSection";
@@ -88,6 +89,11 @@ export function ModelSettingsPanel({
     setBrand(currentModel.provider);
   }, [imageModel, currentModel.provider]);
 
+  const visibleModels = IMAGE_MODEL_CATALOG.filter(entry => entry.provider === brand && !isImageModelRetired(entry));
+  const modelsWithSavedKeys = useModelsWithSavedKeys(providerReadState === "loading" ? [] :
+    visibleModels.map(entry => entry.id).filter(id => id !== imageModel));
+  const currentModelHasKey = providerReadState === "ready" && providerState.profiles.some(p => p.api_key_configured);
+
   const modelPicker = (
     <div className="settings-model-picker">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -110,13 +116,19 @@ export function ModelSettingsPanel({
         ))}
       </div>
       <div className="settings-model-list" role="group" aria-label={brandNames[brand] ?? brand}>
-        {IMAGE_MODEL_CATALOG.filter(entry => entry.provider === brand && !isImageModelRetired(entry)).map(entry => {
+        {visibleModels.map(entry => {
           const selected = imageModel === entry.id;
+          const hasSavedKey = selected ? currentModelHasKey : modelsWithSavedKeys.has(entry.id);
+          const configuredLabel = hasSavedKey ? t("credentials.configured") : undefined;
           const Indicator = selected ? CircleCheck : Circle;
           return (
             <button key={entry.id} type="button" className="settings-model-choice focus-ring"
-              aria-pressed={selected} onClick={() => onSelectImageModel(entry.id)}>
-              <span>{entry.label}</span>
+              aria-pressed={selected} aria-description={configuredLabel} title={configuredLabel}
+              onClick={() => onSelectImageModel(entry.id)}>
+              <span className="inline-flex min-w-0 items-center gap-1.5">
+                <span>{entry.label}</span>
+                {configuredLabel && <KeyRound size={14} aria-hidden="true" />}
+              </span>
               <Indicator size={17} aria-hidden="true" />
             </button>
           );

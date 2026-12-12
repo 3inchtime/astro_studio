@@ -516,8 +516,6 @@ impl GptImageEngine {
         sources: &[PreparedEditImage],
         options: &GptImageRequestOptions,
     ) -> Result<ProviderAttemptBody, EngineCallError> {
-        crate::model_registry::validate_model_options(model, options, sources.len())
-            .map_err(|_| EngineCallError::request_rejected())?;
         let body = crate::image_engines::native::build_request(model, prompt, sources, options);
         let request = self
             .client
@@ -776,7 +774,18 @@ impl GptImageEngine {
         {
             return Err(EngineCallError::provider_configuration_invalid());
         }
-        match model.profile.protocol {
+        let mut protocol = model.profile.protocol;
+        if protocol == ImageProtocol::GeminiInteractions {
+            crate::model_registry::validate_model_options(model, options, sources.len())
+                .map_err(|_| EngineCallError::request_rejected())?;
+            // A full Gemini RPC URL selects the wire format for this provider profile.
+            if reqwest::Url::parse(endpoint)
+                .is_ok_and(|url| url.path().ends_with(":generateContent"))
+            {
+                protocol = ImageProtocol::GeminiGenerateContent;
+            }
+        }
+        match protocol {
             ImageProtocol::GeminiGenerateContent => {
                 return self
                     .request_gemini_images(model, api_key, endpoint, prompt, sources, options)
@@ -1687,6 +1696,41 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[tokio::test]
+    async fn banana_3_full_generate_content_endpoint_uses_native_request() {
+        use tokio::io::AsyncWriteExt;
+
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!(
+            "http://{}/v1beta/models/gemini-nano-banana-3:generateContent",
+            listener.local_addr().unwrap()
+        );
+        let server = tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            let request = read_complete_http_request(&mut socket).await;
+            socket
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}")
+                .await
+                .unwrap();
+            String::from_utf8(request).unwrap()
+        });
+        let mut options = test_options(1);
+        options.resolution = Some("1K".into());
+        local_test_engine(Some(2))
+            .generate("gemini-nano-banana-3", "test-key", &url, "lamp", &options)
+            .await
+            .unwrap();
+        let request = server.await.unwrap();
+        let (headers, body) = request.split_once("\r\n\r\n").unwrap();
+        assert!(headers
+            .to_ascii_lowercase()
+            .contains("x-goog-api-key: test-key"));
+        let body: Value = serde_json::from_str(body).unwrap();
+        assert_eq!(body["contents"][0]["parts"][0]["text"], "lamp");
+        assert_eq!(body["generationConfig"]["imageConfig"]["imageSize"], "1K");
+        assert!(body.get("input").is_none());
     }
 
     #[tokio::test]
