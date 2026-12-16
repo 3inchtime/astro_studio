@@ -36,6 +36,14 @@ function signingMaterial(pubkey, encodedSignature) {
   return { publicKey, signature };
 }
 
+export async function verifySignedFile(path, pubkey, attached) {
+  const material = signingMaterial(pubkey, attached);
+  const sha256 = createHash("sha256"), payload = createHash("blake2b512");
+  for await (const chunk of createReadStream(path)) { sha256.update(chunk); payload.update(chunk); }
+  if (!verify(null, payload.digest(), material.publicKey, material.signature)) throw new Error("Invalid installer signature");
+  return sha256.digest("hex");
+}
+
 function installerName(platform, tag, repository, installerType) {
   const url = new URL(platform.url);
   const prefix = `/${repository}/releases/download/${tag}/`;
@@ -73,11 +81,8 @@ export async function verifyRelease({ directory, tag, repository, pubkey }) {
     if (verified.has(name)) return;
     const info = await lstat(path);
     if (!info.isFile() || info.size === 0) throw new Error("Missing or invalid installer");
-    const material = signingMaterial(pubkey, attached);
-    const sha256 = createHash("sha256"), payload = createHash("blake2b512");
-    for await (const chunk of createReadStream(path)) { sha256.update(chunk); payload.update(chunk); }
-    if (!verify(null, payload.digest(), material.publicKey, material.signature)) throw new Error("Invalid installer signature");
-    verified.set(name, { installer: name, installer_sha256: sha256.digest("hex"), size: info.size });
+    const hash = await verifySignedFile(path, pubkey, attached);
+    verified.set(name, { installer: name, installer_sha256: hash, size: info.size });
   }
   for (const [alias, platform] of Object.entries(manifest.platforms)) {
     if (!alias.startsWith("windows-")) continue;

@@ -76,15 +76,24 @@ jobs:
         with:
           workspaces: src-tauri -> target
       - run: npm ci
-      - name: Check signing configuration and refuse published releases
+      - name: Check tag version and refuse published releases
+        if: needs.resolve.outputs.release == 'true'
+        shell: bash
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | {tag_name,draft}' > releases.jsonl
+          node --input-type=module -e 'import fs from "node:fs"; const releases=fs.readFileSync("releases.jsonl","utf8").trim().split("\n").filter(Boolean).map(JSON.parse); if(releases.some(r=>r.tag_name===process.env.RELEASE_TAG&&!r.draft)) throw Error("Refusing to replace a published release"); const version=process.env.RELEASE_TAG.slice(1); for(const p of ["package.json","src-tauri/tauri.conf.json"]) if(JSON.parse(fs.readFileSync(p)).version!==version) throw Error("Tag/version mismatch: "+p);'
+      - name: Test updater signing against the application public key
         if: needs.resolve.outputs.release == 'true'
         shell: bash
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
-          test -n "$TAURI_SIGNING_PRIVATE_KEY" || { echo "Updater signing key is required" >&2; exit 1; }
-          gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | {tag_name,draft}' > releases.jsonl
-          node --input-type=module -e 'import fs from "node:fs"; const releases=fs.readFileSync("releases.jsonl","utf8").trim().split("\n").filter(Boolean).map(JSON.parse); if(releases.some(r=>r.tag_name===process.env.RELEASE_TAG&&!r.draft)) throw Error("Refusing to replace a published release"); const version=process.env.RELEASE_TAG.slice(1); for(const p of ["package.json","src-tauri/tauri.conf.json"]) if(JSON.parse(fs.readFileSync(p)).version!==version) throw Error("Tag/version mismatch: "+p);'
+          # Manual rebuilds can target tags that predate the signing check.
+          probe_dir="$(mktemp -d)"
+          trap 'rm -rf "$probe_dir"' EXIT
+          git archive "$GITHUB_SHA" scripts/check-updater-signing.mjs scripts/verify-release.mjs | tar -x -C "$probe_dir"
+          node "$probe_dir/scripts/check-updater-signing.mjs"
       - name: Build local bundles
         if: needs.resolve.outputs.release != 'true'
         uses: tauri-apps/tauri-action@v0
