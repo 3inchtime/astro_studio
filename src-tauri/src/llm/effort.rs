@@ -13,7 +13,7 @@ pub(crate) enum Effort {
     Max,
 }
 
-fn key(config_id: &str, model: &str) -> String {
+pub(crate) fn key(config_id: &str, model: &str) -> String {
     format!("modeling_effort::{}", json!([config_id, model]))
 }
 

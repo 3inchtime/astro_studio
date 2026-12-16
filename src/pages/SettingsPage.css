@@ -29,9 +29,13 @@
 .settings-section-link[aria-current="page"] { background: var(--color-signal); color: var(--studio-on-signal); }
 .settings-scroll { min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .settings-sheet { width: min(100%, 1160px); margin-inline: auto; padding: 24px 32px 48px; }
+.settings-chapter-row {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: .6rem; margin-bottom: 20px;
+}
 .settings-chapter {
   display: flex; align-items: center; gap: .6rem;
-  margin: 0 0 20px; min-width: 0; overflow-wrap: break-word;
+  margin: 0; min-width: 0; overflow-wrap: break-word;
   font: 610 var(--text-body-lg)/1.3 var(--font-display); letter-spacing: -.04em;
 }
 .settings-chapter > svg { color: var(--studio-accent); flex: none; }
@@ -93,7 +97,7 @@
 @media (max-width: 1000px) {
   .settings-index { padding: 16px 24px; }
   .settings-sheet { padding-inline: 24px; }
-  .settings-chapter { margin-bottom: 16px; }
+  .settings-chapter-row { margin-bottom: 16px; }
   .settings-model-picker { padding-bottom: 16px; }
   .settings-provider-layout { grid-template-columns: minmax(0, 1fr); gap: 18px; }
   .settings-provider-index { padding-inline-end: 0; border-inline-end: 0; border-bottom: 1px solid var(--studio-rule); padding-bottom: 14px; }

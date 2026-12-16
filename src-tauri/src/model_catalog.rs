@@ -123,6 +123,10 @@ pub(crate) struct ModelCatalog {
 }
 
 impl ModelCatalog {
+    pub(crate) fn image_ids(&self) -> impl Iterator<Item = &str> {
+        self.image_models.keys().map(String::as_str)
+    }
+
     pub(crate) fn parse(json: &str) -> Result<Self, String> {
         let catalog: Self = serde_json::from_str(json).map_err(|e| e.to_string())?;
         if catalog.schema_version != 1

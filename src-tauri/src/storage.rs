@@ -200,9 +200,17 @@ impl Drop for LibraryLock {
 }
 
 pub(crate) fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), String> {
+    atomic_write_with_options(path, bytes, OpenOptions::new())
+}
+
+pub(crate) fn atomic_write_with_options(
+    path: &Path,
+    bytes: &[u8],
+    mut options: OpenOptions,
+) -> Result<(), String> {
     let temp = path.with_extension(format!("{}.tmp", uuid::Uuid::new_v4()));
     let result = (|| {
-        let mut file = OpenOptions::new()
+        let mut file = options
             .create_new(true)
             .write(true)
             .open(&temp)

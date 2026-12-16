@@ -45,6 +45,7 @@ import { normalizeLanguage, type SupportedLanguage } from "../lib/languages";
 import ConfirmDialog from "../components/common/ConfirmDialog";
 import { GeneralSettingsPanel } from "../components/settings/GeneralSettingsPanel";
 import { LogsPanel } from "../components/settings/LogsPanel";
+import { ModelConfigTransfer } from "../components/settings/ModelConfigTransfer";
 import { ModelSettingsPanel } from "../components/settings/ModelSettingsPanel";
 import { ROUTES } from "../app/routes/contracts";
 import { copyTextToClipboard, mergeRuntimeLogs } from "../lib/settingsLogs";
@@ -156,6 +157,7 @@ export default function SettingsPage() {
   const [imageModel, setImageModel] = useState<ImageModel>(requestedModel ?? DEFAULT_MODEL);
   const [providerLookupModel, setProviderLookupModel] = useState<ImageModel | null>(null);
   const [providerReadState, setProviderReadState] = useState<"loading" | "ready" | "error">("loading");
+  const [importRevision, setImportRevision] = useState(0);
   const [providerRevision, setProviderRevision] = useState(0);
   const [modelSaved, setModelSaved] = useSaveConfirmation();
   const { t, i18n } = useTranslation();
@@ -266,7 +268,7 @@ export default function SettingsPage() {
         setProviderReadState("ready");
         setProviderState(state);
         setSavedProviderState(state);
-        setSelectedProviderId(state.profiles.some(profile => profile.id === requestedProvider) ? requestedProvider! : state.active_provider_id);
+        setSelectedProviderId(!importRevision && state.profiles.some(profile => profile.id === requestedProvider) ? requestedProvider! : state.active_provider_id);
       })
       .catch(() => {
         if (cancelled || imageModelRef.current !== modelAtLoadStart) {
@@ -279,7 +281,7 @@ export default function SettingsPage() {
     return () => {
       cancelled = true;
     };
-  }, [providerLookupModel, providerRevision, requestedProvider]);
+  }, [providerLookupModel, providerRevision, requestedProvider, importRevision]);
 
   useEffect(() => {
     getLogSettings().then(setLogSettings).catch(() => {});
@@ -495,6 +497,17 @@ export default function SettingsPage() {
     setProviderSaved(false);
   }
 
+  function handleImported(model: ImageModel) {
+    handleSelectImageModel(model);
+    setSavedImageModel(model);
+    setProviderLookupModel(model);
+    setProviderReadState("loading");
+    setImportRevision(revision => revision + 1);
+    queryClient.setQueryData(["settings", "image-model"], model);
+    void queryClient.invalidateQueries({ queryKey: ["settings"] });
+    void queryClient.invalidateQueries({ queryKey: ["llm-configs"] });
+  }
+
   async function handleConfirmClearLogs() {
     setClearingLogs(true);
     try {
@@ -613,7 +626,12 @@ export default function SettingsPage() {
       </header>
       <div ref={contentRef} className="settings-scroll">
         <div className="settings-sheet">
-          <h2 className="settings-chapter"><activeTab.icon size={20} aria-hidden="true" />{t(activeTab.labelKey)}</h2>
+          <div className="settings-chapter-row">
+            <h2 className="settings-chapter"><activeTab.icon size={20} aria-hidden="true" />{t(activeTab.labelKey)}</h2>
+            {activeTab.id === "model" && (
+              <ModelConfigTransfer disabled={savingSettings || providerReadState === "loading"} onImported={handleImported} />
+            )}
+          </div>
           {!savingSettings && !saveError && hasUnsavedChanges ? <p className="mb-4 text-sm text-muted">{t("studio.settings.unsaved", { defaultValue: "Unsaved changes" })}</p> : null}
           {!savingSettings && !saveError && !hasUnsavedChanges && saveSucceeded ? <p role="status" className="mb-4 text-sm text-success">{t("studio.settings.savedLocally", { defaultValue: "Changes saved." })}</p> : null}
           {savingSettings ? <p role="status" className="mb-4 rounded-lg border border-border-subtle bg-surface px-3 py-2 text-sm text-muted">{t("studio.settings.saving", { defaultValue: "Saving changes…" })}</p> : null}
@@ -654,6 +672,7 @@ export default function SettingsPage() {
             />
           ) : activeTab.id === "model" ? (
             <ModelSettingsPanel
+              key={importRevision}
               t={t}
               imageModel={imageModel}
               modelSaved={modelSaved}

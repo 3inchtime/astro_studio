@@ -26,6 +26,7 @@ mod library_backup;
 mod llm;
 mod model_catalog;
 mod model_registry;
+mod model_transfer;
 mod models;
 mod operations;
 mod projects;
@@ -572,6 +573,7 @@ pub fn run() {
         .manage(operations::Operations::default())
         .manage(batch_export::ExportSessions::default())
         .manage(library_backup::BackupInspections::default())
+        .manage(model_transfer::PendingImport::default())
         .manage(source_images::SelectedImageRegistry::default())
         .manage(commands::canvas::ModelDrop::default())
         .on_window_event(|window, event| {
@@ -597,6 +599,9 @@ pub fn run() {
             provider_diagnostics::diagnose_image_provider,
             provider_diagnostics::get_provider_smoke_plan,
             provider_diagnostics::run_provider_smoke_test,
+            model_transfer::export_model_config,
+            model_transfer::inspect_model_config,
+            model_transfer::finish_model_import,
             commands::settings::save_api_key,
             commands::settings::get_api_key,
             commands::settings::get_model_api_key,

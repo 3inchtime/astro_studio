@@ -61,7 +61,7 @@ fn normalize_provider_endpoint_settings(
     }
 }
 
-fn model_provider_profiles_key(model: &str) -> String {
+pub(crate) fn model_provider_profiles_key(model: &str) -> String {
     format!(
         "{}::{}",
         SETTING_MODEL_PROVIDER_PROFILES_PREFIX,
@@ -69,7 +69,7 @@ fn model_provider_profiles_key(model: &str) -> String {
     )
 }
 
-fn model_active_provider_key(model: &str) -> String {
+pub(crate) fn model_active_provider_key(model: &str) -> String {
     format!(
         "{}::{}",
         SETTING_MODEL_ACTIVE_PROVIDER_PREFIX,
@@ -172,7 +172,7 @@ fn default_provider_profile_for_model(
     })
 }
 
-fn normalize_provider_profiles_state(
+pub(crate) fn normalize_provider_profiles_state(
     model: &str,
     state: ModelProviderProfilesState,
 ) -> Result<ModelProviderProfilesState, AppError> {

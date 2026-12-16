@@ -33,7 +33,7 @@ fn saved_profile(db: &Database, model: &str, id: &str) -> Result<ModelProviderPr
         other => other,
     })
 }
-fn validated_url(value: &str) -> Result<Url, AppError> {
+pub(crate) fn validated_url(value: &str) -> Result<Url, AppError> {
     let url = Url::parse(value).map_err(|_| validation("Invalid provider URL."))?;
     if !matches!(url.scheme(), "http" | "https")
         || url.host_str().is_none()

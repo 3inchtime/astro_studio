@@ -19,7 +19,7 @@ impl Role {
         }
     }
 
-    fn key(self) -> &'static str {
+    pub(crate) fn key(self) -> &'static str {
         match self {
             Self::Layout => "design_layout_llm_config_id",
             Self::Modeling => "design_modeling_llm_config_id",

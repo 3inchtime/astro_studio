@@ -378,8 +378,67 @@ impl Database {
         text: &str,
         kept_ids: &std::collections::HashSet<String>,
     ) -> Result<()> {
+        self.write_credential_batch(&[(key.to_owned(), text.to_owned())], &[], kept_ids)
+    }
+
+    // One journal covers every new secret. Publish all collections and their
+    // routing preferences together, only after the last vault readback succeeds.
+    pub(crate) fn write_credential_batch(
+        &self,
+        collections: &[(String, String)],
+        settings: &[(String, String)],
+        kept_ids: &std::collections::HashSet<String>,
+    ) -> Result<()> {
         let _guard = self.credentials.gate.lock().map_err(|_| unavailable())?;
         self.migrate_credentials_locked()?;
+        let mut provisional = Vec::new();
+        let mut deletions = Vec::new();
+        let mut updates = Vec::new();
+        for (key, text) in collections {
+            if !collection_key(key) {
+                return Err(unavailable());
+            }
+            let value = self.prepare_credential_json(
+                key,
+                text,
+                kept_ids,
+                &mut provisional,
+                &mut deletions,
+            )?;
+            updates.push((key, value));
+        }
+        let mut conn = self.conn.lock().map_err(|_| unavailable())?;
+        let tx = conn.transaction()?;
+        for (key, value) in updates {
+            put(&tx, key, &value)?;
+        }
+        for (key, value) in settings {
+            put(&tx, key, value)?;
+        }
+        let existing = rows(&tx)?;
+        deletions.retain(|reference| {
+            !existing
+                .iter()
+                .any(|(key, text)| key != DELETES && text.contains(reference))
+        });
+        // Publishing the new references and disarming their cleanup is atomic.
+        // A rollback leaves the provisional journal available for the next open.
+        tx.execute("DELETE FROM settings WHERE key=?1", [DELETES])?;
+        if !deletions.is_empty() {
+            put(&tx, DELETES, &serde_json::to_string(&deletions)?)?;
+        }
+        tx.commit()?;
+        self.finish_deletes(&conn)
+    }
+
+    fn prepare_credential_json(
+        &self,
+        key: &str,
+        text: &str,
+        kept_ids: &std::collections::HashSet<String>,
+        provisional: &mut Vec<String>,
+        deletions: &mut Vec<String>,
+    ) -> Result<String> {
         let stored = self.get_setting(key)?;
         let materializing_legacy_profile =
             stored.is_none() && key.starts_with("model_provider_profiles::");
@@ -388,7 +447,6 @@ impl Database {
             .transpose()?
             .unwrap_or(Value::Array(vec![]));
         let mut value: Value = serde_json::from_str(text)?;
-        let mut provisional = Vec::new();
         for item in value.as_array_mut().ok_or_else(unavailable)? {
             let secret = normalize(
                 item.get("api_key")
@@ -430,7 +488,7 @@ impl Database {
                         // Arm recovery before touching the vault. Until the metadata
                         // transaction commits these entries belong to no saved profile.
                         provisional.push(reference.clone());
-                        self.set_setting(DELETES, &serde_json::to_string(&provisional)?)?;
+                        self.set_setting(DELETES, &serde_json::to_string(provisional)?)?;
                         reference
                     }
                 };
@@ -440,7 +498,6 @@ impl Database {
         }
         // Clear/delete removes an unreferenced vault entry after the metadata commit.
         // Replacements retain the old immutable entry so a library rollback still works.
-        let mut deletions = Vec::new();
         for previous in old.as_array().ok_or_else(unavailable)? {
             let Some(reference) = previous
                 .get("credential_ref")
@@ -458,23 +515,7 @@ impl Database {
                 deletions.push(reference.to_owned());
             }
         }
-        let mut conn = self.conn.lock().map_err(|_| unavailable())?;
-        let tx = conn.transaction()?;
-        put(&tx, key, &serde_json::to_string(&value)?)?;
-        let existing = rows(&tx)?;
-        deletions.retain(|reference| {
-            !existing
-                .iter()
-                .any(|(key, text)| key != DELETES && text.contains(reference))
-        });
-        // Publishing the new references and disarming their cleanup is atomic.
-        // A rollback leaves the provisional journal available for the next open.
-        tx.execute("DELETE FROM settings WHERE key=?1", [DELETES])?;
-        if !deletions.is_empty() {
-            put(&tx, DELETES, &serde_json::to_string(&deletions)?)?;
-        }
-        tx.commit()?;
-        self.finish_deletes(&conn)
+        Ok(serde_json::to_string(&value)?)
     }
 }
 

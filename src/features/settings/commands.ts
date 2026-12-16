@@ -152,3 +152,23 @@ export async function getFontSize(): Promise<AppFontSize> {
 export async function saveFontSize(fontSize: AppFontSize): Promise<void> {
   await invoke("save_font_size", { fontSize });
 }
+
+export interface ModelConfigPreview {
+  token: string;
+  providers: number;
+  services: number;
+  keys: number;
+  origins: string[];
+}
+
+export function exportModelConfig(includeKeys: boolean): Promise<ModelConfigPreview | null> {
+  return invoke("export_model_config", { includeKeys });
+}
+
+export function inspectModelConfig(): Promise<ModelConfigPreview | null> {
+  return invoke("inspect_model_config");
+}
+
+export function finishModelImport(token: string, confirm: boolean): Promise<ImageModel | null> {
+  return invoke("finish_model_import", { token, confirm });
+}

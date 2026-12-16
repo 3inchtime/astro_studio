@@ -31,8 +31,17 @@ fn validate_and_store_llm_configs_with_kept_ids(
     configs: Vec<LlmConfig>,
     kept_ids: &std::collections::HashSet<String>,
 ) -> Result<(), AppError> {
+    validate_configs(&configs)?;
+    db.write_credential_json_with_kept_ids(
+        SETTING_LLM_CONFIGS,
+        &serde_json::to_string(&configs)?,
+        kept_ids,
+    )
+}
+
+pub(crate) fn validate_configs(configs: &[LlmConfig]) -> Result<(), AppError> {
     let mut ids = std::collections::HashSet::new();
-    for config in &configs {
+    for config in configs {
         if !ids.insert(config.id.as_str()) {
             return Err(AppError::Validation {
                 message: "Duplicate LLM configuration id".into(),
@@ -59,12 +68,7 @@ fn validate_and_store_llm_configs_with_kept_ids(
         }
     }
 
-    validate_llm_enabled_limits(&configs)?;
-    db.write_credential_json_with_kept_ids(
-        SETTING_LLM_CONFIGS,
-        &serde_json::to_string(&configs)?,
-        kept_ids,
-    )
+    validate_llm_enabled_limits(configs)
 }
 
 fn validate_llm_enabled_limits(configs: &[LlmConfig]) -> Result<(), AppError> {
