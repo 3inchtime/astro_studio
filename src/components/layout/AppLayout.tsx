@@ -36,7 +36,6 @@ import { useTranslation } from "react-i18next";
 import { useTheme } from "../../hooks/useTheme";
 import { useResizable } from "../../hooks/useResizable";
 import { IconButton } from "../common/IconButton";
-import { KeyboardActionHint } from "../common/KeyboardActionHint";
 import { useDialogFocus } from "../../hooks/useDialogFocus";
 import ConversationList from "../sidebar/ConversationList";
 import ProjectsSidebar from "../projects/ProjectsSidebar";
@@ -497,7 +496,6 @@ export default function AppLayout() {
           onClose={() => setUpdateDialogOpen(false)}
         />
         <ControlTooltip key={`tooltip-${location.pathname}${location.search}`} />
-        <KeyboardActionHint key={`shortcut-${location.pathname}`} />
       </div>
     </LayoutContext.Provider>
   );

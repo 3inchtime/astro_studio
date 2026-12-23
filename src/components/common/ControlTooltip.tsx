@@ -1,9 +1,21 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 /** Portal placement keeps keyboard and hover names clear of scrolling panels. */
 export default function ControlTooltip() {
-  const [tip, setTip] = useState<{ text: string; x: number; y: number; side: boolean } | null>(null);
+  const [tip, setTip] = useState<{ text: string; node: HTMLElement } | null>(null);
+  const hint = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const bubble = hint.current;
+    if (!tip || !bubble) return;
+    const rect = tip.node.getBoundingClientRect();
+    const side = !!tip.node.closest(".studio-nav-rail");
+    const x = side ? rect.right + 12 : rect.left + (rect.width - bubble.offsetWidth) / 2;
+    const above = rect.top - bubble.offsetHeight - 8;
+    const y = side ? rect.top + (rect.height - bubble.offsetHeight) / 2 : above >= 8 ? above : rect.bottom + 8;
+    bubble.style.left = Math.max(8, Math.min(x, innerWidth - bubble.offsetWidth - 8)) + "px";
+    bubble.style.top = Math.max(8, Math.min(y, innerHeight - bubble.offsetHeight - 8)) + "px";
+  }, [tip]);
   useEffect(() => {
     let target: HTMLElement | null = null;
     const observer = new MutationObserver(() => {
@@ -11,15 +23,19 @@ export default function ControlTooltip() {
     });
     const hide = () => { observer.disconnect(); target = null; setTip(null); };
     const show = (event: Event) => {
-      const node = event.target instanceof Element ? event.target.closest<HTMLElement>("button[aria-label], a[aria-label], summary[aria-label]") : null;
-      if (!node || node.matches(":disabled, details[open] > summary") || (!node.dataset.controlHint && (node.innerText ?? node.textContent ?? "").trim())) { hide(); return; }
+      const node = event.target instanceof Element ? event.target.closest<HTMLElement>(
+        ':is(button, a, summary, [role="button"], [role="tab"], [role="menuitem"]):is([aria-label], [title])',
+      ) : null;
+      if (!node || node.matches(":disabled, details[open] > summary")) { hide(); return; }
       const text = node.dataset.controlHint || node.getAttribute("title") || node.getAttribute("aria-label");
-      if (!text) return;
+      const visible = (node.innerText ?? node.textContent ?? "").trim();
+      if (!text || (visible && !node.dataset.controlHint && (event.type !== "focusin" || visible === text))) {
+        hide();
+        return;
+      }
       target = node;
       observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden", "aria-hidden", "inert"] });
-      const rect = node.getBoundingClientRect();
-      const side = !!node.closest(".studio-nav-rail");
-      setTip({ text, side, x: side ? rect.right + 12 : Math.max(148, Math.min(innerWidth - 148, rect.left + rect.width / 2)), y: side ? rect.top + rect.height / 2 : rect.top > 64 ? rect.top - 8 : rect.bottom + 40 });
+      setTip({ text, node });
     };
     const leave = (event: Event) => {
       const next = (event as FocusEvent).relatedTarget;
@@ -58,5 +74,5 @@ export default function ControlTooltip() {
       document.removeEventListener("scroll", hide, true);
     };
   }, []);
-  return tip && createPortal(<div role="tooltip" className="studio-control-tooltip" style={{ left: tip.x, top: tip.y, transform: tip.side ? "translateY(-50%)" : "translate(-50%, -100%)" }}>{tip.text}</div>, document.body);
+  return tip && createPortal(<div ref={hint} role="tooltip" className="studio-control-tooltip">{tip.text}</div>, document.body);
 }

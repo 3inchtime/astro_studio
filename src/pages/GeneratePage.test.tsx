@@ -327,7 +327,7 @@ function createDeferred<T>() {
 }
 
 function chooseParameter(label: string, value: string) {
-  const trigger = screen.getByRole("button", { name: label, hidden: true });
+  const trigger = screen.getByRole("button", { name: new RegExp("^" + label + " "), hidden: true });
   fireEvent.mouseDown(trigger);
   fireEvent.click(trigger);
   const option = screen.getAllByRole("option").find(element => element.getAttribute("value") === value);
@@ -336,7 +336,7 @@ function chooseParameter(label: string, value: string) {
 }
 
 function parameterValues(name: string, hidden = false) {
-  fireEvent.click(screen.getByRole("button", { name, hidden }));
+  fireEvent.click(screen.getByRole("button", { name: new RegExp("^" + name + " "), hidden }));
   const options = within(screen.getByRole("listbox")).getAllByRole("option");
   fireEvent.keyDown(document, { key: "Escape" });
   return options.map(option => option.getAttribute("value"));
@@ -947,8 +947,8 @@ describe("GeneratePage", () => {
       expect(getConversationGenerations).toHaveBeenCalledWith("conversation-1");
     });
 
-    fireEvent.click(screen.getByRole("button", {name:"Size"}));
-    fireEvent.change(screen.getByRole("textbox",{name:"sidebar.search"}),{target:{value:"1536"}});
+    fireEvent.click(screen.getByRole("button", {name: /^Size /}));
+    fireEvent.change(screen.getByRole("combobox", { name: "sidebar.search" }),{target:{value:"1536"}});
     fireEvent.click(screen.getByRole("option",{name:"1536x1024"}));
     fireEvent.change(
       screen.getByPlaceholderText("Describe the image you want to generate..."),
@@ -1625,12 +1625,12 @@ describe("GeneratePage", () => {
     });
 
     chooseParameter("Background", "transparent");
-    fireEvent.click(screen.getByRole("button",{name:"Format",hidden:true}));
+    fireEvent.click(screen.getByRole("button",{name: /^Format /,hidden:true}));
     expect(screen.getByRole("option", { name: "JPEG" })).toBeDisabled();
 
     chooseParameter("Background", "auto");
     chooseParameter("Format", "jpeg");
-    fireEvent.click(screen.getByRole("button",{name:"Background",hidden:true}));
+    fireEvent.click(screen.getByRole("button",{name: /^Background /,hidden:true}));
     expect(screen.getByRole("option", { name: "Transparent" })).toBeDisabled();
   });
 
@@ -1873,14 +1873,14 @@ describe("GeneratePage", () => {
     chooseParameter("Resolution", "2K");
     chooseParameter("Aspect ratio", "8:1");
     await chooseModel("gemini-nano-banana-2.1");
-    const res = screen.getByRole("button", { name: "Resolution" });
+    const res = screen.getByRole("button", { name: /^Resolution / });
     expect(res).toHaveTextContent("1K");
     expect(parameterValues("Resolution")).toEqual(["1K", "2K", "4K"]);
     await chooseModel("nano-banana");
-    expect(screen.getByRole("button", { name: "Resolution" })).toBeDisabled();
-    expect(screen.getByRole("button", { name: "Resolution" })).toHaveTextContent("1K");
-    expect(screen.getByRole("button", { name: "Count" })).toBeDisabled();
-    const ratio = screen.getByRole("button", { name: "Aspect ratio" });
+    expect(screen.getByRole("button", { name: /^Resolution / })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Resolution / })).toHaveTextContent("1K");
+    expect(screen.getByRole("button", { name: /^Count / })).toBeDisabled();
+    const ratio = screen.getByRole("button", { name: /^Aspect ratio / });
     expect(ratio).toHaveTextContent("1:1");
     const ratioValues = parameterValues("Aspect ratio");
     expect(ratioValues).not.toContain("8:1");
@@ -1894,17 +1894,17 @@ describe("GeneratePage", () => {
     await chooseModel("gpt-image-2.6-flare");
     expect(formatValues()).toEqual(expect.arrayContaining(["gif", "svg"]));
     chooseParameter("Format", "gif");
-    expect(screen.getByRole("button", { name: "Size" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Size / })).toBeDisabled();
     expect(screen.queryByLabelText("generate.advanced.stream")).not.toBeInTheDocument();
     chooseParameter("Format", "svg");
-    expect(screen.getByRole("button", { name: "Count" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^Count / })).toBeDisabled();
     chooseParameter("Format", "jpeg");
-    fireEvent.click(screen.getByRole("button", { name: "Background", hidden: true }));
+    fireEvent.click(screen.getByRole("button", { name: /^Background /, hidden: true }));
     expect(within(screen.getByRole("listbox")).getAllByRole("option").find(option => option.getAttribute("value") === "transparent")).toBeDisabled();
     fireEvent.keyDown(document, { key: "Escape" });
     await chooseModel("gpt-image-2.5-sunburst");
     expect(formatValues()).not.toContain("gif");
-    fireEvent.click(screen.getByRole("button", { name: "Size" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Size / }));
     expect(within(screen.getByRole("listbox")).getByRole("option", { name: /3840x2160.*experimental/i })).toBeEnabled();
     fireEvent.keyDown(document, { key: "Escape" });
     await chooseModel("gpt-image-2");
@@ -1961,7 +1961,7 @@ describe("GeneratePage", () => {
     await chooseModel("gpt-image-2.6-sunburst");
     chooseParameter("Count", "4");
     chooseParameter("Format", "svg");
-    expect(screen.getByRole("button",{name:"Count"})).toHaveTextContent("1");
+    expect(screen.getByRole("button",{name: /^Count /})).toHaveTextContent("1");
     fireEvent.change(
       screen.getByPlaceholderText("Describe the image you want to generate..."),
       { target: { value: "A vector logo" } },

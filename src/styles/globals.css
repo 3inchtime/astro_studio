@@ -430,18 +430,6 @@
 }
 
 @layer components {
-  .studio-keyboard-hint {
-    position: fixed;
-    z-index: 200;
-    pointer-events: none;
-    max-width: min(260px, calc(100% - 12px));
-    padding: 4px 8px;
-    border-radius: 5px;
-    color: var(--color-primary-foreground);
-    background: var(--color-primary);
-    font-size: var(--text-xs);
-    overflow-wrap: anywhere;
-  }
   .studio-icon-button {
     display: inline-flex;
     align-items: center;

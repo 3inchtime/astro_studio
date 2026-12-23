@@ -50,6 +50,12 @@ async function check(width, height, locale, theme, fontSize) {
   }
 
   await visit("/projects/p", ".project-home h1");
+  const navLink = first(".studio-destinations a");
+  await navLink.focus();
+  await verify(".studio-control-tooltip, .studio-keyboard-hint", tips =>
+    tips.length === 1 && tips[0].innerText === document.activeElement.ariaLabel, "missing or duplicate navigation hint");
+  await page.keyboard.press("Escape");
+  if (await page.locator("[role=tooltip]").count()) fail("Escape left navigation hint visible");
   await verify(".project-home h1", ([title]) =>
     title.clientHeight <= parseFloat(getComputedStyle(title).lineHeight) * 2 + 1, "project heading exceeds two lines");
   await verify(".proof-tools", ([form]) => {
@@ -111,6 +117,13 @@ async function check(width, height, locale, theme, fontSize) {
   await more.first().press("Enter");
   await page.keyboard.press("Shift+Tab");
   if (await openMenus.count()) fail("image menu stayed open after tabbing away");
+  const outputs = page.locator(".composer-output-choices .custom-select-trigger");
+  await outputs.last().press("Enter");
+  await first("[data-select-popup] input").waitFor();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Shift+Tab");
+  if (await page.locator("[data-select-popup]").count() ||
+    !await outputs.first().evaluate(el => el === document.activeElement)) fail("reverse Tab left the composer parameter row");
   const advanced = first(".proof-advanced-toggle");
   await advanced.press("Enter");
   await first("body > .composer-advanced-panel").waitFor();
@@ -125,6 +138,12 @@ async function check(width, height, locale, theme, fontSize) {
   const advancedChoice = first("body > .composer-advanced-panel .custom-select-trigger:enabled");
   if (!await advancedChoice.evaluate(el => el === document.activeElement)) fail("Tab went behind the advanced panel");
   await advancedChoice.press("Enter");
+  await first("[data-select-popup]").waitFor();
+  await page.keyboard.press("Tab");
+  const nextChoice = page.locator("body > .composer-advanced-panel .custom-select-trigger:enabled").nth(1);
+  if (await page.locator("[data-select-popup]").count() ||
+    !await nextChoice.evaluate(el => el === document.activeElement)) fail("Tab did not advance to next parameter");
+  await nextChoice.press("Enter");
   await first("[data-select-popup]").waitFor();
   await page.keyboard.press("Escape");
   await first("[data-select-popup]").waitFor({ state: "detached" });

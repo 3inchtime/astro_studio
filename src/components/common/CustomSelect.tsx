@@ -40,6 +40,9 @@ export default function CustomSelect({
 
   const { t } = useTranslation();
   const labelId = useId();
+  const listId = useId();
+  const listRef = useRef<HTMLDivElement>(null);
+  const [highlight, setHighlight] = useState<string | null>(null);
   const [position, setPosition] = useState<CSSProperties>({});
   useLayoutEffect(() => {
     if (!isOpen) return;
@@ -65,11 +68,24 @@ export default function CustomSelect({
     opt.label.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  useEffect(() => {
-    if (isOpen && searchInputRef.current) {
-      searchInputRef.current.focus();
-    }
+  const searchable = options.length > 5;
+  const enabled = filteredOptions.filter(option => !option.disabled);
+  const active = enabled.find(option => option.value === (highlight ?? value)) ?? enabled[0];
+  const activeId = active ? listId + "-" + filteredOptions.indexOf(active) : undefined;
+
+  useLayoutEffect(() => {
+    if (isOpen) (searchInputRef.current ?? listRef.current)?.focus({ preventScroll: true });
   }, [isOpen]);
+  useLayoutEffect(() => {
+    if (isOpen && activeId) document.getElementById(activeId)?.scrollIntoView?.({ block: "nearest" });
+  }, [isOpen, activeId]);
+
+  function close(restoreFocus: boolean) {
+    setIsOpen(false);
+    setSearchQuery("");
+    setHighlight(null);
+    if (restoreFocus) triggerRef.current?.focus();
+  }
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -79,16 +95,13 @@ export default function CustomSelect({
         triggerRef.current &&
         !triggerRef.current.contains(event.target as Node)
       ) {
-        setIsOpen(false);
-        setSearchQuery("");
+        close(false);
       }
     };
 
     const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && isOpen) {
-        setIsOpen(false);
-        setSearchQuery("");
-        triggerRef.current?.focus();
+      if (event.key === "Escape" && !event.isComposing && event.keyCode !== 229) {
+        close(true);
       }
     };
 
@@ -105,20 +118,36 @@ export default function CustomSelect({
 
   const handleSelect = (optionValue: string) => {
     onChange(optionValue);
-    setIsOpen(false);
-    setSearchQuery("");
-    triggerRef.current?.focus();
+    close(true);
   };
 
-  const handleKeyDown = (event: React.KeyboardEvent) => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      setIsOpen(!isOpen);
-    } else if (event.key === "ArrowDown" && !isOpen) {
-      event.preventDefault();
-      setIsOpen(true);
+  function handleKeyDown(event: React.KeyboardEvent) {
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    const { key } = event;
+    if (!isOpen) {
+      if (["Enter", " ", "ArrowDown", "ArrowUp"].includes(key)) {
+        event.preventDefault();
+        setIsOpen(true);
+      }
+      return;
     }
-  };
+    if (key === "Tab") {
+      // Restore the trigger before native traversal so Tab follows the form, not the portal.
+      close(true);
+      return;
+    }
+    if (key === "Enter" || (key === " " && !searchable)) {
+      event.preventDefault();
+      if (active) handleSelect(active.value);
+      return;
+    }
+    if (key === "ArrowDown" || key === "ArrowUp") {
+      event.preventDefault();
+      if (!active) return;
+      const step = key === "ArrowDown" ? 1 : -1;
+      setHighlight(enabled[(enabled.indexOf(active) + step + enabled.length) % enabled.length].value);
+    }
+  }
 
   return (
     <div className={`custom-select custom-select-${size} ${className}`}>
@@ -133,13 +162,14 @@ export default function CustomSelect({
         type="button"
         aria-haspopup="listbox"
         aria-expanded={isOpen}
-        aria-labelledby={label ? labelId : undefined}
+        aria-labelledby={label ? `${labelId} ${listId}-value` : undefined}
+        aria-controls={isOpen ? listId : undefined}
         disabled={disabled}
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={() => isOpen ? close(true) : setIsOpen(true)}
         onKeyDown={handleKeyDown}
         className="custom-select-trigger focus-ring"
       >
-        <span className="custom-select-value">
+        <span id={listId + "-value"} className="custom-select-value">
           {selectedOption?.label || placeholder}
         </span>
         <ChevronDown
@@ -154,8 +184,7 @@ export default function CustomSelect({
       {isOpen && createPortal(
           <motion.div
             ref={panelRef}
-            role="listbox"
-            aria-labelledby={label ? labelId : undefined}
+            onKeyDown={handleKeyDown}
             data-select-popup="" style={position} className="custom-select-panel"
             initial={{ opacity: 0, y: -8, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -163,13 +192,21 @@ export default function CustomSelect({
             transition={{ duration: 0.15, ease: [0.22, 1, 0.36, 1] }}
           >
             {/* Search Input */}
-            {options.length > 5 && (
+            {searchable && (
               <div className="custom-select-search">
                 <input
                   ref={searchInputRef}
                   type="text"
+                  role="combobox"
+                  aria-expanded="true"
+                  aria-autocomplete="list"
+                  aria-controls={listId}
+                  aria-activedescendant={activeId}
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
+                  onChange={event => {
+                    setSearchQuery(event.target.value);
+                    setHighlight(null);
+                  }}
                   placeholder={t("sidebar.search")} aria-label={t("sidebar.search")}
                   className="custom-select-search-input"
                   onClick={(e) => e.stopPropagation()}
@@ -178,13 +215,18 @@ export default function CustomSelect({
             )}
 
             {/* Options List */}
-            <div className="custom-select-options">
+            <div className="custom-select-options" ref={listRef} id={listId} role="listbox"
+              aria-labelledby={label ? labelId : undefined}
+              tabIndex={-1} aria-activedescendant={searchable ? undefined : activeId}>
               {filteredOptions.length === 0 ? (
                 <div className="custom-select-empty">{t("sidebar.noResults")}</div>
               ) : (
-                filteredOptions.map((option) => (
+                filteredOptions.map((option, index) => (
                   <button
                     key={option.value}
+                    id={listId + "-" + index}
+                    tabIndex={-1}
+                    data-active={option === active || undefined}
                     type="button"
                     role="option" value={option.value}
                     aria-selected={option.value === value}
