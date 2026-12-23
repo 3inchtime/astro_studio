@@ -382,7 +382,7 @@ export function ModelSettingsPanel({
                 <ProviderDiagnostics model={imageModel} profile={selectedProvider} dirty={providerDirty} />
 
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-3">
-                  <p className="text-xs text-muted">
+                  <p className="wrap-anywhere text-xs text-muted">
                     {selectedProviderIsActive
                       ? `${selectedProvider.name} · ${t("settings.activeProvider")}`
                       : `${selectedProvider.name} · ${t("settings.providers")}`}

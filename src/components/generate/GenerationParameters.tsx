@@ -15,7 +15,7 @@ import type {
 } from "../../types";
 import type { GenerationComposerProps } from "./GenerationComposer";
 import ConfiguredModelPicker from "./ConfiguredModelPicker";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import ImageAdvancedControls from "./ImageAdvancedControls";
 import { createPortal } from "react-dom";
 import CustomSelect from "../common/CustomSelect";
@@ -98,26 +98,35 @@ export default function GenerationParameters({
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
   const [panelStyle, setPanelStyle] = useState<React.CSSProperties>({});
+  useLayoutEffect(() => {
+    if (advancedOpen) panelRef.current?.querySelector<HTMLButtonElement>("button:enabled")?.focus();
+  }, [advancedOpen]);
   const closeAdvanced = () => {
     if (!advanced.current) return;
     advanced.current.open = false;
     advanced.current.querySelector("summary")?.focus();
   };
   useEffect(() => {
-    const close = (event: PointerEvent | KeyboardEvent) => {
+    const close = (event: PointerEvent | FocusEvent | KeyboardEvent) => {
       const details = advanced.current;
       if (!details?.open) return;
       if (event instanceof KeyboardEvent) {
-        if (event.key !== "Escape") return;
+        if (event.key !== "Escape" || event.isComposing ||
+          panelRef.current?.querySelector('[aria-haspopup="listbox"][aria-expanded="true"]')) return;
         closeAdvanced();
-      } else if (!details.contains(event.target as Node) && !panelRef.current?.contains(event.target as Node) && !(event.target as Element).closest("[data-select-popup]")) details.open = false;
+      } else if (event.target instanceof Element && !details.contains(event.target) &&
+        !panelRef.current?.contains(event.target) && !event.target.closest("[data-select-popup]")) {
+        details.open = false;
+      }
     };
     const resize = () => { if (advanced.current) advanced.current.open = false; };
     document.addEventListener("pointerdown", close);
+    document.addEventListener("focusin", close);
     document.addEventListener("keydown", close);
     window.addEventListener("resize", resize);
     return () => {
       document.removeEventListener("pointerdown", close);
+      document.removeEventListener("focusin", close);
       document.removeEventListener("keydown", close);
       window.removeEventListener("resize", resize);
     };

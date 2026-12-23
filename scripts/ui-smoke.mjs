@@ -96,14 +96,41 @@ async function check(width, height, locale, theme, fontSize) {
     buttons.some(btn => btn.offsetWidth > 0) === (innerWidth < 960), "redundant sidebar toggle");
   await verify(".composer-parameter-choices .configured-model-picker > label", ([label]) =>
     label.clientWidth <= 1 || label.scrollWidth <= label.clientWidth + 1, "clipped model label");
+  const more = page.locator(".proof-image-sheet .proof-image-more summary");
+  const openMenus = page.locator(".proof-image-more[open]");
+  await more.first().click();
+  await more.last().click();
+  if (await openMenus.count() !== 1 || !await more.last().evaluate(el => el.parentElement.open)) fail("multiple image menus open");
+  const prompt = first(".proof-composer textarea");
+  await prompt.click();
+  if (await openMenus.count() || !await prompt.evaluate(el => el === document.activeElement)) fail("outside click on prompt did not dismiss image menu");
+  await more.first().press("Enter");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Escape");
+  if (await openMenus.count() || !await more.first().evaluate(el => el === document.activeElement)) fail("image menu did not return focus on Escape");
+  await more.first().press("Enter");
+  await page.keyboard.press("Shift+Tab");
+  if (await openMenus.count()) fail("image menu stayed open after tabbing away");
   const advanced = first(".proof-advanced-toggle");
-  await advanced.click();
+  await advanced.press("Enter");
   await first("body > .composer-advanced-panel").waitFor();
   await verify("body > .composer-advanced-panel", ([panel]) => {
     const rect = panel.getBoundingClientRect();
     const icon = panel.querySelector(".composer-advanced-heading svg").getBoundingClientRect();
     return rect.y >= 0 && rect.bottom <= innerHeight && icon.width === icon.height && icon.width >= 16;
   }, "advanced panel geometry");
+  await verify("body > .composer-advanced-panel", ([panel]) =>
+    panel.querySelector("button") === document.activeElement, "advanced panel did not receive keyboard focus");
+  await page.keyboard.press("Tab");
+  const advancedChoice = first("body > .composer-advanced-panel .custom-select-trigger:enabled");
+  if (!await advancedChoice.evaluate(el => el === document.activeElement)) fail("Tab went behind the advanced panel");
+  await advancedChoice.press("Enter");
+  await first("[data-select-popup]").waitFor();
+  await page.keyboard.press("Escape");
+  await first("[data-select-popup]").waitFor({ state: "detached" });
+  if (!await page.evaluate(() => document.activeElement.matches("body > .composer-advanced-panel .custom-select-trigger"))) {
+    fail("Escape dismissed advanced settings together with the listbox");
+  }
   await page.keyboard.press("Escape");
   await first("body > .composer-advanced-panel").waitFor({ state: "detached" });
   if (!await advanced.evaluate(btn => btn === document.activeElement)) fail("advanced trigger did not regain focus");
@@ -132,6 +159,14 @@ async function check(width, height, locale, theme, fontSize) {
     const [a,b] = fields.map(field => field.getBoundingClientRect());
     return a.height === b.height && a.y === b.y && a.bottom <= innerHeight - 4;
   }, "credential fields misaligned or not fully visible");
+  const verifySettingsWidth = () => verify(".settings-scroll", ([sheet]) =>
+    sheet.scrollWidth <= sheet.clientWidth + 1, "long provider name overflowed settings");
+  await verifySettingsWidth();
+  if (locale === "de") {
+    await page.setViewportSize({ width: 1001, height: 680 });
+    await verifySettingsWidth();
+    await page.setViewportSize({ width, height });
+  }
   await visit("/modeling", ".modeling-start button");
   await visit("/canvas", ".canvas-document-bar h1");
   const inspector = first('[aria-controls="canvas-inspector"]');

@@ -1,7 +1,7 @@
 import { Copy, Download, MoreHorizontal, Trash2, Wand2 } from "lucide-react";
 import { IconButton } from "../common/IconButton";
 import { motion } from "framer-motion";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   toAssetUrl,
   copyImageToClipboard,
@@ -58,6 +58,16 @@ function ImageActions({
 >) {
   const { t } = useTranslation();
   const menu = useRef<HTMLDetailsElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const dismiss = (event: Event) => {
+      const details = menu.current;
+      if (details && !details.contains(event.target as Node)) details.open = false;
+    };
+    document.addEventListener("pointerdown", dismiss, true);
+    return () => document.removeEventListener("pointerdown", dismiss, true);
+  }, [menuOpen]);
   function closeMenu() {
     if (!menu.current) return;
     menu.current.open = false;
@@ -127,9 +137,18 @@ function ImageActions({
             className="focus-ring inline-flex min-h-8 items-center gap-1.5 rounded px-2 text-xs font-medium text-primary hover:bg-subtle"
           />
         )}
-        <details className="proof-image-more" ref={menu} onKeyDown={event => {
-          if (event.key === "Escape" && menu.current?.open) { event.stopPropagation(); closeMenu(); }
-        }}>
+        <details
+          className="proof-image-more"
+          name="proof-image-actions"
+          ref={menu}
+          onToggle={event => setMenuOpen(event.currentTarget.open)}
+          onBlur={({ currentTarget, relatedTarget }) => {
+            if (relatedTarget && !currentTarget.contains(relatedTarget)) currentTarget.open = false;
+          }}
+          onKeyDown={event => {
+            if (event.key === "Escape" && menu.current?.open) { event.stopPropagation(); closeMenu(); }
+          }}
+        >
           <summary className="focus-ring" aria-label={t("library.more")} title={t("library.more")}><MoreHorizontal size={16} /></summary>
           <div className="proof-image-more-menu">
             {onReuseRecipe && (["edit", "generate"] as const).map(mode => (
