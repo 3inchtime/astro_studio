@@ -162,14 +162,14 @@ export function LogsPanel({
                       <span className={`rounded-[4px] px-1.5 py-0.5 text-xs font-semibold ${levelColors[log.level] || "bg-surface text-foreground"}`}>
                         {log.level}
                       </span>
-                      <span className="text-muted">{log.target}</span>
+                      <span className="wrap-anywhere text-muted">{log.target}</span>
                     </div>
                     {log.target === "tauri::protocol::asset" && log.message.startsWith("File does not exist at path:") ? (
                       <details className="min-w-0">
-                        <summary className="cursor-pointer break-words">{t("log.missingAsset", { name: log.message.split(/[\\/]/).pop() })}</summary>
+                        <summary className="cursor-pointer wrap-anywhere">{t("log.missingAsset", { name: log.message.split(/[\\/]/).pop() })}</summary>
                         <p className="mt-1 whitespace-pre-wrap break-all text-muted">{log.message}</p>
                       </details>
-                    ) : <p className="mt-1 whitespace-pre-wrap break-words text-foreground">{log.message}</p>}
+                    ) : <p className="mt-1 whitespace-pre-wrap wrap-anywhere text-foreground">{log.message}</p>}
                   </div>
                 ))}
               </div>

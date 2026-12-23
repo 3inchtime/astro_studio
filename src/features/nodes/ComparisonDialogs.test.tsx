@@ -1,6 +1,10 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { IMAGE_MODEL_CATALOG } from "../../lib/modelCatalog";
+import de from "../../locales/nodes.de.json";
+import en from "../../locales/nodes.en.json";
+import es from "../../locales/nodes.es.json";
+import fr from "../../locales/nodes.fr.json";
 import { ComparisonResultsDialog, ComparisonSetupDialog, type ComparisonRun } from "./ComparisonDialogs";
 
 vi.mock("react-i18next", () => ({
@@ -13,6 +17,10 @@ afterEach(cleanup);
 const [first, second, third] = IMAGE_MODEL_CATALOG;
 
 describe("model comparison dialogs", () => {
+  it.each(Object.entries({ de, en, es, fr }))("uses count-independent request and image labels in %s", (_, translation) => {
+    expect(translation.compare.estimate).toMatch(/^\p{L}.+ \{\{requests\}\} · \p{L}.+ \{\{images\}\}$/u);
+  });
+
   it("offers configuration and disables submission when no eligible models are configured", () => {
     render(<ComparisonSetupDialog options={[]} onStart={vi.fn()} onClose={vi.fn()} />);
     expect(screen.queryByRole("checkbox")).toBeNull();

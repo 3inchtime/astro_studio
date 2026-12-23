@@ -84,7 +84,7 @@
   "compare": {
     "setup": "Compare models",
     "choose": "Select at least two models",
-    "estimate": "{{requests}} requests · {{images}} expected images",
+    "estimate": "Requests {{requests}} · Expected images {{images}}",
     "start": "Run comparison",
     "results": "Comparison results",
     "retry": "Retry this model",

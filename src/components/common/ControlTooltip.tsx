@@ -9,9 +9,10 @@ export default function ControlTooltip() {
     const bubble = hint.current;
     if (!tip || !bubble) return;
     const rect = tip.node.getBoundingClientRect();
-    const side = !!tip.node.closest(".studio-nav-rail");
-    const x = side ? rect.right + 12 : rect.left + (rect.width - bubble.offsetWidth) / 2;
     const above = rect.top - bubble.offsetHeight - 8;
+    const side = !!tip.node.closest(".studio-nav-rail") ||
+      (above < 8 && !!tip.node.closest(".composer-advanced-heading") && rect.right + 20 + bubble.offsetWidth <= innerWidth);
+    const x = side ? rect.right + 12 : rect.left + (rect.width - bubble.offsetWidth) / 2;
     const y = side ? rect.top + (rect.height - bubble.offsetHeight) / 2 : above >= 8 ? above : rect.bottom + 8;
     bubble.style.left = Math.max(8, Math.min(x, innerWidth - bubble.offsetWidth - 8)) + "px";
     bubble.style.top = Math.max(8, Math.min(y, innerHeight - bubble.offsetHeight - 8)) + "px";

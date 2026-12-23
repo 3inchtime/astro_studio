@@ -12,7 +12,7 @@ async function check(width, height, locale, theme, fontSize) {
   page.setDefaultTimeout(6000);
   const fail = message => failures.push(`${width} ${locale} ${new URL(page.url()).pathname}: ${message}`);
   page.on("pageerror", error => fail(error.message));
-  await page.addInitScript(installFixture, { locale, theme, fontSize });
+  await page.addInitScript(installFixture, { locale, theme, fontSize, longSettings: true });
   await page.route("**/*", route => {
     const { origin, pathname } = new URL(route.request().url());
     if (origin !== "http://localhost") return route.abort();
@@ -87,6 +87,11 @@ async function check(width, height, locale, theme, fontSize) {
   }
 
   await visit("/projects/p/chat/c", ".proof-image-sheet [data-preview-image-id]");
+  await verify(".proof-composer-options", ([row]) =>
+    row.scrollWidth <= row.clientWidth + 1, "default generation actions require horizontal scrolling");
+  await verify(".proof-composer-options .model-picker-trigger span", ([name]) =>
+    name.closest(".proof-composer-options").clientWidth < 580 || name.scrollWidth <= name.clientWidth + 1,
+    "model name clipped despite available toolbar space");
   await verify(".proof-image-sheet .proof-image-actions", rows => rows.length === 2 && rows.every(row => {
     const bounds = row.getBoundingClientRect();
     const buttons = [...row.querySelectorAll("button")].filter(btn => btn.offsetWidth);
@@ -160,6 +165,23 @@ async function check(width, height, locale, theme, fontSize) {
       input.offsetHeight === 36, "sidebar size changed after visiting generation");
   }
 
+  await visit("/generate", ".generation-mode");
+  await page.locator(".generation-mode").last().click();
+  await first(".react-flow textarea").fill("Studio lights");
+  await first(".workflow-secondary").click();
+  const choices = page.locator(".comparison-options input:enabled");
+  await choices.nth(1).waitFor();
+  const checkComparison = () => verify(".comparison-header, .comparison-dialog footer output, .comparison-primary",
+    controls => controls.length === 3 && controls.every(control => {
+      const r = control.getBoundingClientRect();
+      return r.top >= 0 && r.bottom <= innerHeight && control.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    }), "comparison header, estimate or start button out of reach");
+  await checkComparison();
+  await choices.nth(1).press("Space");
+  if (await first(".comparison-primary").isDisabled()) fail("comparison did not enable after choosing a second model");
+  await choices.last().focus();
+  await checkComparison();
+  await page.keyboard.press("Escape");
   await visit("/favorites", ".favorite-folder-links");
   await verify(".proof-scroll, .favorite-folder-links", elements =>
     elements.every(el => el.scrollWidth <= el.clientWidth + 1), "folder text leaks into adjacent cards");
@@ -178,14 +200,18 @@ async function check(width, height, locale, theme, fontSize) {
     const [a,b] = fields.map(field => field.getBoundingClientRect());
     return a.height === b.height && a.y === b.y && a.bottom <= innerHeight - 4;
   }, "credential fields misaligned or not fully visible");
+  await first("#llm-api-key").waitFor();
   const verifySettingsWidth = () => verify(".settings-scroll", ([sheet]) =>
-    sheet.scrollWidth <= sheet.clientWidth + 1, "long provider name overflowed settings");
+    sheet.scrollWidth <= sheet.clientWidth + 1, "long image or language provider name overflowed settings");
   await verifySettingsWidth();
   if (locale === "de") {
     await page.setViewportSize({ width: 1001, height: 680 });
     await verifySettingsWidth();
     await page.setViewportSize({ width, height });
   }
+  await visit("/settings?tab=logs", ".settings-log-stream .whitespace-pre-wrap");
+  await verify(".settings-log-stream", ([stream]) =>
+    stream.scrollWidth <= stream.clientWidth + 1, "runtime log target or message overflowed");
   await visit("/modeling", ".modeling-start button");
   await visit("/canvas", ".canvas-document-bar h1");
   const inspector = first('[aria-controls="canvas-inspector"]');

@@ -57,6 +57,7 @@ export function ComparisonSetupDialog({ options, initialModels = [], settingsMod
   const [checked, setChecked] = useState(initialModels);
   const selected = options.filter(option => !option.disabledReason && checked.includes(option.model));
   return <Dialog title={t("nodes.compare.setup")} onClose={onClose}>
+    <div className="comparison-models">
     <fieldset className="comparison-options" aria-busy={loading}><legend>{t("nodes.compare.choose")}</legend>
       {!loading && options.length === 0 && <p role="status">{t("modelPicker.empty")} <ImageModelSettingsLink model={settingsModel} /></p>}
       {[...new Set(options.map(option => option.provider))].map(provider => <div key={provider} className="comparison-provider">
@@ -71,6 +72,7 @@ export function ComparisonSetupDialog({ options, initialModels = [], settingsMod
         </label>)}</div>
       </div>)}
     </fieldset>
+    </div>
     <footer><output>{t("nodes.compare.estimate", { requests: selected.length, images: selected.reduce((sum, option) => sum + option.imageCount, 0) })}</output>
       <button className="comparison-primary" type="button" disabled={selected.length < 2}
         onClick={() => onStart(selected.map(option => option.model))}>{t("nodes.compare.start")}<ArrowRight size={15} aria-hidden /></button></footer>

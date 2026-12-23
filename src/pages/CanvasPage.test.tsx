@@ -736,6 +736,10 @@ describe("CanvasPage", () => {
     expect(saveCanvasDocument.mock.invocationCallOrder[0]).toBeLessThan(
       editImage.mock.invocationCallOrder[0],
     );
+    const requestId = editImage.mock.calls[0][0].clientRequestId;
+    await screen.findByText(
+      `Canvas objects: canvas-result:${requestId}:a,canvas-result:${requestId}:b`,
+    );
     fireEvent.keyDown(window, { key: "z", metaKey: true });
     await screen.findByText("Canvas objects: none");
     fireEvent.keyDown(window, { key: "x" });

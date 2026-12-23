@@ -326,6 +326,7 @@ export function LlmConfigSection() {
         </h3>
         <IconButton
           icon={Plus}
+          showLabel={!hasConfigs}
           label={t("settings.addOptimizationService")}
           onClick={handleAdd}
           disabled={saveMutation.isPending}
@@ -352,8 +353,8 @@ export function LlmConfigSection() {
         aria-busy={saveMutation.isPending}
         className="min-w-0 border-0 p-0"
       >
-        <div className="settings-provider-layout">
-          <section className="space-y-3 xl:border-r xl:border-border-subtle xl:pr-4">
+        <div className={hasConfigs ? "settings-provider-layout" : undefined}>
+          {(hasConfigs || isLoading || isError) && <section className="min-w-0 space-y-3 xl:border-r xl:border-border-subtle xl:pr-4">
             <div>
               <h4 className="text-sm font-semibold text-foreground">
                 {t("settings.llm.savedServices")}
@@ -369,19 +370,6 @@ export function LlmConfigSection() {
             {isError && (
               <div className="rounded-lg border border-error/20 bg-surface px-3 py-3 text-xs text-error">
                 {t("settings.llm.loadError")}
-              </div>
-            )}
-
-            {!isLoading && !isError && !hasConfigs && !showNewForm && (
-              <div className="rounded-lg border border-dashed border-border-subtle bg-surface px-3 py-6 text-center">
-                <Sparkles
-                  size={18}
-                  className="mx-auto text-muted"
-                  strokeWidth={1.5}
-                />
-                <p className="mt-2 text-xs text-muted">
-                  {t("settings.llm.emptyTitle")}
-                </p>
               </div>
             )}
 
@@ -420,7 +408,7 @@ export function LlmConfigSection() {
                 </div>
               );
             })}
-          </section>
+          </section>}
 
           <section className="min-w-0">
             {showNewForm ? (
@@ -436,7 +424,7 @@ export function LlmConfigSection() {
                 />
 
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-3">
-                  <p className="text-xs text-muted">
+                  <p className="wrap-anywhere text-xs text-muted">
                     {selectedConfig.name || t("settings.llm.untitled")} ·{" "}
                     {t(llmProtocols[selectedConfig.protocol].i18nKey)}
                   </p>
@@ -494,12 +482,13 @@ export function LlmConfigSection() {
 
 
               </div>
-            ) : (
-              <div className="flex h-full min-h-[220px] flex-col items-center justify-center rounded-[12px] border border-dashed border-border-subtle bg-surface text-center">
-                <Sparkles size={22} className="text-muted" strokeWidth={1.5} />
-                <p className="mt-3 text-xs text-muted">
-                  {t("settings.llm.emptyHint")}
-                </p>
+            ) : !isLoading && !isError && (
+              <div className="flex items-center gap-3 rounded-lg border border-dashed border-border-subtle bg-surface p-4">
+                <Sparkles size={18} className="shrink-0 text-muted" strokeWidth={1.5} aria-hidden />
+                <div>
+                  <p className="text-sm font-medium">{t("settings.llm.emptyTitle")}</p>
+                  <p className="text-xs text-muted">{t("settings.llm.emptyHint")}</p>
+                </div>
               </div>
             )}
           </section>
@@ -564,6 +553,7 @@ function NewConfigForm({ onSave, onCancel }: NewConfigFormProps) {
               {t("settings.llm.formName")}
             </span>
             <input
+              autoFocus
               type="text"
               value={config.name}
               onChange={(e) => setConfig({ ...config, name: e.target.value })}

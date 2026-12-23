@@ -100,10 +100,12 @@ describe("LlmConfigSection", () => {
 
   it("creates disabled configs by default", async () => {
     renderSection();
-
-    fireEvent.click(
-      screen.getByRole("button", { name: "settings.addOptimizationService" }),
-    );
+    await screen.findByText("settings.llm.emptyTitle");
+    const add = screen.getByRole("button", { name: "settings.addOptimizationService" });
+    expect(add).toHaveTextContent("settings.addOptimizationService");
+    fireEvent.click(add);
+    expect(screen.getByRole("textbox", { name: "settings.llm.formName" })).toHaveFocus();
+    expect(screen.queryByText("settings.llm.emptyTitle")).toBeNull();
 
     await waitFor(() => {
       expect(

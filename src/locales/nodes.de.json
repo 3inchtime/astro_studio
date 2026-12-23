@@ -84,7 +84,7 @@
   "compare": {
     "setup": "Modelle vergleichen",
     "choose": "Mindestens zwei Modelle auswählen",
-    "estimate": "{{requests}} Anfragen · {{images}} Bilder erwartet",
+    "estimate": "Anfragen {{requests}} · Erwartete Bilder {{images}}",
     "start": "Vergleich starten",
     "results": "Vergleichsergebnisse",
     "retry": "Dieses Modell erneut versuchen",

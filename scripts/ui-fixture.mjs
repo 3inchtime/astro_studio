@@ -1,5 +1,5 @@
 // Local Tauri responses for the production bundle. Only static build assets are served.
-export function installFixture({ locale, theme, fontSize }) {
+export function installFixture({ locale, theme, fontSize, longSettings = false }) {
   localStorage.setItem("i18nextLng", locale);
   localStorage.setItem("astro-theme", theme);
   const stamp = "2026-12-01T09:30:00Z";
@@ -51,6 +51,11 @@ export function installFixture({ locale, theme, fontSize }) {
         case "get_prompt_extractions": return [{ ...record, id: "e", image_path: "a", prompt: longName }];
         case "get_trash_settings": return { retention_days: 30 };
         case "get_log_settings": return { enabled: true, retention_days: 7 };
+        case "get_runtime_logs": return longSettings
+          ? [{ sequence: 1, timestamp: stamp, level: "info", target: longName, message: longName }] : [];
+        case "get_llm_configs": return longSettings && location.pathname === "/settings"
+          ? [{ id: "llm", name: longName, model: longName, base_url: "https://example.invalid",
+              enabled: false, api_key_configured: false, protocol: "openai", capability: "text" }] : [];
         case "get_logs": return { logs: [], total: 0 };
         case "get_model_provider_profiles":
           return { active_provider_id: "default", profiles: [{

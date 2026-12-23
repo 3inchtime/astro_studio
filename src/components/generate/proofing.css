@@ -158,7 +158,8 @@
   border-top: 1px solid var(--color-border-subtle); padding-top: 4px;
 }
 .proof-composer-options {
-  display: flex; flex: 1; min-width: 0; align-items: center; gap: 6px;
+  container: parameter-bar / inline-size;
+  display: flex; flex: 1; min-width: 0; align-items: center; gap: 4px;
   overflow-x: auto; scrollbar-width: thin; padding: 4px;
 }
 .proof-composer-options > *, .proof-composer-tools > * { flex: none; }
@@ -180,7 +181,7 @@
   block-size: var(--mode-size);
   inline-size: var(--mode-size);
 }
-.proof-composer-footer .composer-output-choices > .composer-parameter-field { padding-inline: 10px 0; }
+.proof-composer-footer .composer-output-choices > .composer-parameter-field { padding-inline: 6px 0; }
 .proof-composer-footer .composer-output-choices .custom-select-trigger {
   height: calc(var(--control-height) - 2px);
   min-height: 0;
@@ -279,7 +280,7 @@
 
 /* Only the options scroll. The submit button stays in the same row. */
 .composer-parameters { flex: none; }
-.composer-parameter-choices { display: flex; align-items: center; gap: 6px; }
+.composer-parameter-choices { display: flex; align-items: center; gap: 4px; }
 .composer-output-choices { display: contents; }
 .composer-parameter-choices > .configured-model-picker { display: flex; flex: none; align-items: center; gap: 6px; }
 .composer-parameter-choices > .configured-model-picker > label { flex: none; white-space: nowrap; }
@@ -340,11 +341,11 @@
 .proof-prompt-references .history-image-unavailable { width:min(180px,100%); }
 .composer-parameter-choices .custom-select-trigger { width:auto; }
 
-@container prompt-dock (max-width: 800px) {
+@container parameter-bar (max-width: 690px) or (max-width: 49em) {
   .composer-advanced .proof-advanced-toggle { justify-content: center; width: var(--control-height); padding: 0; }
   .composer-advanced .proof-advanced-toggle > span { display: none; }
 }
-@container prompt-dock (max-width: 740px) {
+@container parameter-bar (max-width: 672px) {
   .composer-parameter-choices > .configured-model-picker > label,
   .composer-output-choices .custom-select-label {
     position: absolute;
@@ -355,10 +356,10 @@
     white-space: nowrap;
   }
   .proof-composer-footer .composer-output-choices > .composer-parameter-field { padding-inline: 0; }
-  .composer-parameters .model-picker-trigger { max-width: 150px; }
+  .composer-parameters .model-picker-trigger { max-width: clamp(132px, 100cqi - 390px, 245px); }
   .composer-parameters .model-picker-trigger > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
-@container prompt-dock (max-width: 620px) {
+@container prompt-dock (max-width: 700px) {
   .proof-generate-submit { width: var(--control-height); padding: 0; }
   .proof-generate-submit > span { display: none; }
 }
